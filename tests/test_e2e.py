@@ -127,7 +127,7 @@ class EndToEnd(unittest.TestCase):
     def plan(self, tasks: list[dict]) -> None:
         path = self.root.parent / "approved-plan.md"
         path.write_text(plan_text(tasks))
-        self.ws("seed", "--from-plan", str(path))
+        self.ws("seed", "--from-plan", str(path), "--approved-by", "Ann")
         self.ws("validate")
         self.ws("baseline", "record")
         self.commit("sample: plan")

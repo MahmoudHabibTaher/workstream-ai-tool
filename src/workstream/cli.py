@@ -289,7 +289,8 @@ def cmd_seed(args: argparse.Namespace) -> int:
             text = Path(args.from_plan).read_text()
         except OSError as e:
             raise WsError(f"cannot read {args.from_plan}: {e}") from None
-        added, warnings = plan.seed_from_plan(project, ws, text, force=args.force)
+        added, warnings = plan.seed_from_plan(project, ws, text, args.approved_by,
+                                               force=args.force)
         for w in warnings:
             print(f"warning: {w}")
         print(f"seeded {added} task(s) and PLAN.md into {ws['id']}")
@@ -1218,6 +1219,8 @@ def build_parser() -> argparse.ArgumentParser:
                                   "into PLAN.md and the queue")
     p.add_argument("seed_file", nargs="?")
     p.add_argument("--from-plan", metavar="PLAN", help="a plan with a ```json ws-tasks``` block")
+    p.add_argument("--approved-by", metavar="WHO",
+                   help="who approved the plan; --from-plan needs it")
     p.add_argument("--force", action="store_true", help="overwrite a PLAN.md already written")
 
     p = command("add", cmd_add, "append a single task")

@@ -329,7 +329,7 @@ class NewGateTests(WsTestCase):
                         '"No new endpoints.", "outOfScope": ["the admin UI"]}, "tasks": [{"id": "T1", '
                         '"phase": 1, "priority": 10, "title": "t", "findings": ["R1"]}]}\n```\n')
         (self.ws_dir / "alpha" / "PLAN.md").write_text("{{EMPTY}}")
-        self.ok("seed", "--from-plan", str(plan))
+        self.ok("seed", "--from-plan", str(plan), "--approved-by", "Ann")
         self.assertEqual(self.queue()["scope"]["rule"], "No new endpoints.")
         brief = self.ok("brief", "T1")
         self.assertIn("**Scope rule:** No new endpoints.", brief)
@@ -339,7 +339,7 @@ class NewGateTests(WsTestCase):
         plan = self.root.parent / "plan.md"
         plan.write_text('```json ws-tasks\n{"scope": {"nope": 1}, "tasks": [{"id": "T1"}]}\n```\n')
         (self.ws_dir / "alpha" / "PLAN.md").write_text("{{EMPTY}}")
-        self.assertIn("scope may only hold", self.fails("seed", "--from-plan", str(plan)))
+        self.assertIn("scope may only hold", self.fails("seed", "--from-plan", str(plan), "--approved-by", "Ann"))
 
     def test_an_open_decision_stays_open_in_the_log(self) -> None:
         from workstream.decisions import render_entry

@@ -1367,7 +1367,7 @@ class TrackingFileWarningTests(WsTestCase):
     def test_seed_from_a_plan_warns_and_exits_0(self) -> None:
         path = self.root.parent / "plan.md"
         path.write_text(self.PLAN)
-        self.assert_warned(self.ws("seed", "-w", "alpha", "--from-plan", str(path), "--force"))
+        self.assert_warned(self.ws("seed", "-w", "alpha", "--from-plan", str(path), "--approved-by", "Ann", "--force"))
         self.assertEqual(self.by_id("X-01")["acceptance"], [self.NAMING])
 
     def test_add_warns_and_exits_0(self) -> None:

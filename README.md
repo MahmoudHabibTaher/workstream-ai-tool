@@ -65,7 +65,7 @@ ws new my_work --title "My work" --summary "The outcome." --prefix MW
 ```
 
 ```bash
-ws seed --from-plan approved-plan.md
+ws seed -w my_work --from-plan approved-plan.md --approved-by "Your Name"
 ```
 
 ```bash

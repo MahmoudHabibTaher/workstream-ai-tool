@@ -141,7 +141,7 @@ class FromNothingToClosedTests(AdoptCase):
                        "files": ["src/two.txt"], "acceptance": ["it exists"], "blockedBy": ["D-1"],
                        "verify": ["compile", "test", "lint"]}]}) + "\n```\n")
         self.cli("new", "demo", "--title", "Demo", "--summary", "A demo.", "--prefix", "D")
-        self.cli("seed", "-w", "demo", "--from-plan", str(plan))
+        self.cli("seed", "-w", "demo", "--from-plan", str(plan), "--approved-by", "Ann")
         self.cli("validate")
         self.commit("demo: plan")
 
