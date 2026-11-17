@@ -1,0 +1,17 @@
+# Spec-driven development: gaps
+
+Recorded on 2026-11-16, measured against the usual spec-driven flow (requirements, design, tasks, with the spec kept as the source of truth). `ws` is strong from tasks onward: a fixed plan shape, scope rules, acceptance with `expect`, commands that really run, baselines and binding decisions. The gaps sit before that and after a workstream closes.
+
+| # | Gap | Where it shows | One way to close it |
+|---|---|---|---|
+| 1 | No spec of the system that outlives a workstream | `PLAN.md` is per workstream and immutable; behaviour lives in code plus `DECISIONS.md` files and `docs/decisions/` | A repo-level spec that closing a workstream updates. Reverses "each fact has one home" for that layer, so it is a design call |
+| 2 | No requirements layer | Plans go Context, Traps, Design, Tasks; `findings` cite only `T` and `D` sections | Numbered requirements (`R1`) in the plan shape, cited by tasks |
+| 3 | Checks run one way only | `plan.citation_warning` (`src/workstream/plan.py:89`) catches a citation of a missing section, not a design section, scope item or outcome no task covers | Reverse coverage checks in `ws seed` and `ws validate` |
+| 4 | Most acceptance is judged by reading prose | `evidence check` only needs something quoted after `->` (`src/workstream/evidence.py:183`); mbz_feedback D001 ruled out comparing results to worded acceptance automatically | Require each quote to appear in a recorded `ws verify` log for the same tree, unless `manual`; a `test` acceptance kind |
+| 5 | An approved plan can't be amended | Corrections arrive as `ws update --because`, proposed decisions or blocked tasks; the Design section is never revised and there is no replan step | A recorded plan revision with a reason and re-approval |
+| 6 | Approval leaves no record | Approval happens in chat; only the `<id>: plan` commit remains, and `ws-review` covers tasks only | Record approver, date and plan hash at seed; a plan review step before seeding |
+| 7 | Project-wide principles aren't managed | `ws decisions` reads one workstream's log (`src/workstream/cli.py:799`) | A cross-workstream decisions query, checked when planning |
+| 8 | No drift check after close | A closed workstream's acceptance never runs again | A regression set of proofs later work must keep passing |
+| 9 | Open questions aren't state | Answers go into a free-text `ws-decisions` block; `needsUserDecision` is a bare boolean (`src/workstream/graph.py:105`) | An open-questions block that blocks seeding, and `needsUserDecision` naming its question so `ws decide` releases it |
+
+Planning quality (gaps 2, 3, 5, 6 and 9) is the first focus.
