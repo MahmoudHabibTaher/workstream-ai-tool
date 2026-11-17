@@ -173,6 +173,10 @@
         "needsUserDecision": {
           "type": "boolean"
         },
+        "awaits": {
+          "$ref": "#/$defs/strings",
+          "description": "The open decisions (D ids) this task waits on; needsUserDecision is true while any is open."
+        },
         "notes": {
           "type": "string"
         },
