@@ -47,6 +47,8 @@ def plan_text(tasks: list[dict]) -> str:
 
 Why.
 
+### R1: every task adds its file
+
 ## 2. Traps
 
 ### T1: the obvious fix is wrong
@@ -198,7 +200,7 @@ class EndToEnd(unittest.TestCase):
         return [
             {"id": "S-01", "phase": 1, "priority": 10, "title": "first", "kind": "behaviour",
              "files": ["src/one.txt"], "acceptance": accept, "verify": ["test", "lint"],
-             "findings": ["T1"],
+             "findings": ["R1", "T1"],
              "notes": json.dumps({"propose": "use one file",
                                   "gotcha": "one.txt is load-bearing"})},
             {"id": "S-02", "phase": 1, "priority": 20, "title": "second", "kind": "behaviour",

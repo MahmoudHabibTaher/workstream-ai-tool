@@ -131,10 +131,11 @@ class FromNothingToClosedTests(AdoptCase):
         self.cli("doctor")
 
         plan = self.root.parent / "plan.md"
-        plan.write_text("# Demo: plan\n\n## Context\n\nA demo.\n\n```json ws-tasks\n" + json.dumps({
+        plan.write_text("# Demo: plan\n\n## Context\n\nA demo.\n\n### R1: two files\n\n```json ws-tasks\n"
+                       + json.dumps({
             "scope": {"rule": "Only src/."},
             "tasks": [{"id": "D-1", "phase": 1, "priority": 10, "title": "first", "kind": "behaviour",
-                       "files": ["src/one.txt"], "acceptance": ["it exists"],
+                       "files": ["src/one.txt"], "acceptance": ["it exists"], "findings": ["R1"],
                        "verify": ["compile", "test", "lint"]},
                       {"id": "D-2", "phase": 2, "priority": 20, "title": "second", "kind": "behaviour",
                        "files": ["src/two.txt"], "acceptance": ["it exists"], "blockedBy": ["D-1"],

@@ -11,6 +11,11 @@ from workstream.errors import WsError
 
 PLAN = """# Thing: plan
 
+## Requirements
+
+### R1: it works
+It does.
+
 ## Traps
 
 ### T1: the cache lies
@@ -29,7 +34,7 @@ Other text.
 It is round.
 
 ```json ws-tasks
-[{"id": "X-01", "phase": 1, "priority": 10, "title": "first", "findings": ["T1"]}]
+[{"id": "X-01", "phase": 1, "priority": 10, "title": "first", "findings": ["R1", "T1"]}]
 ```
 
 ```text ws-decisions
@@ -82,6 +87,29 @@ class SectionTests(unittest.TestCase):
         self.assertIn("Body.", found.text)
 
 
+class SectionIdTests(unittest.TestCase):
+    TEXT = ("# Plan\n\n### R1: one\n\n### R10 two\n\n### R1x not one\n\n```text\n### R3: fenced\n```\n\n"
+            "| Task | What |\n|---|---|\n| D-1 | a task |\n| R-01 | a task |\n| R2 | a row |\n"
+            "| D-FILES | a design row |\n\n### D-API: shape\n\n### T1: trap\n")
+
+    def test_reads_ids_from_headings_and_first_cells_in_order(self) -> None:
+        self.assertEqual(plan.section_ids(self.TEXT, plan.REQUIREMENT_ID), ["R1", "R10", "R2"])
+        self.assertEqual(plan.section_ids(self.TEXT, plan.DESIGN_ID), ["D-FILES", "D-API"])
+        self.assertEqual(plan.section_ids(self.TEXT, plan.TRAP_ID), ["T1"])
+
+    def test_task_ids_are_never_section_ids(self) -> None:
+        found = plan.section_ids(self.TEXT, plan.REQUIREMENT_ID) \
+            + plan.section_ids(self.TEXT, plan.DESIGN_ID)
+        self.assertNotIn("D-1", found)
+        self.assertNotIn("R-01", found)
+        self.assertNotIn("D", found)
+
+    def test_a_task_table_adds_nothing_to_cover(self) -> None:
+        text = "### R1: one\n\n| Task | What |\n|---|---|\n| D-1 | a |\n| R-01 | b |\n"
+        rows = [{"id": "D-1", "findings": ["R1"]}, {"id": "R-01"}]
+        self.assertEqual(plan.coverage_problems(text, rows, "standard"), ([], []))
+
+
 class SplitTests(unittest.TestCase):
     def test_splits_the_blocks_out(self) -> None:
         body, new_tasks, scope, _ = plan.parse_plan(PLAN)
@@ -132,27 +160,27 @@ class SeedFromPlanTests(WsTestCase):
         self.plan_file.write_text(PLAN[:start] + json.dumps(list(rows)) + PLAN[end:])
 
     def test_validate_warns_once_for_a_workstream_listing_what_open_tasks_cite(self) -> None:
-        self._seed_citing(task("X-01", 10, findings=["T1", "G7"]),
+        self._seed_citing(task("X-01", 10, findings=["R1", "T1", "G7"]),
                           task("X-02", 20, findings=["G7", "G8"]))
         self.ok("seed", "--from-plan", str(self.plan_file))
         lines = [line for line in self.ok("validate").splitlines() if "PLAN.md" in line]
         self.assertEqual(lines, ["  - alpha: open tasks cite what PLAN.md doesn't have: G7, G8"])
 
     def test_seed_prints_the_same_warning(self) -> None:
-        self._seed_citing(task("X-01", 10, findings=["T1", "G7"]),
+        self._seed_citing(task("X-01", 10, findings=["R1", "T1", "G7"]),
                           task("X-02", 20, findings=["G7", "G8"]))
         out = self.ok("seed", "--from-plan", str(self.plan_file))
         lines = [line for line in out.splitlines() if "PLAN.md" in line and line.startswith("warning")]
         self.assertEqual(lines, ["warning: alpha: open tasks cite what PLAN.md doesn't have: G7, G8"])
 
     def test_a_ref_in_a_table_row_gets_no_warning(self) -> None:
-        self._seed_citing(task("X-01", 10, findings=["G7"]))
+        self._seed_citing(task("X-01", 10, findings=["R1", "G7"]))
         self.plan_file.write_text(self.plan_file.read_text() + "\n| G7 | a finding |\n")
         self.assertNotIn("PLAN.md doesn't", self.ok("seed", "--from-plan", str(self.plan_file)))
         self.assertNotIn("PLAN.md doesn't", self.ok("validate"))
 
     def test_a_done_task_citation_gets_no_warning(self) -> None:
-        self._seed_citing(task("X-01", 10, findings=["G7"]), task("X-02", 20, findings=["T1"]))
+        self._seed_citing(task("X-01", 10, findings=["G7"]), task("X-02", 20, findings=["R1", "T1"]))
         self.assertIn("G7", self.ok("seed", "--from-plan", str(self.plan_file)))
         queue = self.queue()
         queue["tasks"][0]["status"] = "done"
@@ -173,12 +201,12 @@ class SeedFromPlanTests(WsTestCase):
         return seed
 
     def test_it_does_not_warn_about_files_tasks_will_create(self) -> None:
-        self.plan_file.write_text(PLAN.replace('"findings": ["T1"]',
-                                               '"findings": ["T1"], "files": ["later.py"]'))
+        self.plan_file.write_text(PLAN.replace('"findings": ["R1", "T1"]',
+                                               '"findings": ["R1", "T1"], "files": ["later.py"]'))
         self.assertNotIn("does not exist", self.ok("seed", "--from-plan", str(self.plan_file)))
 
     def test_it_still_passes_on_other_warnings(self) -> None:
-        two = ('[{"id": "X-01", "phase": 1, "priority": 10, "title": "a", "files": ["README"]},'
+        two = ('[{"id": "X-01", "phase": 1, "priority": 10, "title": "a", "files": ["README"], "findings": ["R1"]},'
                ' {"id": "X-02", "phase": 1, "priority": 20, "title": "b", "files": ["README"]}]')
         start = PLAN.index('[{"id"')
         end = PLAN.index("]\n```\n\n```text") + 1
@@ -204,6 +232,38 @@ class SeedFromPlanTests(WsTestCase):
         self.ok("new", "lite", "--title", "L", "--summary", "s", "--tier", "lite")
         self.ok("seed", "-w", "lite", "--from-plan", str(self.plan_file))
         self.assertIn("D001", (self.ws_dir / "lite" / "DECISIONS.md").read_text())
+
+    def test_a_standard_plan_without_requirements_is_refused(self) -> None:
+        self.plan_file.write_text(PLAN.replace("### R1: it works\nIt does.\n", ""))
+        out = self.fails("seed", "--from-plan", str(self.plan_file))
+        self.assertIn("the plan's tasks have problems:\n  - the plan states no requirements "
+                      "(### R1: ...); a standard plan needs them, each cited by a task's findings",
+                      out)
+        self.assertIn("{{", (self.folder / "PLAN.md").read_text())
+        self.assertEqual(self.queue()["tasks"], [])
+
+    def test_an_uncited_requirement_is_refused_by_name(self) -> None:
+        self.plan_file.write_text(PLAN.replace("It does.\n", "It does.\n\n### R2: it is fast\n"))
+        out = self.fails("seed", "--from-plan", str(self.plan_file))
+        self.assertIn("  - no task cites requirement R2 in its findings", out)
+        self.assertNotIn("R1", out)
+        self.assertEqual(self.queue()["tasks"], [])
+
+    def test_uncited_traps_and_designs_only_warn(self) -> None:
+        text = (PLAN.replace('"findings": ["R1", "T1"]', '"findings": ["R1", "T10", "D-API"]')
+                .replace("## Design\n", "## Design\n\n### D-FILES: where it goes\nHere.\n"))
+        self.plan_file.write_text(text)
+        out = self.ok("seed", "--from-plan", str(self.plan_file))
+        self.assertIn("warning: alpha: no task cites trap T1 in its findings", out)
+        self.assertIn("warning: alpha: no task cites design D-FILES in its findings", out)
+        self.assertEqual(self.by_id("X-01")["title"], "first")
+
+    def test_a_lite_plan_may_leave_requirements_out(self) -> None:
+        self.ok("new", "lite", "--title", "L", "--summary", "s", "--tier", "lite")
+        self.plan_file.write_text(PLAN.replace("### R1: it works\nIt does.\n", ""))
+        out = self.ok("seed", "-w", "lite", "--from-plan", str(self.plan_file))
+        self.assertNotIn("requirement", out)
+        self.assertIn("the cache lies", (self.ws_dir / "lite" / "PLAN.md").read_text())
 
     def test_takes_a_file_or_a_plan_not_both(self) -> None:
         self.assertIn("one of them", self.fails("seed"))
