@@ -1,11 +1,11 @@
 # Session handoff
 
-**State:** 1/7 done on `main` at `195d36a`, as of 2026-11-17.
+**State:** 2/7 done on `main` at `b3469d8`, as of 2026-11-17.
 
-**Just landed:** PQ-01 (`195d36a14d`)
+**Just landed:** PQ-02 (`b3469d8481`)
 
-**Next:** `ws claim --commit PQ-02` (phase 1).
+**Next:** `ws claim --commit PQ-03` (phase 1).
 
 **Gotchas:**
-- PQ-01: - Fixture plans gained an `R` section and citations only. `--approved-by` belongs to PQ-02 (it adds that refusal, per PLAN.md T2 and the task table), so PQ-02 adds it to the same fixtures.
-- The eval sample `PLAN` in `evals/harness.py` now has `## 2. Requirements` with R1, so its later sections renumber (3 Traps, 4 Design, 5 Tasks, 6 End-to-end); every `_task` cites `R1`, `T1` and `D-FILES`, so the sample seeds with no coverage warnings.
+- PQ-02: - The ws-plan skill (`src/workstream/assets/skills/ws-plan/SKILL.md:23` and its copy `.claude/skills/ws-plan/SKILL.md:23`) still shows `ws seed -w <id> --from-plan <plan file>` with no `--approved-by`; a planner following it now gets the refusal. That text belongs to PQ-05. README's example was updated here, since it would otherwise show a command that is refused.
+- `ws seed --from-plan --force` (reseeding) replaces the `plan` record with the new approver, date and hash.

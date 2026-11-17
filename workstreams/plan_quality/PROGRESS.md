@@ -6,6 +6,10 @@ Created 2026-11-17 from `main` at `967cc4b`.
 
 ---
 
+## 2026-11-17: PQ-02: Record approval and warn on an edited plan
+
+Merged as `b3469d8481`. Verified: test pass. [Evidence](evidence/PQ-02.md).
+
 ## 2026-11-17: PQ-01: Requirement ids and reverse coverage at seed
 
 Merged as `195d36a14d`. Verified: test pass. [Evidence](evidence/PQ-01.md).
