@@ -57,6 +57,7 @@ TASK_FIELD_DEFAULTS = {
     "branch": "",
     "blockedBy": [],
     "needsUserDecision": False,
+    "awaits": [],  # the open decisions this task waits on; seed derives needsUserDecision
     "notes": "",
     "mode": "background",
     "requires": [],
@@ -80,7 +81,7 @@ FIELD_TYPES = {
     "id": STR, "phase": INT, "priority": INT, "title": STR, "kind": STR,
     "findings": STR_LIST, "summary": STR, "files": STR_LIST, "docs": STR_LIST,
     "acceptance": ACCEPTANCE, "verify": STR_LIST, "branch": OPT_STR, "blockedBy": STR_LIST,
-    "needsUserDecision": BOOL, "notes": STR, "mode": STR, "requires": STR_LIST,
+    "needsUserDecision": BOOL, "awaits": STR_LIST, "notes": STR, "mode": STR, "requires": STR_LIST,
     "releaseImpact": OPT_STR, "status": STR, "startedAt": OPT_STR, "baseCommit": OPT_STR,
     "claimedBy": OPT_STR, "completedAt": OPT_STR, "commit": OPT_STR, "verification": OPT_OBJECT,
     "blockedReason": OPT_STR,
@@ -97,6 +98,7 @@ TASK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 # Ends the warning for an open task's `files` path that doesn't exist: expected on any task
 # that creates the file, so the health findings leave it out.
 MISSING_FILES_SUFFIX = "does not exist (yet)"
+BARE_DECISION = "needsUserDecision with nothing in awaits; name the open decision it waits on"
 # What a shell doesn't read as an operator: a quoted string or an escaped character.
 SHELL_QUOTED_RE = re.compile(r"""\\.|'[^']*'|"(?:\\.|[^"\\])*\"""", re.DOTALL)
 # Leading assignments on a command. An assignment followed by no command (`A=1 && b`) sets
@@ -400,15 +402,17 @@ def tracking_file_warnings(task: dict, n: int = 0) -> list[str]:
 
 
 def validate_tasks(tasks: list[dict], repo_root: Path, config: Config,
-                   tier: str = "standard") -> tuple[list[str], list[str]]:
+                   tier: str = "standard",
+                   decision_ids: set[str] | None = None) -> tuple[list[str], list[str]]:
     """Every integrity problem in a queue, as (errors, warnings).
 
     Errors: a missing or ill-typed field, a bad enum value, duplicate ids or priorities, an
     unknown, self or cyclic blockedBy, a done task without a commit, and, on open tasks
     only, a missing releaseImpact (on a full workstream), a docs path that doesn't
-    exist, a mode that requires contradicts, an unknown verify key, or a verify that falls
-    short of the task's kind. Warnings: a files path missing on an open task (it may be one
-    the task creates), an open task's verify command whose leading VAR=x stops at its first
+    exist, a mode that requires contradicts, an unknown verify key, a verify that falls
+    short of the task's kind, or awaits naming a decision not in `decision_ids` (the log's
+    ids; None skips the check). Warnings: an open task's needsUserDecision with nothing in
+    awaits, a files path missing on an open task (it may be one the task creates), an open task's verify command whose leading VAR=x stops at its first
     step, an open task's acceptance item naming a tracking file, and two open tasks in the
     same phase, neither waiting on the other, that name the same files path. Open-only rules keep a finished queue valid untouched.
     """
@@ -439,6 +443,13 @@ def validate_tasks(tasks: list[dict], repo_root: Path, config: Config,
                           f"{t.get('mode', 'background')!r}; it must be 'foreground'")
         errors += _verify_errors(t, label, config)
         warnings += _verify_warnings(t, label, config)
+        awaits = t.get("awaits", [])
+        if is_type(awaits, STR_LIST):
+            if t.get("needsUserDecision") is True and not awaits:
+                warnings.append(f"{label}: {BARE_DECISION}")
+            if decision_ids is not None:
+                errors += [f"{label}: awaits {d}, which DECISIONS.md doesn't have"
+                           for d in awaits if d not in decision_ids]
         warnings += tracking_file_warnings(t, n)
         for path in t.get("files", []) if is_type(t.get("files", []), STR_LIST) else []:
             if not (repo_root / path).exists():

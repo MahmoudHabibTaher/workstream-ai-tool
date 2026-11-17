@@ -112,12 +112,19 @@ class SectionIdTests(unittest.TestCase):
 
 class SplitTests(unittest.TestCase):
     def test_splits_the_blocks_out(self) -> None:
-        body, new_tasks, scope, _ = plan.parse_plan(PLAN)
+        body, new_tasks, scope, _, questions = plan.parse_plan(PLAN)
         self.assertNotIn("ws-tasks", body)
         self.assertNotIn("ws-decisions", body)
         self.assertIn("## not a heading", body)
         self.assertEqual(new_tasks[0]["id"], "X-01")
         self.assertEqual(scope, "The user ruled out caching.")
+        self.assertEqual(questions, [])
+
+    def test_reads_open_questions(self) -> None:
+        text = PLAN + "\n```text ws-open\nQ1: which cache?\n\nQ2:  how big?\n```\n"
+        body, _, _, _, questions = plan.parse_plan(text)
+        self.assertNotIn("ws-open", body)
+        self.assertEqual(questions, [("Q1", "which cache?"), ("Q2", "how big?")])
 
     def test_refusals(self) -> None:
         cases = {"# no blocks\n": "no ```json ws-tasks",
@@ -125,14 +132,18 @@ class SplitTests(unittest.TestCase):
                  "```json ws-tasks\n[]\n```\n": "non-empty array",
                  "```json ws-tasks\n[]\n": "never closed",
                  "```json ws-tasks\n[{}]\n```\n```json ws-tasks\n[{}]\n```\n": "two ws-tasks",
-                 "```text ws-other\nx\n```\n": "unknown plan block"}
+                 "```text ws-other\nx\n```\n": "unknown plan block",
+                 "```json ws-tasks\n[{}]\n```\n```text ws-open\nwhich?\n```\n":
+                     "lines must read `Q1: question`, not 'which\\?'",
+                 "```json ws-tasks\n[{}]\n```\n```text ws-open\nQ1: a\nQ1: b\n```\n":
+                     "asks Q1 twice"}
         for text, expected in cases.items():
             with self.assertRaisesRegex(WsError, expected):
                 plan.parse_plan(text)
 
     def test_a_block_named_inside_another_fence_stays_text(self) -> None:
         text = "````md\n```json ws-tasks\n[]\n```\n````\n```json ws-tasks\n[{\"id\": \"A\"}]\n```\n"
-        body, new_tasks, _, _ = plan.parse_plan(text)
+        body, new_tasks, _, _, _ = plan.parse_plan(text)
         self.assertIn("````md", body)
         self.assertEqual(new_tasks, [{"id": "A"}])
 
@@ -315,6 +326,73 @@ class SeedFromPlanTests(WsTestCase):
         plan_path = self.folder / "PLAN.md"
         plan_path.write_text(plan_path.read_text() + "\nA typo fix.\n")
         self.assertNotIn("approved", self.ws("validate")[1])
+
+    def _seed_open(self, rows: list[dict], questions: str = "Q1: which cache?\n",
+                   ws_id: str = "alpha", base: str = PLAN) -> tuple[int, str, str]:
+        start = base.index('[{"id"')
+        end = base.index("]\n```\n") + 1
+        self.plan_file.write_text(base[:start] + json.dumps(rows) + base[end:]
+                                  + f"\n```text ws-open\n{questions}```\n")
+        return self.ws("seed", "-w", ws_id, "--from-plan", str(self.plan_file),
+                       "--approved-by", "Ann")
+
+    WAITING = [{"id": "X-01", "phase": 1, "priority": 10, "title": "first", "findings": ["R1", "T1"]},
+               {"id": "X-02", "phase": 1, "priority": 20, "title": "second", "awaits": ["Q1"]}]
+
+    def test_an_open_question_becomes_an_open_decision_the_task_awaits(self) -> None:
+        code, out, err = self._seed_open(self.WAITING)
+        self.assertEqual(code, 0, out + err)
+        log = decisions.parse((self.folder / "DECISIONS.md").read_text())
+        self.assertEqual([e["id"] for e in log], ["D001", "D002"])
+        self.assertEqual([e["id"] for e in decisions.open_entries(log)], ["D002"])
+        self.assertEqual(log[1]["who"], "planner")
+        self.assertEqual(log[1]["title"], "which cache?")
+        self.assertTrue(log[1]["text"].endswith("Asked in the plan as Q1. **Open.**"))
+        waiting = self.by_id("X-02")
+        self.assertEqual(waiting["awaits"], ["D002"])
+        self.assertIs(waiting["needsUserDecision"], True)
+        self.assertEqual(self.by_id("X-01")["awaits"], [])
+        self.assertIs(self.by_id("X-01")["needsUserDecision"], False)
+        self.assertNotIn("awaits", self.ok("validate"))
+
+    def test_wave_leaves_the_awaiting_task_out(self) -> None:
+        self.assertEqual(self._seed_open(self.WAITING)[0], 0)
+        _, out, _ = self.ws("wave", "-w", "alpha")
+        self.assertIn("X-01", out)
+        self.assertNotIn("X-02", out)
+
+    def test_seed_refuses_each_open_question_mistake_with_nothing_written(self) -> None:
+        first = dict(self.WAITING[0])
+        cases = [
+            ([first], "Q1: which cache?\n", "  - no task awaits open question Q1"),
+            ([first, {**self.WAITING[1], "awaits": ["Q9"]}], "Q1: which cache?\n",
+             "  - X-02: awaits Q9, which the ws-open block doesn't ask"),
+            ([first, {**self.WAITING[1], "awaits": [], "needsUserDecision": True}], "",
+             "  - X-02: needsUserDecision with nothing in awaits; name the ws-open question "
+             "it waits on"),
+        ]
+        for rows, questions, expected in cases:
+            with self.subTest(expected=expected):
+                code, out, err = self._seed_open(rows, questions)
+                self.assertEqual(code, 1, out + err)
+                self.assertIn(expected, out + err)
+                self.assertIn("{{", (self.folder / "PLAN.md").read_text())
+                self.assertEqual(self.queue()["tasks"], [])
+                self.assertNotIn("D002", (self.folder / "DECISIONS.md").read_text())
+
+    def test_a_lite_plan_with_a_question_gets_a_decisions_log(self) -> None:
+        self.ok("new", "lite", "--title", "L", "--summary", "s", "--tier", "lite")
+        no_decisions = PLAN.replace("\n```text ws-decisions\nThe user ruled out caching.\n```\n", "")
+        self.assertNotIn("ws-decisions", no_decisions)
+        code, out, err = self._seed_open(self.WAITING, ws_id="lite", base=no_decisions)
+        self.assertEqual(code, 0, out + err)
+        text = (self.ws_dir / "lite" / "DECISIONS.md").read_text()
+        log = decisions.parse(text)
+        self.assertEqual([e["id"] for e in log], ["D001", "D002"])
+        self.assertIn(plan.NO_SCOPE_DECISIONS, log[0]["text"])
+        self.assertIn("Approved by Ann on", log[0]["text"])
+        self.assertEqual([e["id"] for e in decisions.open_entries(log)], ["D002"])
+        self.assertEqual(self.by_id("X-02", "lite")["awaits"], ["D002"])
 
     def test_takes_a_file_or_a_plan_not_both(self) -> None:
         self.assertIn("one of them", self.fails("seed"))

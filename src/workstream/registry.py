@@ -27,7 +27,7 @@ import re
 import shutil
 from pathlib import Path
 
-from workstream import gitutil, plan, tasks
+from workstream import decisions, gitutil, plan, tasks
 from workstream.errors import Refused, WsError
 from workstream.fsutil import today, write_json
 from workstream.project import TASKS_NAME, TEMPLATES_DIR, Project
@@ -313,7 +313,10 @@ def _queue_problems(project: Project, ws: dict, path: Path, problems: list[str],
         problems.append(f"{wid}: {TASKS_NAME} schemaVersion {version!r} is not "
                         f"{tasks.SCHEMA_VERSION}")
     tier = ws.get("tier", "standard")
-    errors, task_warnings = tasks.validate_tasks(queue["tasks"], project.root, project.config, tier)
+    log = path.parent / "DECISIONS.md"
+    decision_ids = {e["id"] for e in decisions.parse(log.read_text())} if log.exists() else set()
+    errors, task_warnings = tasks.validate_tasks(queue["tasks"], project.root, project.config, tier,
+                                                 decision_ids)
     if tier == tasks.RELEASING_TIER and project.config.release_mode == "none":
         errors.append("a full workstream needs [release] mode and runbook in the config")
     problems += [f"{wid}: {e}" for e in errors]

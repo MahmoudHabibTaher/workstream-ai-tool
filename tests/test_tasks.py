@@ -1245,6 +1245,33 @@ class ValidateTests(WsTestCase):
         self.assertEqual(errors, ["X-02: done without a commit"])
         self.assertEqual(warnings, ["X-01: files path 'nope.py' does not exist (yet)"])
 
+    # --- awaits ---------------------------------------------------------------------------
+
+    def test_awaits_defaults_to_an_empty_list(self) -> None:
+        self.assertEqual(tasks.TASK_FIELD_DEFAULTS["awaits"], [])
+        self.assertEqual(tasks.normalize_task(task("X-01", 10), Config())["awaits"], [])
+
+    def test_warns_on_an_open_task_needing_a_decision_with_nothing_awaited(self) -> None:
+        self.assert_ok_with_warnings(
+            [self.open_task("X-01", 10, needsUserDecision=True)],
+            "X-01: needsUserDecision with nothing in awaits; name the open decision it waits on",
+        )
+        _, warnings = tasks.validate_tasks(
+            [task("X-02", 20, status="done", commit="abc", needsUserDecision=True)],
+            self.root, Config())
+        self.assertEqual(warnings, [])
+
+    def test_fails_when_awaits_names_a_decision_the_log_lacks(self) -> None:
+        (self.ws_dir / "alpha" / "DECISIONS.md").write_text(
+            "# Decisions\n\n## D002 (2026-01-01, planner): which?\n\nAsked. **Open.**\n")
+        out = self.assert_fails_with(
+            [self.open_task("X-01", 10, needsUserDecision=True, awaits=["D002", "D009"])],
+            "X-01: awaits D009, which DECISIONS.md doesn't have")
+        self.assertNotIn("awaits D002", out)
+        errors, _ = tasks.validate_tasks(
+            [self.open_task("X-01", 10, awaits=["D009"])], self.root, Config())
+        self.assertEqual(errors, [])
+
     # --- verify keys and adequacy ---------------------------------------------------------
 
     def test_fails_on_an_unknown_verify_key_but_takes_a_raw_command(self) -> None:

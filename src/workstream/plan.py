@@ -10,7 +10,12 @@ nothing, so an approved plan carries its tasks in a fenced block and the CLI spl
 
 The block may instead be `{"scope": {...}, "tasks": [...]}`, adding the workstream's boundary,
 which every brief then shows. An optional ```text ws-decisions``` block holds what the user decided while the plan was
-discussed. It becomes the first entry in DECISIONS.md. Neither block stays in PLAN.md.
+discussed. It becomes the first entry in DECISIONS.md. An optional ```text ws-open``` block holds
+what is still for the user to settle, one `Q1: question` per line. Each question becomes an open
+decision after D001, and a task that waits on one names it in `awaits`, rewritten at seed from
+the Q id to the D id, with `needsUserDecision` set. Seed refuses a question no task awaits, a
+task awaiting a question the block doesn't ask, and a `needsUserDecision` with nothing awaited.
+No block stays in PLAN.md.
 
 Seeding needs the approver's name. The queue keeps it as `plan` with the date and a hash of
 the PLAN.md written, so `ws validate` can say when PLAN.md changed after approval.
@@ -35,9 +40,12 @@ TABLE_ROW_RE = re.compile(r"^\s*\|\s*((?:[^|\\]|\\.)*?)\s*(?:\||$)")
 TABLE_ROW_LEVEL = 0  # no heading, so no level
 TASKS_BLOCK = "ws-tasks"
 DECISIONS_BLOCK = "ws-decisions"
+OPEN_BLOCK = "ws-open"
+QUESTION_RE = re.compile(r"^(Q\d+):\s*(\S.*?)\s*$")
 SLOT_RE = r"\{\{%s[^}]*\}\}"
 PLACEHOLDER = "{{"
 SCOPE_KEYS = {"inScope", "outOfScope", "rule"}
+PLANNER = "planner"  # who an open question's decision is from
 NO_SCOPE_DECISIONS = "No scope decisions were recorded with the plan."
 CHANGED_SINCE_APPROVAL = "PLAN.md changed since it was approved"
 
@@ -183,7 +191,7 @@ def split_blocks(text: str) -> tuple[str, dict[str, str]]:
             kept.append(line)
             n += 1
             continue
-        if name not in (TASKS_BLOCK, DECISIONS_BLOCK):
+        if name not in (TASKS_BLOCK, DECISIONS_BLOCK, OPEN_BLOCK):
             raise WsError(f"unknown plan block {name!r}")
         if name in blocks:
             raise WsError(f"the plan has two {name} blocks")
@@ -196,8 +204,25 @@ def split_blocks(text: str) -> tuple[str, dict[str, str]]:
     return "\n".join(kept).strip() + "\n", blocks
 
 
-def parse_plan(text: str) -> tuple[str, list[dict], str, dict | None]:
-    """(plan body, task objects, the user's decisions, scope) from an approved plan."""
+def parse_questions(block: str) -> list[tuple[str, str]]:
+    """[(Q id, question)] from a ws-open block, in order. Refuses a line that isn't
+    `Qn: question` and a Q id asked twice."""
+    questions: list[tuple[str, str]] = []
+    for line in block.splitlines():
+        if not line.strip():
+            continue
+        match = QUESTION_RE.match(line.strip())
+        if not match:
+            raise WsError(f"the {OPEN_BLOCK} block's lines must read `Q1: question`, not {line.strip()!r}")
+        if any(q == match[1] for q, _ in questions):
+            raise WsError(f"the {OPEN_BLOCK} block asks {match[1]} twice")
+        questions.append((match[1], match[2]))
+    return questions
+
+
+def parse_plan(text: str) -> tuple[str, list[dict], str, dict | None, list[tuple[str, str]]]:
+    """(plan body, task objects, the user's decisions, scope, open questions) from an approved
+    plan."""
     body, blocks = split_blocks(text)
     if TASKS_BLOCK not in blocks:
         raise WsError(f"the plan has no ```json {TASKS_BLOCK}``` block")
@@ -214,7 +239,41 @@ def parse_plan(text: str) -> tuple[str, list[dict], str, dict | None]:
     if not isinstance(new_tasks, list) or not new_tasks \
             or not all(isinstance(t, dict) for t in new_tasks):
         raise WsError(f"the {TASKS_BLOCK} block must be a non-empty array of task objects")
-    return body, new_tasks, blocks.get(DECISIONS_BLOCK, "").strip(), scope
+    return (body, new_tasks, blocks.get(DECISIONS_BLOCK, "").strip(), scope,
+            parse_questions(blocks.get(OPEN_BLOCK, "")))
+
+
+def awaits_problems(new_tasks: list[dict], questions: list[tuple[str, str]]) -> list[str]:
+    """What seed refuses about open questions: one no task awaits, a task awaiting one the
+    ws-open block doesn't ask, and a task needing the user's decision with nothing awaited."""
+    asked = [q for q, _ in questions]
+    awaited: set[str] = set()
+    errors: list[str] = []
+    for n, t in enumerate(new_tasks):
+        label = t.get("id") if isinstance(t.get("id"), str) else f"task #{n}"
+        awaits = t.get("awaits", [])
+        if not tasks.is_type(awaits, tasks.STR_LIST):
+            continue  # validate_tasks names the type
+        for ref in awaits:
+            if ref in asked:
+                awaited.add(ref)
+            else:
+                errors.append(f"{label}: awaits {ref}, which the {OPEN_BLOCK} block doesn't ask")
+        if t.get("needsUserDecision") is True and not awaits:
+            errors.append(f"{label}: needsUserDecision with nothing in awaits; name the "
+                          f"{OPEN_BLOCK} question it waits on")
+    errors += [f"no task awaits open question {q}" for q in asked if q not in awaited]
+    return errors
+
+
+def _await_decisions(new_tasks: list[dict], numbers: dict[str, str]) -> list[dict]:
+    """The tasks with awaits rewritten from Q to D ids, and needsUserDecision set wherever a
+    task awaits something."""
+    rewritten = []
+    for t in new_tasks:
+        awaits = [numbers[q] for q in t.get("awaits", [])]
+        rewritten.append({**t, "awaits": awaits, "needsUserDecision": True} if awaits else t)
+    return rewritten
 
 
 def plan_hash(text: str) -> str:
@@ -256,7 +315,7 @@ def seed_from_plan(project: Project, ws: dict, text: str, approved_by: str | Non
     if plan_path.exists() and PLACEHOLDER not in plan_path.read_text() and not force:
         raise Refused(f"{project.rel(plan_path)} is already written; a plan is immutable once "
                       "approved (a change belongs in DECISIONS.md, --force overrides)")
-    body, new_tasks, user_decisions, scope = parse_plan(text)
+    body, new_tasks, user_decisions, scope, questions = parse_plan(text)
     if PLACEHOLDER in body:
         raise WsError("the plan still has a {{...}} placeholder")
     queue_path = project.tasks_path(ws)
@@ -269,8 +328,15 @@ def seed_from_plan(project: Project, ws: dict, text: str, approved_by: str | Non
     coverage_errors, coverage_warnings = coverage_problems(body, new_tasks,
                                                            ws.get("tier", "standard"))
     errors += coverage_errors
+    errors += awaits_problems(new_tasks, questions)
     if errors:
         raise WsError("the plan's tasks have problems:\n" + "\n".join(f"  - {e}" for e in errors))
+    decisions_path = folder / "DECISIONS.md"
+    first = 2  # D001 is the scope decision, written below when it isn't already there
+    if decisions_path.exists():
+        first = max(first, decisions.next_number(decisions.parse(decisions_path.read_text())))
+    numbers = {q: f"D{first + i:03d}" for i, (q, _) in enumerate(questions)}
+    new_tasks = _await_decisions(new_tasks, numbers)
     tasks.seed(queue_path, new_tasks, project.config)
     if scope:
         tasks.set_scope(queue_path, scope, project.config)
@@ -278,14 +344,18 @@ def seed_from_plan(project: Project, ws: dict, text: str, approved_by: str | Non
     tasks.set_plan(queue_path, {"approvedBy": approved_by, "approvedAt": date,
                                 "sha256": plan_hash(body)}, project.config)
     plan_path.write_text(body)
-    decisions_path = folder / "DECISIONS.md"
     approval = approval_line(approved_by, date)
     if decisions_path.exists():
         _fill(decisions_path, {"SCOPE_DECISIONS": f"{user_decisions or NO_SCOPE_DECISIONS}"
                                                   f"\n\n{approval}"})
-    elif user_decisions:
+    elif user_decisions or questions:
         decisions.append(decisions_path, [decisions.render_entry(
-            1, date, decisions.USER, "scope approved", f"{user_decisions}\n\n{approval}")])
+            1, date, decisions.USER, "scope approved",
+            f"{user_decisions or NO_SCOPE_DECISIONS}\n\n{approval}")])
+    if questions:
+        decisions.append(decisions_path, [decisions.render_entry(
+            first + i, date, PLANNER, question,
+            f"Asked in the plan as {q}. {decisions.OPEN_MARK}") for i, (q, question) in enumerate(questions)])
     rows = tasks.load(queue_path, project.config)["tasks"]
     _fill(folder / handoff.FILE_NAME, {"NEXT": " ".join(handoff.next_lines(rows)),
                                        "GOTCHAS": "None."})
