@@ -46,6 +46,7 @@
       "branch": "task/pq-01",
       "blockedBy": [],
       "needsUserDecision": false,
+      "awaits": [],
       "notes": "",
       "mode": "background",
       "requires": [],
@@ -119,6 +120,7 @@
         "PQ-01"
       ],
       "needsUserDecision": false,
+      "awaits": [],
       "notes": "",
       "mode": "background",
       "requires": [],
@@ -185,6 +187,7 @@
         "PQ-02"
       ],
       "needsUserDecision": false,
+      "awaits": [],
       "notes": "",
       "mode": "background",
       "requires": [],
@@ -246,19 +249,20 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/pq-04",
       "blockedBy": [
         "PQ-03"
       ],
       "needsUserDecision": false,
+      "awaits": [],
       "notes": "",
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-11-17T14:52:03Z",
+      "baseCommit": "a9ee1c8566b3810c9d3d824c481405063d578d0d",
+      "claimedBy": "ws-run",
       "completedAt": null,
       "commit": null,
       "verification": null,
@@ -306,6 +310,7 @@
         "PQ-04"
       ],
       "needsUserDecision": false,
+      "awaits": [],
       "notes": "",
       "mode": "foreground",
       "requires": [],
@@ -353,6 +358,7 @@
         "PQ-05"
       ],
       "needsUserDecision": false,
+      "awaits": [],
       "notes": "",
       "mode": "background",
       "requires": [],
@@ -404,6 +410,7 @@
         "PQ-06"
       ],
       "needsUserDecision": false,
+      "awaits": [],
       "notes": "",
       "mode": "foreground",
       "requires": [],
