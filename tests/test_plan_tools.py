@@ -146,7 +146,7 @@ class SeedFromPlanTests(WsTestCase):
         self.plan_file.write_text(PLAN)
 
     def test_writes_every_file_and_leaves_validate_with_nothing_to_say(self) -> None:
-        self.ok("seed", "--from-plan", str(self.plan_file))
+        self.ok("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann")
         self.assertIn("the cache lies", (self.folder / "PLAN.md").read_text())
         self.assertNotIn("ws-tasks", (self.folder / "PLAN.md").read_text())
         self.assertEqual(self.by_id("X-01")["title"], "first")
@@ -162,26 +162,26 @@ class SeedFromPlanTests(WsTestCase):
     def test_validate_warns_once_for_a_workstream_listing_what_open_tasks_cite(self) -> None:
         self._seed_citing(task("X-01", 10, findings=["R1", "T1", "G7"]),
                           task("X-02", 20, findings=["G7", "G8"]))
-        self.ok("seed", "--from-plan", str(self.plan_file))
+        self.ok("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann")
         lines = [line for line in self.ok("validate").splitlines() if "PLAN.md" in line]
         self.assertEqual(lines, ["  - alpha: open tasks cite what PLAN.md doesn't have: G7, G8"])
 
     def test_seed_prints_the_same_warning(self) -> None:
         self._seed_citing(task("X-01", 10, findings=["R1", "T1", "G7"]),
                           task("X-02", 20, findings=["G7", "G8"]))
-        out = self.ok("seed", "--from-plan", str(self.plan_file))
+        out = self.ok("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann")
         lines = [line for line in out.splitlines() if "PLAN.md" in line and line.startswith("warning")]
         self.assertEqual(lines, ["warning: alpha: open tasks cite what PLAN.md doesn't have: G7, G8"])
 
     def test_a_ref_in_a_table_row_gets_no_warning(self) -> None:
         self._seed_citing(task("X-01", 10, findings=["R1", "G7"]))
         self.plan_file.write_text(self.plan_file.read_text() + "\n| G7 | a finding |\n")
-        self.assertNotIn("PLAN.md doesn't", self.ok("seed", "--from-plan", str(self.plan_file)))
+        self.assertNotIn("PLAN.md doesn't", self.ok("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann"))
         self.assertNotIn("PLAN.md doesn't", self.ok("validate"))
 
     def test_a_done_task_citation_gets_no_warning(self) -> None:
         self._seed_citing(task("X-01", 10, findings=["G7"]), task("X-02", 20, findings=["R1", "T1"]))
-        self.assertIn("G7", self.ok("seed", "--from-plan", str(self.plan_file)))
+        self.assertIn("G7", self.ok("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann"))
         queue = self.queue()
         queue["tasks"][0]["status"] = "done"
         (self.folder / "tasks_list.json").write_text(json.dumps(queue))
@@ -203,7 +203,7 @@ class SeedFromPlanTests(WsTestCase):
     def test_it_does_not_warn_about_files_tasks_will_create(self) -> None:
         self.plan_file.write_text(PLAN.replace('"findings": ["R1", "T1"]',
                                                '"findings": ["R1", "T1"], "files": ["later.py"]'))
-        self.assertNotIn("does not exist", self.ok("seed", "--from-plan", str(self.plan_file)))
+        self.assertNotIn("does not exist", self.ok("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann"))
 
     def test_it_still_passes_on_other_warnings(self) -> None:
         two = ('[{"id": "X-01", "phase": 1, "priority": 10, "title": "a", "files": ["README"], "findings": ["R1"]},'
@@ -212,30 +212,30 @@ class SeedFromPlanTests(WsTestCase):
         end = PLAN.index("]\n```\n\n```text") + 1
         self.plan_file.write_text(PLAN[:start] + two + PLAN[end:])
         (self.root / "README").write_text("x")
-        self.assertIn("warning:", self.ok("seed", "--from-plan", str(self.plan_file)))
+        self.assertIn("warning:", self.ok("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann"))
 
     def test_a_task_with_problems_changes_nothing(self) -> None:
         self.plan_file.write_text(PLAN.replace('"X-01"', '"WRONG-01"'))
-        self.assertIn("lacks the prefix", self.fails("seed", "--from-plan", str(self.plan_file)))
+        self.assertIn("lacks the prefix", self.fails("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann"))
         self.assertIn("{{", (self.folder / "PLAN.md").read_text())
         self.assertEqual(self.queue()["tasks"], [])
 
     def test_an_approved_plan_is_not_overwritten(self) -> None:
-        self.ok("seed", "--from-plan", str(self.plan_file))
-        self.assertIn("immutable", self.fails("seed", "--from-plan", str(self.plan_file)))
+        self.ok("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann")
+        self.assertIn("immutable", self.fails("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann"))
 
     def test_a_plan_with_a_placeholder_is_refused(self) -> None:
         self.plan_file.write_text(PLAN + "\n{{TODO}}\n")
-        self.assertIn("placeholder", self.fails("seed", "--from-plan", str(self.plan_file)))
+        self.assertIn("placeholder", self.fails("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann"))
 
     def test_lite_tier_only_gets_decisions_when_there_are_some(self) -> None:
         self.ok("new", "lite", "--title", "L", "--summary", "s", "--tier", "lite")
-        self.ok("seed", "-w", "lite", "--from-plan", str(self.plan_file))
+        self.ok("seed", "-w", "lite", "--from-plan", str(self.plan_file), "--approved-by", "Ann")
         self.assertIn("D001", (self.ws_dir / "lite" / "DECISIONS.md").read_text())
 
     def test_a_standard_plan_without_requirements_is_refused(self) -> None:
         self.plan_file.write_text(PLAN.replace("### R1: it works\nIt does.\n", ""))
-        out = self.fails("seed", "--from-plan", str(self.plan_file))
+        out = self.fails("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann")
         self.assertIn("the plan's tasks have problems:\n  - the plan states no requirements "
                       "(### R1: ...); a standard plan needs them, each cited by a task's findings",
                       out)
@@ -244,7 +244,7 @@ class SeedFromPlanTests(WsTestCase):
 
     def test_an_uncited_requirement_is_refused_by_name(self) -> None:
         self.plan_file.write_text(PLAN.replace("It does.\n", "It does.\n\n### R2: it is fast\n"))
-        out = self.fails("seed", "--from-plan", str(self.plan_file))
+        out = self.fails("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann")
         self.assertIn("  - no task cites requirement R2 in its findings", out)
         self.assertNotIn("R1", out)
         self.assertEqual(self.queue()["tasks"], [])
@@ -253,7 +253,7 @@ class SeedFromPlanTests(WsTestCase):
         text = (PLAN.replace('"findings": ["R1", "T1"]', '"findings": ["R1", "T10", "D-API"]')
                 .replace("## Design\n", "## Design\n\n### D-FILES: where it goes\nHere.\n"))
         self.plan_file.write_text(text)
-        out = self.ok("seed", "--from-plan", str(self.plan_file))
+        out = self.ok("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann")
         self.assertIn("warning: alpha: no task cites trap T1 in its findings", out)
         self.assertIn("warning: alpha: no task cites design D-FILES in its findings", out)
         self.assertEqual(self.by_id("X-01")["title"], "first")
@@ -261,9 +261,60 @@ class SeedFromPlanTests(WsTestCase):
     def test_a_lite_plan_may_leave_requirements_out(self) -> None:
         self.ok("new", "lite", "--title", "L", "--summary", "s", "--tier", "lite")
         self.plan_file.write_text(PLAN.replace("### R1: it works\nIt does.\n", ""))
-        out = self.ok("seed", "-w", "lite", "--from-plan", str(self.plan_file))
+        out = self.ok("seed", "-w", "lite", "--from-plan", str(self.plan_file), "--approved-by", "Ann")
         self.assertNotIn("requirement", out)
         self.assertIn("the cache lies", (self.ws_dir / "lite" / "PLAN.md").read_text())
+
+    def test_a_plan_without_an_approver_is_refused_with_nothing_written(self) -> None:
+        before = {p.name: p.read_text() for p in self.folder.iterdir() if p.is_file()}
+        out = self.fails("seed", "--from-plan", str(self.plan_file))
+        self.assertIn("seeding from a plan needs --approved-by WHO", out)
+        self.assertIn("seeding from a plan needs --approved-by WHO",
+                      self.fails("seed", "--from-plan", str(self.plan_file), "--approved-by", " "))
+        self.assertEqual({p.name: p.read_text() for p in self.folder.iterdir() if p.is_file()},
+                         before)
+        self.assertEqual(self.queue()["tasks"], [])
+        self.assertNotIn("plan", self.queue())
+
+    def test_the_queue_and_d001_record_the_approval(self) -> None:
+        self.ok("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann")
+        record = self.queue()["plan"]
+        written = (self.folder / "PLAN.md").read_text()
+        self.assertEqual(record, {"approvedBy": "Ann", "approvedAt": record["approvedAt"],
+                                  "sha256": plan.plan_hash(written)})
+        self.assertRegex(record["approvedAt"], r"^\d{4}-\d{2}-\d{2}$")
+        entry = decisions.parse((self.folder / "DECISIONS.md").read_text())[0]
+        self.assertEqual(entry["id"], "D001")
+        self.assertTrue(entry["text"].endswith(
+            f"Approved by Ann on {record['approvedAt']}. **Closed.**"), entry["text"])
+        self.assertIn("ruled out caching", entry["text"])
+
+    def test_a_lite_queue_and_d001_record_the_approval_too(self) -> None:
+        self.ok("new", "lite", "--title", "L", "--summary", "s", "--tier", "lite")
+        self.ok("seed", "-w", "lite", "--from-plan", str(self.plan_file), "--approved-by", "Bo")
+        record = self.queue("lite")["plan"]
+        self.assertEqual(record["approvedBy"], "Bo")
+        self.assertEqual(record["sha256"],
+                         plan.plan_hash((self.ws_dir / "lite" / "PLAN.md").read_text()))
+        self.assertIn(f"Approved by Bo on {record['approvedAt']}. **Closed.**",
+                      (self.ws_dir / "lite" / "DECISIONS.md").read_text())
+
+    def test_validate_warns_when_plan_md_is_edited_after_approval(self) -> None:
+        self.ok("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann")
+        self.assertNotIn("approved", self.ok("validate"))
+        plan_path = self.folder / "PLAN.md"
+        plan_path.write_text(plan_path.read_text() + "\nA typo fix.\n")
+        lines = [line for line in self.ok("validate").splitlines() if "approved" in line]
+        self.assertEqual(lines, ["  - alpha: PLAN.md changed since it was approved"])
+
+    def test_a_queue_with_no_plan_record_gets_no_approval_warning(self) -> None:
+        self.ok("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann")
+        queue = self.queue()
+        del queue["plan"]
+        (self.folder / "tasks_list.json").write_text(json.dumps(queue))
+        plan_path = self.folder / "PLAN.md"
+        plan_path.write_text(plan_path.read_text() + "\nA typo fix.\n")
+        self.assertNotIn("approved", self.ws("validate")[1])
 
     def test_takes_a_file_or_a_plan_not_both(self) -> None:
         self.assertIn("one of them", self.fails("seed"))

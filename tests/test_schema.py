@@ -223,6 +223,20 @@ class WrittenFilesTests(WsTestCase):
         self.assert_valid("snapshot", json.loads(self.ok("snapshot")))
         self.assert_valid("snapshot", json.loads(self.ok("snapshot", "-w", "alpha")))
 
+    def test_a_queue_seeded_from_a_plan_matches_with_its_approval_record(self) -> None:
+        self.new_ws("beta", "BE")
+        plan_file = self.root.parent / "plan.md"
+        plan_file.write_text('# Plan\n\n### R1: it works\n\n```json ws-tasks\n[{"id": "BE-01", '
+                             '"phase": 1, "priority": 10, "title": "t", "findings": ["R1"]}]\n```\n')
+        self.ok("seed", "-w", "beta", "--from-plan", str(plan_file), "--approved-by", "Ann",
+                "--force")
+        queue = self.queue("beta")
+        self.assertEqual(set(queue["plan"]), {"approvedBy", "approvedAt", "sha256"})
+        self.assert_valid("tasks", queue)
+        schema = load_schema("tasks")
+        self.assertTrue(problems({**queue, "plan": {**queue["plan"], "extra": 1}}, schema, schema))
+        self.assertTrue(problems({**queue, "plan": {"approvedBy": "Ann"}}, schema, schema))
+
     def test_every_stage_matches_the_published_schemas(self) -> None:
         self.assert_all_valid()
         self.ok("claim", "-w", "alpha", "--by", "me", "AL-01", "AL-03")

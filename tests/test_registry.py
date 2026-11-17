@@ -233,6 +233,22 @@ class ValidateTests(WsTestCase):
         self.assertIn("alpha: AL-01 and AL-02 both list 'src/new.rs' in files", out)
         self.assertIn("OK: 1 workstream(s), no integrity problems (3 warning(s))", out)
 
+    def test_the_approval_hash_warns_only_where_a_queue_has_one(self) -> None:
+        from workstream import plan
+        path = self.write_queue([task("AL-01", 10, status="todo")])
+        plan_md = self.ws_dir / "alpha" / "PLAN.md"
+        self.assertNotIn("approved", self.ok("validate"))
+        data = json.loads(path.read_text())
+        data["plan"] = {"approvedBy": "Ann", "approvedAt": "2026-11-17",
+                        "sha256": plan.plan_hash(plan_md.read_text())}
+        tasks.save(path, data)
+        self.assertNotIn("approved", self.ok("validate"))
+        plan_md.write_text(plan_md.read_text() + "edited\n")
+        self.assertIn("alpha: PLAN.md changed since it was approved", self.ok("validate"))
+        data["plan"] = {"approvedBy": "Ann"}
+        tasks.save(path, data)
+        self.assertNotIn("approved", self.ok("validate"))
+
     def test_a_lite_workstream_needs_only_its_plan_and_queue(self) -> None:
         self.ok("new", "beta", "--title", "t", "--summary", "s", "--tier", "lite", "--base", "abc")
         (self.ws_dir / "beta" / "PLAN.md").write_text("# plan\n")

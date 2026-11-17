@@ -41,6 +41,26 @@
       },
       "additionalProperties": false
     },
+    "plan": {
+      "type": "object",
+      "required": [
+        "approvedBy",
+        "approvedAt",
+        "sha256"
+      ],
+      "properties": {
+        "approvedBy": {
+          "type": "string"
+        },
+        "approvedAt": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
     "tasks": {
       "type": "array",
       "items": {

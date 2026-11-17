@@ -7,6 +7,7 @@ Envelope, schema version 3:
       "protocolVersion": str,      # the protocol this workstream was planned against
       "tier": "lite" | "standard" | "full",
       "scope": {"inScope": [str], "outOfScope": [str], "rule": str},   # optional
+      "plan": {"approvedBy": str, "approvedAt": "YYYY-MM-DD", "sha256": str},   # from a plan
       "tasks": [...]
     }
 
@@ -673,6 +674,14 @@ def batch_problems(rows: list[dict], ids: list[str]) -> list[str]:
 def set_scope(path: Path, scope: dict, config: Config) -> None:
     data = load(path, config)
     data["scope"] = scope
+    data["updated"] = today()
+    save(path, data)
+
+
+def set_plan(path: Path, record: dict, config: Config) -> None:
+    """Record who approved the plan seeded from, when, and the hash of the PLAN.md written."""
+    data = load(path, config)
+    data["plan"] = record
     data["updated"] = today()
     save(path, data)
 

@@ -222,7 +222,7 @@ def build_repo(base: Path, agent: str, plan_text: str = PLAN, capture: bool = Fa
     plan = base / "approved-plan.md"
     plan.write_text(plan_text)
     repo.must("ws", "new", WS_ID, "--title", "Demo", "--summary", "A small sample.", "--prefix", "D")
-    repo.must("ws", "seed", "-w", WS_ID, "--from-plan", str(plan))
+    repo.must("ws", "seed", "-w", WS_ID, "--from-plan", str(plan), "--approved-by", "the user")
     repo.must("ws", "baseline", "record", "-w", WS_ID)
     repo.must("ws", "validate", "-w", WS_ID)
     repo.must("git", "add", "-A")

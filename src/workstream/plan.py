@@ -11,10 +11,14 @@ nothing, so an approved plan carries its tasks in a fenced block and the CLI spl
 The block may instead be `{"scope": {...}, "tasks": [...]}`, adding the workstream's boundary,
 which every brief then shows. An optional ```text ws-decisions``` block holds what the user decided while the plan was
 discussed. It becomes the first entry in DECISIONS.md. Neither block stays in PLAN.md.
+
+Seeding needs the approver's name. The queue keeps it as `plan` with the date and a hash of
+the PLAN.md written, so `ws validate` can say when PLAN.md changed after approval.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from collections.abc import Iterator
@@ -35,6 +39,7 @@ SLOT_RE = r"\{\{%s[^}]*\}\}"
 PLACEHOLDER = "{{"
 SCOPE_KEYS = {"inScope", "outOfScope", "rule"}
 NO_SCOPE_DECISIONS = "No scope decisions were recorded with the plan."
+CHANGED_SINCE_APPROVAL = "PLAN.md changed since it was approved"
 
 
 @dataclass(frozen=True)
@@ -212,6 +217,22 @@ def parse_plan(text: str) -> tuple[str, list[dict], str, dict | None]:
     return body, new_tasks, blocks.get(DECISIONS_BLOCK, "").strip(), scope
 
 
+def plan_hash(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def approval_line(who: str, date: str) -> str:
+    return f"Approved by {who} on {date}."
+
+
+def approval_warning(plan_text: str, record: object) -> str | None:
+    """The warning when PLAN.md no longer matches the hash approved with it. A queue with no
+    approval record, as every queue seeded before approvals were kept has, gets none."""
+    if not isinstance(record, dict) or not isinstance(record.get("sha256"), str):
+        return None
+    return None if plan_hash(plan_text) == record["sha256"] else CHANGED_SINCE_APPROVAL
+
+
 def _fill(path, slots: dict[str, str]) -> None:
     if not path.exists():
         return
@@ -221,11 +242,15 @@ def _fill(path, slots: dict[str, str]) -> None:
     path.write_text(text)
 
 
-def seed_from_plan(project: Project, ws: dict, text: str, force: bool = False
-                   ) -> tuple[int, list[str]]:
+def seed_from_plan(project: Project, ws: dict, text: str, approved_by: str | None,
+                   force: bool = False) -> tuple[int, list[str]]:
     """Split an approved plan into PLAN.md, the queue and the first decision, all or nothing.
     Returns (tasks added, warnings). A plan is immutable once approved, so a PLAN.md already
-    written is refused without force."""
+    written is refused without force. Who approved it is required, and recorded in the queue
+    and at the end of D001."""
+    if not approved_by or not approved_by.strip():
+        raise Refused("seeding from a plan needs --approved-by WHO: the person who approved it")
+    approved_by = approved_by.strip()
     folder = project.folder(ws)
     plan_path = folder / "PLAN.md"
     if plan_path.exists() and PLACEHOLDER not in plan_path.read_text() and not force:
@@ -249,13 +274,18 @@ def seed_from_plan(project: Project, ws: dict, text: str, force: bool = False
     tasks.seed(queue_path, new_tasks, project.config)
     if scope:
         tasks.set_scope(queue_path, scope, project.config)
+    date = today()
+    tasks.set_plan(queue_path, {"approvedBy": approved_by, "approvedAt": date,
+                                "sha256": plan_hash(body)}, project.config)
     plan_path.write_text(body)
     decisions_path = folder / "DECISIONS.md"
+    approval = approval_line(approved_by, date)
     if decisions_path.exists():
-        _fill(decisions_path, {"SCOPE_DECISIONS": user_decisions or NO_SCOPE_DECISIONS})
+        _fill(decisions_path, {"SCOPE_DECISIONS": f"{user_decisions or NO_SCOPE_DECISIONS}"
+                                                  f"\n\n{approval}"})
     elif user_decisions:
-        decisions.append(decisions_path, [decisions.render_entry(1, today(), decisions.USER,
-                                                                 "scope approved", user_decisions)])
+        decisions.append(decisions_path, [decisions.render_entry(
+            1, date, decisions.USER, "scope approved", f"{user_decisions}\n\n{approval}")])
     rows = tasks.load(queue_path, project.config)["tasks"]
     _fill(folder / handoff.FILE_NAME, {"NEXT": " ".join(handoff.next_lines(rows)),
                                        "GOTCHAS": "None."})
