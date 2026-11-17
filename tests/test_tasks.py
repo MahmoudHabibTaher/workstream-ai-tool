@@ -1337,8 +1337,8 @@ class ValidateTests(WsTestCase):
 
 class TrackingFileWarningTests(WsTestCase):
     NAMING = "the handoff in session_handoff.md says so"
-    PLAN = ("# Thing: plan\n\n```json ws-tasks\n"
-            + json.dumps([task("X-01", 10, acceptance=[NAMING])])
+    PLAN = ("# Thing: plan\n\n### R1: it says so\n\n```json ws-tasks\n"
+            + json.dumps([task("X-01", 10, acceptance=[NAMING], findings=["R1"])])
             + "\n```\n\n```text ws-decisions\nThe user ruled out caching.\n```\n")
     WARNING = ("X-01: acceptance 1 names session_handoff.md, written by `ws settle` and "
                "`ws handoff --note`, not the worker, so the item should ask for the evidence or a "

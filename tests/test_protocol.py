@@ -325,9 +325,9 @@ class NewGateTests(WsTestCase):
 
     def test_the_brief_shows_the_scope_rule(self) -> None:
         plan = self.root.parent / "plan.md"
-        plan.write_text('# Plan\n\n```json ws-tasks\n{"scope": {"rule": "No new endpoints.", '
-                        '"outOfScope": ["the admin UI"]}, "tasks": [{"id": "T1", "phase": 1, '
-                        '"priority": 10, "title": "t"}]}\n```\n')
+        plan.write_text('# Plan\n\n### R1: no new endpoints\n\n```json ws-tasks\n{"scope": {"rule": '
+                        '"No new endpoints.", "outOfScope": ["the admin UI"]}, "tasks": [{"id": "T1", '
+                        '"phase": 1, "priority": 10, "title": "t", "findings": ["R1"]}]}\n```\n')
         (self.ws_dir / "alpha" / "PLAN.md").write_text("{{EMPTY}}")
         self.ok("seed", "--from-plan", str(plan))
         self.assertEqual(self.queue()["scope"]["rule"], "No new endpoints.")

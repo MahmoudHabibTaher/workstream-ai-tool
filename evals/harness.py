@@ -71,7 +71,7 @@ def _task(n: int, phase: int = 1, blocked_by: tuple[str, ...] = ()) -> dict:
             "summary": f"Create src/{word}.txt holding the single line `ok {word}`.",
             "files": [f"src/{word}.txt"], "blockedBy": list(blocked_by),
             "acceptance": [f"src/{word}.txt exists and its first line is `ok {word}`"],
-            "verify": ["test", "lint"]}
+            "verify": ["test", "lint"], "findings": ["R1", "T1", "D-FILES"]}
 
 
 PLAN = """# Demo: plan
@@ -82,17 +82,21 @@ A small sample. Each task adds one file under `src/`.
 
 **Out of scope:** existing files, including their known lint findings.
 
-## 2. Traps
+## 2. Requirements
+
+### R1: each task adds the one file it names, holding the line it gives
+
+## 3. Traps
 
 ### T1: the known TODO in src/legacy.txt
 It is known debt in the baseline. Leave it alone.
 
-## 3. Design
+## 4. Design
 
 ### D-FILES: one file per task
 Each task creates its file and nothing else.
 
-## 4. Tasks
+## 5. Tasks
 
 | Id | Title | Blocked by |
 |---|---|---|
@@ -100,7 +104,7 @@ Each task creates its file and nothing else.
 | D-2 | add src/two.txt | |
 | D-3 | add src/three.txt | D-1, D-2 |
 
-## 5. End-to-end verification
+## 6. End-to-end verification
 
 `make test` passes with all three files present.
 
