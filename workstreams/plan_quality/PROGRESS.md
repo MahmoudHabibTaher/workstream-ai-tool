@@ -6,6 +6,10 @@ Created 2026-11-17 from `main` at `967cc4b`.
 
 ---
 
+## 2026-11-17: PQ-03: Open questions as open decisions, awaits
+
+Merged as `69b34f1402`. Verified: test pass. [Evidence](evidence/PQ-03.md).
+
 ## 2026-11-17: PQ-02: Record approval and warn on an edited plan
 
 Merged as `b3469d8481`. Verified: test pass. [Evidence](evidence/PQ-02.md).

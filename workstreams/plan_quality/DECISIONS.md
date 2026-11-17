@@ -29,3 +29,19 @@ Acceptance 2 says "D001's approval line ... on lite". A lite plan with no ws-dec
 ## D006 (2026-11-17, PQ-02): the hash check needs both a PLAN.md on disk and a `plan` record with a string sha256
 
 `plan.approval_warning` returns nothing for a queue whose `plan` is missing or has no string `sha256`, and registry only calls it when PLAN.md exists (a missing PLAN.md is already a required-file problem). The hash is SHA-256 of the UTF-8 PLAN.md text written by seed. Rejected: warning on a malformed record, which is a schema question, not an edit to the plan. **Closed.**
+
+## D007 (2026-11-17, PQ-03): a lite plan with questions but no ws-decisions gets a D001 too
+
+So that questions always number from D002, as D-OPEN says ("numbered after D001"), seed writes D001 with the no-scope-decisions sentence and the approval line before the open decisions when a lite plan has questions and no `ws-decisions` block. This also follows D005's note that the approval line follows when PQ-03 creates the file. Rejected: numbering the first question D001 on lite, which would make the D ids depend on the tier. **Closed.**
+
+## D008 (2026-11-17, PQ-03): ws validate passes the log's ids to validate_tasks from registry.py
+
+`validate_tasks` takes an optional `decision_ids` (None skips the check), and `registry._queue_problems` passes the ids parsed from DECISIONS.md, or an empty set when there's no log. Without it the unknown-awaits error could never fire in `ws validate`. registry.py wasn't in the task's file list; the change is three lines. Seed passes None, since it checks Q ids itself before rewriting them. Rejected: having validate_tasks read DECISIONS.md itself, which would give a pure queue check file I/O. **Closed.**
+
+## D009 (2026-11-17, PQ-03): a ws-open line must read `Qn: question`, one per line
+
+A non-blank line in the wrong shape, or a Q id asked twice, is refused (`the ws-open block's lines must read `Q1: question`, not '...'`, `the ws-open block asks Q1 twice`). The decision's title is the question, and its body is `Asked in the plan as Q1. **Open.**`. Rejected: continuation lines for long questions, which make it unclear where a question ends. **Closed.**
+
+## D010 (2026-11-17, PQ-03): in a plan, awaits must name ws-open Q ids only
+
+A plan task's `awaits` entry that isn't a question in the block is refused, D ids included (so a reseed can't name an already-open decision). `needsUserDecision` is forced true wherever awaits isn't empty, even when the plan says false, since the CLI derives it (T1). Rejected: also accepting existing D ids at seed. **Closed.**
