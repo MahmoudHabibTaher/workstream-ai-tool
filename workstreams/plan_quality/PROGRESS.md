@@ -5,3 +5,7 @@ Append-only log, newest entry on top: the date, the task, what changed, and a li
 Created 2026-11-17 from `main` at `967cc4b`.
 
 ---
+
+## 2026-11-17: PQ-01: Requirement ids and reverse coverage at seed
+
+Merged as `195d36a14d`. Verified: test pass. [Evidence](evidence/PQ-01.md).
