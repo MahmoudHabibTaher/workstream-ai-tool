@@ -180,7 +180,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/pq-03",
       "blockedBy": [
         "PQ-02"
       ],
@@ -189,10 +189,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-11-17T14:38:57Z",
+      "baseCommit": "f8a1b7ce739059060855811d86d5b7b9545fd4b8",
+      "claimedBy": "ws-run",
       "completedAt": null,
       "commit": null,
       "verification": null,
