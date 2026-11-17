@@ -1,0 +1,407 @@
+{
+  "schemaVersion": 3,
+  "source": "workstreams/plan_quality/PLAN.md",
+  "updated": "2026-11-17",
+  "protocolVersion": "1",
+  "tier": "standard",
+  "tasks": [
+    {
+      "id": "PQ-01",
+      "phase": 1,
+      "priority": 10,
+      "title": "Requirement ids and reverse coverage at seed",
+      "kind": "behaviour",
+      "findings": [
+        "R1",
+        "R5",
+        "T2",
+        "T3",
+        "T4",
+        "D-REQS"
+      ],
+      "summary": "Add plan.section_ids and the coverage checks in seed_from_plan: refuse a standard or full plan with no R or an uncited R, warn on an uncited T or D- section. Give every fixture plan an R section cited by its tasks.",
+      "files": [
+        "src/workstream/plan.py",
+        "tests/test_plan_tools.py",
+        "tests/test_e2e.py",
+        "tests/test_adoption.py",
+        "tests/test_protocol.py",
+        "tests/test_tasks.py",
+        "evals/harness.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        "A test seeds a standard plan with no R and quotes the refusal",
+        "A test seeds a plan with R2 uncited and the refusal names R2",
+        "A test shows an uncited T1 and D-FILES only warn, and that task ids D-1 and R-01 are never read as section ids",
+        "A lite plan with no R seeds",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "PQ-02",
+      "phase": 1,
+      "priority": 20,
+      "title": "Record approval and warn on an edited plan",
+      "kind": "behaviour",
+      "findings": [
+        "R2",
+        "R5",
+        "T2",
+        "T4",
+        "T7",
+        "D-APPROVE"
+      ],
+      "summary": "ws seed --from-plan requires --approved-by; write plan.approvedBy, approvedAt and sha256 to the queue and the schema; end D001 with the approval line; warn in validation when PLAN.md no longer matches.",
+      "files": [
+        "src/workstream/plan.py",
+        "src/workstream/cli.py",
+        "src/workstream/tasks.py",
+        "src/workstream/registry.py",
+        "schema/tasks.schema.json",
+        "tests/test_plan_tools.py",
+        "tests/test_registry.py",
+        "tests/test_schema.py",
+        "tests/test_e2e.py",
+        "tests/test_adoption.py",
+        "tests/test_protocol.py",
+        "tests/test_tasks.py",
+        "evals/harness.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        "A test shows seed --from-plan without --approved-by refused, with nothing written",
+        "A test shows the queue's plan record and D001's approval line after a seed, on standard and lite",
+        "A test edits PLAN.md after seeding and quotes the validate warning; a queue with no plan record gets none",
+        "ws validate on this repo prints no warning it didn't print before",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "PQ-01"
+      ],
+      "needsUserDecision": false,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "PQ-03",
+      "phase": 1,
+      "priority": 30,
+      "title": "Open questions as open decisions, awaits",
+      "kind": "behaviour",
+      "findings": [
+        "R3",
+        "R5",
+        "T1",
+        "T6",
+        "T7",
+        "D-OPEN"
+      ],
+      "summary": "Accept a ws-open block; at seed turn each question into an open decision, rewrite awaits from Q to D ids and set needsUserDecision. Refuse an unawaited question, an unknown awaits and a bare needsUserDecision in a plan. Add awaits to the task defaults and schema, and validation's warning and error.",
+      "files": [
+        "src/workstream/plan.py",
+        "src/workstream/tasks.py",
+        "schema/tasks.schema.json",
+        "tests/test_plan_tools.py",
+        "tests/test_tasks.py",
+        "tests/test_schema.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        "A test seeds a plan with Q1 awaited by one task and shows an open D002, the task's awaits as [\"D002\"] and needsUserDecision true",
+        "Tests quote each refusal: a question no task awaits, awaits naming Q9, a bare needsUserDecision",
+        "A test shows ws wave leaves the awaiting task out",
+        "A lite plan with a question gets a DECISIONS.md",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "PQ-02"
+      ],
+      "needsUserDecision": false,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "PQ-04",
+      "phase": 1,
+      "priority": 40,
+      "title": "ws decide --closes releases waiting tasks",
+      "kind": "behaviour",
+      "findings": [
+        "R3",
+        "T1",
+        "T5",
+        "T6",
+        "D-RELEASE"
+      ],
+      "summary": "After a closing decision, clear needsUserDecision on open tasks whose awaits are all closed, on both the plain and --commit paths, committing and restoring both files. ws show and claim's refusal name the awaited decision.",
+      "files": [
+        "src/workstream/tasks.py",
+        "src/workstream/cli.py",
+        "src/workstream/act.py",
+        "src/workstream/graph.py",
+        "tests/test_act.py",
+        "tests/test_decisions.py",
+        "tests/test_cli.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        "A test closes D002 with ws decide --closes and shows the waiting task offered by ws wave, with its id printed",
+        "A test shows a task awaiting two decisions stays held until both close",
+        "A test shows --commit makes one commit holding DECISIONS.md and tasks_list.json, and a failed commit restores both",
+        "ws claim on a held task says it awaits D002",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "PQ-03"
+      ],
+      "needsUserDecision": false,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "PQ-05",
+      "phase": 2,
+      "priority": 50,
+      "title": "Protocol, template and ws-plan text",
+      "kind": "prompts",
+      "findings": [
+        "R4",
+        "T9",
+        "D-TEXT"
+      ],
+      "summary": "Describe requirements, ws-open, awaits and --approved-by in PROTOCOL.md, templates/PLAN.md, PLAN.lite.md and the ws-plan skill; regenerate this repo's adapter files.",
+      "files": [
+        "src/workstream/assets/PROTOCOL.md",
+        "src/workstream/assets/skills/ws-plan/SKILL.md",
+        "src/workstream/templates/PLAN.md",
+        "src/workstream/templates/PLAN.lite.md",
+        "tests/test_protocol.py",
+        "docs/rule-map.md",
+        ".claude/",
+        ".workstream/adapters.json"
+      ],
+      "docs": [],
+      "acceptance": [
+        "ws protocol plan-shape names the Requirements section and the ws-open block; ws protocol task-schema names awaits",
+        "ws-plan's steps tell the planner to cite requirements, use ws-open and pass --approved-by",
+        "ws adapt claude-code --check says OK",
+        "make audit passes, with the planner's row quoted within its budget",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "PQ-04"
+      ],
+      "needsUserDecision": false,
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "PQ-06",
+      "phase": 2,
+      "priority": 60,
+      "title": "A plan eval scenario with stub behaviours",
+      "kind": "behaviour",
+      "findings": [
+        "R4",
+        "T8",
+        "D-EVAL"
+      ],
+      "summary": "Add the plan scenario and check_plan to evals/harness.py, and plan-good and plan-starts to the stub agent, so the stub run passes one and fails the other.",
+      "files": [
+        "evals/harness.py",
+        "evals/stub_agent.py",
+        "tests/test_evals.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        "make eval AGENT=stub SCENARIOS=plan passes with plan-good",
+        "A test shows check_plan reports the claimed task when the stub runs plan-starts",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "PQ-05"
+      ],
+      "needsUserDecision": false,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "PQ-07",
+      "phase": 3,
+      "priority": 70,
+      "title": "End-to-end proof and Claude Code evals",
+      "kind": "prompts",
+      "findings": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5"
+      ],
+      "summary": "Run the end-to-end section's steps with the real CLI, then make eval AGENT=claude-code with every scenario, and record the results.",
+      "files": [
+        "docs/decisions/0021-plan-quality.md",
+        "docs/spec-driven-gaps.md",
+        ".claude/",
+        ".workstream/adapters.json"
+      ],
+      "docs": [
+        "docs/spec-driven-gaps.md"
+      ],
+      "acceptance": [
+        "Each step in the plan's end-to-end section is run, with its output quoted",
+        "ws validate over this repo shows no new warning for a closed workstream",
+        "make eval AGENT=claude-code passes every scenario, plan included, on Opus 5.5 at medium effort, with the cost recorded",
+        "docs/decisions/0021-plan-quality.md lists what changed and what stays unproven, and docs/spec-driven-gaps.md marks gaps 2, 3, 6 and 9 closed"
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "PQ-06"
+      ],
+      "needsUserDecision": false,
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    }
+  ],
+  "scope": {
+    "inScope": [
+      "plan.py seed checks",
+      "approval record",
+      "open questions and awaits",
+      "ws decide release",
+      "protocol, template and ws-plan text",
+      "a plan eval scenario"
+    ],
+    "outOfScope": [
+      "ui/",
+      "closed workstreams' files",
+      "plan amendment",
+      "evidence tied to runs",
+      "a repo-level spec",
+      "Copilot evals"
+    ],
+    "rule": "Only mechanical checks on plans and the text that tells planners about them; nothing that judges prose."
+  }
+}

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-11-16",
+  "updated": "2026-11-17",
   "workstreams": [
     {
       "id": "project_adaptation",
@@ -491,6 +491,29 @@
         "commit": "8069d47de6e680726671ee9df54daa98557214fb",
         "pruned": false
       }
+    },
+    {
+      "id": "plan_quality",
+      "title": "Plan quality",
+      "summary": "Plans state cited requirements, record their approval, and hold tasks on open questions until answered.",
+      "status": "planned",
+      "taskPrefix": "PQ",
+      "path": "workstreams/plan_quality",
+      "tier": "standard",
+      "created": "2026-11-17",
+      "startedAt": null,
+      "completedAt": null,
+      "baseCommit": "967cc4b",
+      "dependsOn": [],
+      "progress": {
+        "total": 7,
+        "todo": 7,
+        "in-progress": 0,
+        "blocked": 0,
+        "done": 0,
+        "deferred": 0
+      },
+      "notes": ""
     }
   ]
 }
