@@ -36,12 +36,13 @@ Each fact has one home; elsewhere, cite it. Before writing a sentence, ask wheth
 An approved plan is one Markdown file with these sections, then the blocks below. `ws seed --from-plan` splits it, so nothing is written twice.
 
 1. **Context:** why, the outcome, and what is out of scope.
-2. **Traps:** `### T1: <one line>`, with `file:line`, what makes the obvious change wrong, and what to do instead.
-3. **Design:** `### D-<NAME>: <one line>`, naming files, functions and rejected alternatives, and how it is tested.
-4. **Tasks:** a table of id, title and blocked-by, noting which share files or run in the foreground.
-5. **End-to-end verification:** how the last task proves the outcome for real.
+2. **Requirements:** `### R1: <one line>`, each an outcome the user can check. Required except on `lite`.
+3. **Traps:** `### T1: <one line>`, with `file:line`, what makes the obvious change wrong, and what to do instead.
+4. **Design:** `### D-<NAME>: <one line>`, naming files, functions and rejected alternatives, and how it is tested.
+5. **Tasks:** a table of id, title and blocked-by, noting which share files or run in the foreground.
+6. **End-to-end verification:** how the last task proves the outcome for real.
 
-Tasks cite traps and designs in `findings`, and `ws brief` gives each worker only those sections.
+Tasks cite requirements, traps and designs in `findings`, and `ws brief` gives each worker only those sections. Seed refuses a requirement no task cites; an uncited trap or design warns. `ws seed --from-plan` needs `--approved-by WHO`.
 
 ````
 ```json ws-tasks
@@ -51,7 +52,13 @@ Tasks cite traps and designs in `findings`, and `ws brief` gives each worker onl
 ```text ws-decisions
 What the user chose or ruled out.
 ```
+
+```text ws-open
+Q1: a question only the user can settle
+```
 ````
+
+Each `Qn:` line becomes an open decision, and seed refuses one that no task names in `awaits`.
 
 ## task-schema
 
@@ -67,7 +74,8 @@ Required: `id` (`<PREFIX>-01`), `phase`, `priority` (10, 20, 30; the real order)
 | `acceptance` | Observable facts: a named test, a command and its output. `{"text": "...", "kind": "manual"}` for a person's check. `{"text": "...", "expect": "72/5/16"}` fails `ws verify` unless that literal is in the logs of its commands. A name filter that matches nothing can still exit 0, so there `expect` should name the line the runner prints for that test passing: a bare test name can match an echoed command. `ws add --acceptance` can't set `expect`, and `ws seed` can add such a task to an existing queue. `ws update <task> --acceptance <n> "<text>" --expect "<literal>" --because <Dnnn>` sets it on a corrected item; without `--expect` the old literal goes |
 | `verify` | Keys from `[commands]`, or a raw command. Must run what the task produces |
 | `blockedBy` | Task ids. Tasks sharing files must be chained |
-| `needsUserDecision` | True only for what planning couldn't settle |
+| `awaits` | Open decisions it waits on; in a plan, `Q` ids from `ws-open`. a decision made with `--closes` releases it |
+| `needsUserDecision` | True only for what planning couldn't settle; seed sets it for a task with `awaits` |
 | `mode` | `background`, or `foreground` for a task needing a session to itself. Both get a worktree |
 | `requires` | The config's values, such as `browser` or `user`; some force foreground |
 | `releaseImpact` | `none`, `patch`, `minor` or `major`, required on a `full` workstream |
@@ -85,5 +93,5 @@ Stop, say exactly what fired and what is left, and ask. Never guess past one. Fi
 6. A round lands nothing, whatever the workers said.
 7. A workstream it depends on isn't done, or the queue closes with deferred tasks.
 8. A release would be `major`, or its checks go red.
-9. An open decision has tasks waiting on it: it goes to the user before those tasks are claimed.
+9. An open decision has tasks waiting on it (their `awaits`): it goes to the user before those tasks are claimed.
 10. `ws settle` says a brief is over budget. The merge stands; what to do about the brief is the user's call.
