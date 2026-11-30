@@ -53,3 +53,11 @@ A plan task's `awaits` entry that isn't a question in the block is refused, D id
 ## D012 (2026-11-30, PQ-04): release keeps `awaits` and clears only `needsUserDecision`
 
 A released task keeps its `awaits` list as a record of what it waited on. `validate` only errors on awaits that the log lacks, and closed ids are still in the log. Rejected: emptying `awaits`, which would lose the link between the task and the decision. **Closed.**
+
+## D013 (2026-11-30, PQ-05): the lite template's optional requirements line joins the "Why" placeholder rather than a line of its own
+
+`tests/test_tiers.py` holds the lite template under 12 lines, and a separate line made it 13. Rejected: loosening that test, which is outside this task's files. **Closed.**
+
+## D014 (2026-11-30, PQ-05): `docs/rule-map.md` is unchanged
+
+The row quoting "True only for what planning couldn't settle" still matches, since the `needsUserDecision` row keeps that wording first. The new rules are enforced in code (`plan.seed_from_plan`), not prose from the source harnesses the map tracks. Rejected: adding rows with no source harness rule behind them. **Closed.**

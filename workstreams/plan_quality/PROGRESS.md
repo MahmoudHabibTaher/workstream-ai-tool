@@ -6,6 +6,10 @@ Created 2026-11-17 from `main` at `967cc4b`.
 
 ---
 
+## 2026-11-30: PQ-05: Protocol, template and ws-plan text
+
+Merged as `6110567dd9`. Verified: test pass, audit pass. [Evidence](evidence/PQ-05.md).
+
 ## 2026-11-30: PQ-04: ws decide --closes releases waiting tasks
 
 Merged as `1c0972b5c5`. Verified: test pass. [Evidence](evidence/PQ-04.md).

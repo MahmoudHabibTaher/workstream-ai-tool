@@ -1,11 +1,11 @@
 # Session handoff
 
-**State:** 4/7 done on `main` at `1c0972b`, as of 2026-11-30.
+**State:** 5/7 done on `main` at `6110567`, as of 2026-11-30.
 
-**Just landed:** PQ-04 (`1c0972b5c5`)
+**Just landed:** PQ-05 (`6110567dd9`)
 
-**Next:** `ws claim --commit PQ-05` (phase 2).
+**Next:** `ws claim --commit PQ-06` (phase 2).
 
 **Gotchas:**
-- PQ-04: - The plain path (no `--commit`) prints `D00n; commit it and the queue` when it released something, followed by `released: ...`.
-- The stuck listing in `ws wave` now shows `awaits D002` in place of `needsUserDecision` for a task that awaits something. A bare flag still shows `needsUserDecision`.
+- PQ-05: - The `ws` on PATH reads the main checkout's assets, so `ws adapt claude-code` run in a worktree wrote nothing; `PYTHONPATH=src python3 -B -m workstream adapt claude-code` regenerated from the worktree's source.
+- `test_every_command_they_mention_parses` parses any backticked `ws ...` in the protocol, so a partial command like `ws decide --closes` fails it.
