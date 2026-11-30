@@ -69,3 +69,7 @@ The row quoting "True only for what planning couldn't settle" still matches, sin
 ## D016 (2026-11-30, PQ-06): "nothing outside workstreams/ changed" counts committed changes, uncommitted edits and untracked files git doesn't ignore, since the pre-agent commit
 
 The registry is `workstreams/workstreams.json`, so it is covered by the `workstreams/` prefix. A draft plan left in the repo root counts as a change. Rejected: ignoring untracked files, which would let a stray file pass. **Closed.**
+
+## D017 (2026-11-30, PQ-07): gaps 3 and 6 are marked closed with their limits named in the row
+
+Gap 3 is closed for requirements only (traps and designs warn), and gap 6 records approval without a plan review step, both as D001 chose. Rejected: marking them only partly closed, which would contradict acceptance 4 and D001's scope. **Closed.**

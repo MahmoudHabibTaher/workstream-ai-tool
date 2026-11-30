@@ -6,6 +6,10 @@ Created 2026-11-17 from `main` at `967cc4b`.
 
 ---
 
+## 2026-11-30: PQ-07: End-to-end proof and Claude Code evals
+
+Merged as `8bba89ffc9`. Verified: test pass, audit pass. [Evidence](evidence/PQ-07.md).
+
 ## 2026-11-30: PQ-06: A plan eval scenario with stub behaviours
 
 Merged as `bd5ce3123a`. Verified: test pass. [Evidence](evidence/PQ-06.md).
