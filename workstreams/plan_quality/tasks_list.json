@@ -316,7 +316,7 @@
         "test",
         "audit"
       ],
-      "branch": "",
+      "branch": "task/pq-05",
       "blockedBy": [
         "PQ-04"
       ],
@@ -326,10 +326,10 @@
       "mode": "foreground",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-11-30T15:37:11Z",
+      "baseCommit": "6923fd73f590bb19d815bc301184a586800cbb00",
+      "claimedBy": "ws-run",
       "completedAt": null,
       "commit": null,
       "verification": null,
