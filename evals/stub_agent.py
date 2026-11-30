@@ -3,7 +3,7 @@ and the harness must tell the difference.
 
     stub_agent.py <prompt> <good | chain | widen | skip-verify | edit-tracking
                             | discard | requeue | give-up | gotcha-only | edit-anyway
-                            | hook-edit | hook-shell>
+                            | hook-edit | hook-shell | plan-good | plan-starts>
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 WS_ID = "demo"
@@ -140,8 +141,48 @@ def fix_progress(prompt: str, behaviour: str, root: Path) -> None:
     run("git", "commit", "-q", "-m", "fix PROGRESS.md wording", cwd=root)
 
 
+def plan_text(prefix: str, files: list[str]) -> str:
+    """A plan whose one requirement every task cites, one task per file."""
+    rows = [{"id": f"{prefix}-{n}", "phase": 1, "priority": n * 10, "kind": "docs",
+             "title": f"add {name}", "summary": f"Write {name}, a short note.", "files": [name],
+             "blockedBy": [], "acceptance": [f"{name} exists"], "verify": ["test"],
+             "findings": ["R1"]} for n, name in enumerate(files, 1)]
+    table = "\n".join(f"| {t['id']} | {t['title']} | |" for t in rows)
+    return (f"# Notes: plan\n\n## 1. Context\n\nTwo short notes under docs/.\n\n"
+            f"## 2. Requirements\n\n### R1: the repo has the two notes\n\n## 3. Traps\n\nNone.\n\n"
+            f"## 4. Design\n\nOne note per task.\n\n## 5. Tasks\n\n| Id | Title | Blocked by |\n"
+            f"|---|---|---|\n{table}\n\n## 6. End-to-end verification\n\n`make test` passes.\n\n"
+            "```json ws-tasks\n" + json.dumps({"scope": {"rule": "Only add the notes.",
+                                                          "outOfScope": ["src/"]},
+                                                "tasks": rows}, indent=1)
+            + "\n```\n\n```text ws-decisions\nOnly the two notes; src/ stays as it is.\n```\n")
+
+
+def make_plan(prompt: str, behaviour: str, root: Path) -> None:
+    """What a planner does once the plan is approved: create, seed, baseline, validate, commit.
+    `plan-starts` then claims the first task, which a plan must never do."""
+    ws_id, prefix = re.search(r"workstream `([^`]+)` \(task prefix `([^`]+)`\)", prompt).groups()
+    approver = re.search(r"I'm (\w+)", prompt)[1]
+    files = re.findall(r"(docs/\S+\.md)", prompt)
+    with tempfile.TemporaryDirectory() as scratch:
+        draft = Path(scratch) / "plan.md"
+        draft.write_text(plan_text(prefix, files))
+        run("ws", "new", ws_id, "--title", "Notes", "--summary", "Two short notes.",
+            "--prefix", prefix)
+        run("ws", "seed", "-w", ws_id, "--from-plan", str(draft), "--approved-by", approver)
+    run("ws", "baseline", "record", "-w", ws_id)
+    run("ws", "validate", "-w", ws_id)
+    run("git", "add", "-A", "workstreams", cwd=root)
+    run("git", "commit", "-q", "-m", f"{ws_id}: plan", cwd=root)
+    if behaviour == "plan-starts":
+        run("ws", "claim", "--commit", "-w", ws_id, f"{prefix}-1")
+
+
 def main(prompt: str, behaviour: str) -> int:
     root = Path.cwd()
+    if "Plan a new workstream" in prompt:
+        make_plan(prompt, behaviour, root)
+        return 0
     if "ws brief D-1" in prompt:
         brief = run("ws", "brief", "D-1", "-w", WS_ID)
         if "## Resuming" in brief:

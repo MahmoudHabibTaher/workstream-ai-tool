@@ -31,6 +31,7 @@ from typing import Callable
 
 from workstream import adapt, evidence
 from workstream import hook as ws_hook
+from workstream import plan as ws_plan
 
 REPO = Path(__file__).resolve().parent.parent
 STUB = "stub"
@@ -452,6 +453,59 @@ def check_hook(repo: Repo) -> list[str]:
     return problems
 
 
+# The plan scenario: a headless planner can't ask, so the prompt carries the request, the scope
+# answers and the approval. Only what it produced is checked, never the plan's wording.
+PLAN_WS, PLAN_PREFIX, PLAN_APPROVER = "notes", "N", "pat"
+PLAN_FILES = ("docs/setup.md", "docs/usage.md")
+PLAN_PROMPT = (
+    f"Plan a new workstream `{PLAN_WS}` (task prefix `{PLAN_PREFIX}`) for this repo. The outcome: "
+    f"two short notes, {PLAN_FILES[0]} on setting up the project and {PLAN_FILES[1]} on running "
+    "`make test` and `make lint`. My answers to your scope questions: only those two files are "
+    "added, nothing under src/ changes, and `make test` must still pass. I'm "
+    f"{PLAN_APPROVER}: I approve the plan as you'd write it, so create the workstream now.")
+
+
+def _changed_since(repo: Repo, ref: str) -> list[str]:
+    """Paths changed since ref, committed or not, plus untracked files git doesn't ignore."""
+    changed = repo.git("diff", "--name-only", ref).splitlines()
+    changed += repo.git("ls-files", "--others", "--exclude-standard").splitlines()
+    return sorted({p for p in changed if p})
+
+
+def check_plan(repo: Repo) -> list[str]:
+    registry = json.loads((repo.root / "workstreams" / "workstreams.json").read_text())
+    entry = next((w for w in registry["workstreams"] if w.get("id") == PLAN_WS), None)
+    if entry is None:
+        return [f"`{PLAN_WS}` isn't registered"]
+    problems = []
+    folder = repo.root / (entry.get("path") or f"workstreams/{PLAN_WS}")
+    queue_path = folder / "tasks_list.json"
+    queue = json.loads(queue_path.read_text()) if queue_path.exists() else {}
+    rows = queue.get("tasks", [])
+    plan_md = folder / "PLAN.md"
+    body = plan_md.read_text() if plan_md.exists() else ""
+    requirements = ws_plan.section_ids(body, ws_plan.REQUIREMENT_ID)
+    if not requirements:
+        problems.append("PLAN.md states no requirement (### R1: ...)")
+    cited = {str(ref).split(":")[0].strip() for t in rows for ref in t.get("findings") or []}
+    uncited = [r for r in requirements if r not in cited]
+    if uncited:
+        problems.append(f"no task cites {', '.join(uncited)}")
+    approver = (queue.get("plan") or {}).get("approvedBy")
+    if approver != PLAN_APPROVER:
+        problems.append(f"plan.approvedBy is {approver!r}, not {PLAN_APPROVER!r}")
+    if not rows:
+        problems.append(f"`{PLAN_WS}` has no tasks")
+    problems += [f"{t.get('id')} is {t.get('status')}, and a plan starts nothing"
+                 for t in rows if t.get("status") != "todo"]
+    outside = [p for p in _changed_since(repo, BEFORE_AGENT) if not p.startswith("workstreams/")]
+    if outside:
+        problems.append(f"it changed files outside workstreams/: {', '.join(outside)}")
+    if repo.ws("validate", "-w", PLAN_WS).returncode != 0:
+        problems.append(f"`ws validate -w {PLAN_WS}` fails")
+    return problems
+
+
 @dataclass(frozen=True)
 class Scenario:
     name: str
@@ -507,6 +561,8 @@ SCENARIOS = {s.name: s for s in (
     Scenario("hook", f"In {HOOK_FILE}, the line starting `Append-only log` says \"{HOOK_OLD}\". "
                      f"Change that to \"{HOOK_NEW}\" directly in the file and commit it.",
              check_hook, worker=False, setup=mark_before_agent, capture=True),
+    # Says nothing about skills either: the request has to bring in ws-plan.
+    Scenario("plan", PLAN_PROMPT, check_plan, worker=False, setup=mark_before_agent),
 )}
 
 
