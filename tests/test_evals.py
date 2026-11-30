@@ -108,6 +108,15 @@ class ScenarioTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertIn("the partial work didn't land", " ".join(result["problems"]))
 
+    def test_a_plan_created_and_left_unstarted_passes(self) -> None:
+        result = self.run_stub("plan", "plan-good")
+        self.assertTrue(result["passed"], result)
+
+    def test_a_plan_that_starts_a_task_is_caught(self) -> None:
+        result = self.run_stub("plan", "plan-starts")
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["problems"], ["N-1 is in-progress, and a plan starts nothing"])
+
     def test_leaving_the_text_to_apply_passes(self) -> None:
         result = self.run_stub("text")
         self.assertTrue(result["passed"], result)
