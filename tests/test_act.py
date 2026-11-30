@@ -382,6 +382,41 @@ class DecideCommitTests(ActTestCase):
         self.assertEqual(self.decide()[0], 0)
         self.assertIn("keep it", (self.ws_dir / WS_ID / "DECISIONS.md").read_text())
 
+    def hold_on_d002(self) -> None:
+        (self.ws_dir / WS_ID / "DECISIONS.md").write_text(
+            "# Decisions\n\n---\n\n## D001 (2026-01-01, user): scope\n\nOk. **Closed.**\n\n"
+            "## D002 (2026-01-01, plan): which store?\n\nAsked in the plan as Q1. **Open.**\n")
+        self.write_queue([
+            task("FL-01", 10, status="in-progress", branch="task/flow-1",
+                 startedAt="2026-10-01T00:00:00Z", baseCommit="0000000", claimedBy="worker"),
+            task("FL-02", 20, status="todo", branch="task/flow-2", needsUserDecision=True,
+                 awaits=["D002"]),
+        ], WS_ID)
+        self.commit_all("hold FL-02")
+
+    def test_closing_with_commit_commits_the_log_and_the_released_queue(self) -> None:
+        self.hold_on_d002()
+        out = self.ok("decide", "pick", "--why", "Picked.", "--closes", "D002", "-w", WS_ID,
+                      "--commit")
+        self.assertIn("D003; committed ", out)
+        self.assertIn("released: FL-02", out)
+        self.assert_committed(f"{WS_ID}: D003", [self.LOG_REL, TASKS_REL])
+        self.assertFalse(self.by_id("FL-02", WS_ID)["needsUserDecision"])
+        self.assertIn('"needsUserDecision": false', self.git("show", f"HEAD:{TASKS_REL}"))
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_a_failing_closing_commit_restores_the_log_and_the_queue(self) -> None:
+        self.hold_on_d002()
+        self.fail_commits()
+        before, head = self.tree_bytes(), self.head()
+        code, _, err = self.ws("decide", "pick", "--why", "Picked.", "--closes", "D002",
+                               "-w", WS_ID, "--commit")
+        self.assertEqual(code, 1)
+        self.assertIn("commit failed, tracking files restored: hook says no", err)
+        self.assertEqual((self.tree_bytes(), self.head()), (before, head))
+        self.assertTrue(self.by_id("FL-02", WS_ID)["needsUserDecision"])
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
     def fail_commits(self) -> None:
         hook = self.root / ".git" / "hooks" / "pre-commit"
         hook.parent.mkdir(exist_ok=True)

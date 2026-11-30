@@ -169,6 +169,21 @@ def normalize_task(task: dict, config: Config) -> dict:
     return ordered
 
 
+def release_awaiting(queue: dict, still_open_ids) -> list[str]:
+    """Clear needsUserDecision on every open task whose awaits are all closed now. Returns the
+    released ids, in queue order. A task with nothing in awaits is left alone: nothing says what
+    it waits on, so no closing can release it."""
+    still_open = set(still_open_ids)
+    released = []
+    for t in queue["tasks"]:
+        awaits = t.get("awaits") or []
+        if (t.get("status") in OPEN_STATUSES and t.get("needsUserDecision") and awaits
+                and not any(d in still_open for d in awaits)):
+            t["needsUserDecision"] = False
+            released.append(t["id"])
+    return released
+
+
 def find_task(data: dict, task_id: str) -> dict:
     for t in data["tasks"]:
         if t["id"] == task_id:

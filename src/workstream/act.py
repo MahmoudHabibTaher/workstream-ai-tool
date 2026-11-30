@@ -231,9 +231,24 @@ def commit_claim(project: Project, ws: dict, ids: list[str], base: str | None,
     return base, short
 
 
+def release_waiting(project: Project, log: Path, queue: Path) -> list[str]:
+    """After a closing entry: clear needsUserDecision on the queue's open tasks whose awaits
+    the log no longer holds open, saving the queue only if one was released. Returns their ids."""
+    if not queue.exists():
+        return []
+    data = tasks.load(queue, project.config)
+    still_open = [e["id"] for e in decisions.open_entries(decisions.parse(log.read_text()))]
+    released = tasks.release_awaiting(data, still_open)
+    if released:
+        tasks.save(queue, data)
+    return released
+
+
 def commit_decision(project: Project, ws: dict, date: str, who: str, title: str,
-                    why: str) -> tuple[str, str]:
-    """Record a decision and commit only DECISIONS.md, in one step. (decision id, commit).
+                    why: str, queue: Path | None = None) -> tuple[str, str, list[str]]:
+    """Record a decision and commit it in one step: DECISIONS.md, and with `queue` (a closing
+    decision) the queue too, with the tasks it releases. (decision id, commit, released ids).
+    A failure restores both files.
 
     A lite workstream has no log until its first decision, and `git commit --only` refuses an
     untracked path, so a new file is staged first and unstaged again if the commit fails.
@@ -241,15 +256,20 @@ def commit_decision(project: Project, ws: dict, date: str, who: str, title: str,
     rows = registry.load(project)["workstreams"]
     check_checkout(project, snapshot.git_facts(project, rows), "decide", ws["id"], rows)
     path = project.folder(ws) / "DECISIONS.md"
-    before = path.read_bytes() if path.exists() else None
+    originals = {path: path.read_bytes() if path.exists() else None}
+    if queue is not None and queue.exists():
+        originals[queue] = queue.read_bytes()
+    new_log = originals[path] is None
     try:
         number = decisions.record(path, date, who, title, why)
-        if before is None:
+        released = release_waiting(project, path, queue) if queue in originals else []
+        if new_log:
             _git(project.root, "add", "--", project.rel(path))
-        short = commit(project, [path], f"{ws['id']}: {number}")
+        paths = [path] + ([queue] if released else [])
+        short = commit(project, paths, f"{ws['id']}: {number}")
     except BaseException:
-        restore({path: before})
-        if before is None:
+        restore(originals)
+        if new_log:
             _git(project.root, "reset", "-q", "--", project.rel(path))
         raise
-    return number, short
+    return number, short, released
