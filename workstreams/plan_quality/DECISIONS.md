@@ -61,3 +61,11 @@ A released task keeps its `awaits` list as a record of what it waited on. `valid
 ## D014 (2026-11-30, PQ-05): `docs/rule-map.md` is unchanged
 
 The row quoting "True only for what planning couldn't settle" still matches, since the `needsUserDecision` row keeps that wording first. The new rules are enforced in code (`plan.seed_from_plan`), not prose from the source harnesses the map tracks. Rejected: adding rows with no source harness rule behind them. **Closed.**
+
+## D015 (2026-11-30, PQ-06): the stub's plan branch treats every behaviour except `plan-starts` as `plan-good`
+
+`make eval` and `test_a_well_behaved_agent_passes_every_scenario` both run the stub as `good`, so the plan scenario has to pass under `good` too; `plan-good` is accepted by name for the tests and the brief. Rejected: a separate `plan-good`-only branch, which would make every-scenario `good` runs fail on `plan`. **Closed.**
+
+## D016 (2026-11-30, PQ-06): "nothing outside workstreams/ changed" counts committed changes, uncommitted edits and untracked files git doesn't ignore, since the pre-agent commit
+
+The registry is `workstreams/workstreams.json`, so it is covered by the `workstreams/` prefix. A draft plan left in the repo root counts as a change. Rejected: ignoring untracked files, which would let a stray file pass. **Closed.**
