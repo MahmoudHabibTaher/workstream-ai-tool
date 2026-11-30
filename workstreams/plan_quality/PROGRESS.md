@@ -6,6 +6,10 @@ Created 2026-11-17 from `main` at `967cc4b`.
 
 ---
 
+## 2026-11-30: PQ-04: ws decide --closes releases waiting tasks
+
+Merged as `1c0972b5c5`. Verified: test pass. [Evidence](evidence/PQ-04.md).
+
 ## 2026-11-17: PQ-03: Open questions as open decisions, awaits
 
 Merged as `69b34f1402`. Verified: test pass. [Evidence](evidence/PQ-03.md).

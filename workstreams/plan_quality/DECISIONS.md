@@ -45,3 +45,11 @@ A non-blank line in the wrong shape, or a Q id asked twice, is refused (`the ws-
 ## D010 (2026-11-17, PQ-03): in a plan, awaits must name ws-open Q ids only
 
 A plan task's `awaits` entry that isn't a question in the block is refused, D ids included (so a reseed can't name an already-open decision). `needsUserDecision` is forced true wherever awaits isn't empty, even when the plan says false, since the CLI derives it (T1). Rejected: also accepting existing D ids at seed. **Closed.**
+
+## D011 (2026-11-30, PQ-04): only a decision with --closes releases tasks, and the queue goes into the commit only when a task was released
+
+`cmd_decide` passes the queue to the release step only when `--closes` is given. `act.commit_decision` commits `tasks_list.json` alongside the log only if a task was released, so a decision that releases nothing still makes a commit holding just DECISIONS.md, as the existing test expects. On failure, both files are restored either way. Rejected: running the release after every decision, which could release tasks whose flag was set by hand, at a moment no decision closed anything. **Closed.**
+
+## D012 (2026-11-30, PQ-04): release keeps `awaits` and clears only `needsUserDecision`
+
+A released task keeps its `awaits` list as a record of what it waited on. `validate` only errors on awaits that the log lacks, and closed ids are still in the log. Rejected: emptying `awaits`, which would lose the link between the task and the decision. **Closed.**
