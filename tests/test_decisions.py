@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 
 from tests.helpers import WsTestCase, evidence_text, task
-from workstream import decisions, evidence, protocol
+from workstream import decisions, evidence, graph, protocol, tasks
 from workstream.cli import build_parser
 
 LOG = """# Decisions
@@ -182,6 +182,93 @@ class ClosingTests(WsTestCase):
         self.assertEqual(code, 0, err)
         self.assertIn("committed", out)
         self.assertIn("Closes: D015.", self.git("show", "HEAD:workstreams/alpha/DECISIONS.md"))
+
+
+AWAITING_LOG = """# Decisions
+
+---
+
+## D001 (2026-01-01, user): scope approved
+
+Approved. **Closed.**
+
+## D002 (2026-01-01, plan): which store?
+
+Asked in the plan as Q1. **Open.**
+
+## D003 (2026-01-01, plan): which cache?
+
+Asked in the plan as Q2. **Open.**
+"""
+
+
+class ReleaseAwaitingTests(unittest.TestCase):
+    def queue(self) -> dict:
+        return {"tasks": [
+            task("A", 1, status="todo", needsUserDecision=True, awaits=["D002"]),
+            task("B", 2, status="todo", needsUserDecision=True, awaits=["D002", "D003"]),
+            task("C", 3, status="done", needsUserDecision=True, awaits=["D002"]),
+            task("D", 4, status="todo", needsUserDecision=True),
+        ]}
+
+    def test_only_open_tasks_with_every_await_closed_are_released(self) -> None:
+        data = self.queue()
+        self.assertEqual(tasks.release_awaiting(data, ["D003"]), ["A"])
+        self.assertEqual([t["needsUserDecision"] for t in data["tasks"]], [False, True, True, True])
+        self.assertEqual(tasks.release_awaiting(data, []), ["B"])
+
+    def test_why_not_actionable_names_the_awaited_decision(self) -> None:
+        data = self.queue()
+        self.assertEqual(graph.why_not_actionable(data["tasks"], data["tasks"][1]),
+                         "awaits D002, D003")
+        self.assertEqual(graph.why_not_actionable(data["tasks"], data["tasks"][3]),
+                         "needsUserDecision")
+
+
+class DecideReleasesTests(WsTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.new_ws()
+        (self.ws_dir / "alpha" / "DECISIONS.md").write_text(AWAITING_LOG)
+        self.write_queue([
+            task("T1", 1, status="todo", needsUserDecision=True, awaits=["D002"]),
+            task("T2", 2, status="todo", needsUserDecision=True, awaits=["D002", "D003"]),
+        ])
+
+    def close(self, closes: str) -> str:
+        return self.ok("decide", "pick", "--why", "Picked. Rejected: other.", "--closes", closes,
+                       "-w", "alpha")
+
+    def test_closing_d002_releases_the_task_and_wave_offers_it(self) -> None:
+        self.assertIn("(stuck", self.ws("wave", "-w", "alpha")[1])
+        out = self.close("D002")
+        self.assertIn("released: T1\n", out)
+        self.assertNotIn("T2", out)
+        self.assertFalse(self.by_id("T1")["needsUserDecision"])
+        self.assertEqual(self.by_id("T1")["awaits"], ["D002"])
+        code, wave, _ = self.ws("wave", "-w", "alpha")
+        self.assertEqual(code, 0, wave)
+        self.assertIn("  T1  priority=1", wave)
+        self.assertNotIn("  T2  ", wave)
+
+    def test_a_task_awaiting_two_stays_held_until_both_close(self) -> None:
+        self.close("D002")
+        self.assertTrue(self.by_id("T2")["needsUserDecision"])
+        self.assertIn("awaits D002, D003", self.ok("show", "T2", "-w", "alpha"))
+        out = self.close("D003")
+        self.assertIn("released: T2\n", out)
+        self.assertFalse(self.by_id("T2")["needsUserDecision"])
+
+    def test_a_decision_that_closes_nothing_leaves_the_queue_alone(self) -> None:
+        before = (self.ws_dir / "alpha" / "tasks_list.json").read_bytes()
+        out = self.ok("decide", "x", "--why", "y", "-w", "alpha")
+        self.assertNotIn("released", out)
+        self.assertEqual((self.ws_dir / "alpha" / "tasks_list.json").read_bytes(), before)
+
+    def test_claim_and_show_name_the_awaited_decision(self) -> None:
+        err = self.fails("claim", "T1", "-w", "alpha", "--base", "cafe123")
+        self.assertIn("T1: not actionable (awaits D002)", err)
+        self.assertIn("needs a user decision: awaits D002", self.ok("show", "T1", "-w", "alpha"))
 
 
 class ChangesTests(WsTestCase):

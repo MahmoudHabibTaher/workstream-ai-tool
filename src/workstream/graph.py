@@ -148,7 +148,8 @@ def why_not_actionable(tasks: list[dict], task: dict) -> str:
     if task["status"] != "todo":
         return f"status is {task['status']}"
     if task.get("needsUserDecision"):
-        return "needsUserDecision"
+        awaits = task.get("awaits") or []
+        return f"awaits {', '.join(awaits)}" if awaits else "needsUserDecision"
     done_ids = {t["id"] for t in tasks if t["status"] == "done"}
     waiting = [b for b in task.get("blockedBy", []) if b not in done_ids]
     return f"waits on {', '.join(waiting)}"

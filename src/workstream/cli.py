@@ -494,7 +494,9 @@ def _print_task(task: dict, all_tasks: list[dict], config) -> None:
         if value:
             print(f"{label}: {', '.join(value) if isinstance(value, list) else value}")
     if task.get("needsUserDecision"):
-        print("needs a user decision")
+        awaits = task.get("awaits") or []
+        print(f"needs a user decision: awaits {', '.join(awaits)}" if awaits
+              else "needs a user decision")
     if task.get("acceptance"):
         print("acceptance:")
         for n, item in enumerate(task["acceptance"], 1):
@@ -593,7 +595,9 @@ def cmd_wave(args: argparse.Namespace) -> int:
     if wave["state"] == "stuck":
         print("(stuck: open tasks remain but none is actionable)")
         for t in (by_id[i] for i in wave["open"]):
-            reason = "needsUserDecision" if t.get("needsUserDecision") else t["status"]
+            reason = t["status"]
+            if t.get("needsUserDecision"):
+                reason = f"awaits {', '.join(t['awaits'])}" if t.get("awaits") else "needsUserDecision"
             print(f"  {t['id']}  phase={t['phase']}  {reason}  {t['title']}")
         _print_held_and_blocked(rows, wave)
         _print_leftovers(rows)
@@ -823,11 +827,17 @@ def cmd_decide(args: argparse.Namespace) -> int:
     if args.closes is not None:
         entries = decisions.parse(path.read_text()) if path.exists() else []
         why = decisions.closing_body(entries, args.closes, why)
+    closing = queue if args.closes is not None else None
     if args.commit:
-        number, short = act.commit_decision(project, ws, today(), args.by, args.title, why)
+        number, short, released = act.commit_decision(project, ws, today(), args.by, args.title,
+                                                      why, closing)
         print(f"{number}; committed {short}")
-        return 0
-    print(f"{decisions.record(path, today(), args.by, args.title, why)}; commit it")
+    else:
+        number = decisions.record(path, today(), args.by, args.title, why)
+        released = act.release_waiting(project, path, closing) if closing else []
+        print(f"{number}; commit it" + (" and the queue" if released else ""))
+    if released:
+        print(f"released: {', '.join(released)}")
     return 0
 
 
