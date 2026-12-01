@@ -55,7 +55,8 @@ Settings | Tools | Workstreams holds two commands. Each is split into an argv th
 configuration's arguments are.
 - **ws command**, `ws` by default. It runs without a shell, and an IDE started from the Dock or
   Toolbox may not have your shell's PATH, so if `ws` doesn't start, set the full path, such as
-  `~/.local/bin/ws` written out in full.
+  `~/.local/bin/ws`. A leading `~` in the program is expanded by the plugin, since there is no
+  shell to do it; nothing else is.
 - **Agent command**, empty by default: an agent the launch dialog offers after the presets
   `ws launch agents` lists. Leave it empty to use the presets. It is not the `ws` command.
 

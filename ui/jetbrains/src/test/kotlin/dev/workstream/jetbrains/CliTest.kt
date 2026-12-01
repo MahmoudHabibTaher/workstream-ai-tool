@@ -33,6 +33,18 @@ class CliTest {
     }
 
     @Test
+    fun aLeadingTildeInTheProgramIsTheHomeFolder() {
+        val stub = Stub()
+        val cli = Cli(listOf("~/.local/bin/ws", "~/x"), stub, home = "/home/me")
+        assertEquals(listOf("/home/me/.local/bin/ws", "~/x"), cli.command)
+        cli.loadQueue("/r")
+        assertEquals("/home/me/.local/bin/ws", stub.calls.single().first.first())
+        assertEquals(listOf("/home/me"), Cli(listOf("~"), stub, home = "/home/me/").command)
+        assertEquals(listOf("~user/bin/ws"), Cli(listOf("~user/bin/ws"), stub, home = "/home/me").command)
+        assertEquals(listOf("ws"), Cli(listOf(), stub, home = "/home/me").command)
+    }
+
+    @Test
     fun everyReadBuildsItsArgvAtTheRoot() {
         val stub = Stub { argv -> Ran(0, if (argv.contains("snapshot")) """{"snapshotVersion": 1}""" else "[]", "") }
         val cli = Cli(cmd, stub)

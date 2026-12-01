@@ -50,8 +50,8 @@ object ProcessRun : Run {
     }
 }
 
-class Cli(command: List<String>, private val run: Run = ProcessRun) {
-    val command: List<String> = command.ifEmpty { listOf("ws") }
+class Cli(command: List<String>, private val run: Run = ProcessRun, home: String = System.getProperty("user.home")) {
+    val command: List<String> = expandHome(command.ifEmpty { listOf("ws") }, home)
 
     private fun ws(args: List<String>, cwd: String): Ran = run.run(command + args, cwd)
 
@@ -157,5 +157,20 @@ class Cli(command: List<String>, private val run: Run = ProcessRun) {
 
     companion object {
         fun fromSettings(run: Run = ProcessRun): Cli = Cli(WsSettings.getInstance().wsCommand, run)
+
+        /**
+         * The command runs without a shell, so nothing else expands a leading `~` in its program:
+         * `~/.local/bin/ws`, as people write it in the setting, would otherwise not be found.
+         */
+        fun expandHome(argv: List<String>, home: String): List<String> {
+            val program = argv.first()
+            val base = home.trimEnd('/')
+            val expanded = when {
+                program == "~" -> base.ifEmpty { "/" }
+                program.startsWith("~/") -> base + program.substring(1)
+                else -> program
+            }
+            return listOf(expanded) + argv.drop(1)
+        }
     }
 }

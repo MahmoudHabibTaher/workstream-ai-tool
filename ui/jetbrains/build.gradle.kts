@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "dev.workstream"
-version = "0.2.0"
+version = "0.2.1"
 
 val platformVersion = "2026.2.4"
 val home: String = System.getProperty("user.home")
