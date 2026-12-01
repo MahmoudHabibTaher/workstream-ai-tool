@@ -91,7 +91,7 @@ class HealthViewTest : SampleTestCase() {
         settle(panel)
 
         val rows = drawn(panel)
-        assertEquals(listOf("Errors  9", "Warnings  1"), rows.filter { it.depth == 0 }.map { it.text })
+        assertEquals(listOf("Errors  10", "Warnings  1"), rows.filter { it.depth == 0 }.map { it.text })
         val stale = rows.single { (it.node as? FindingNode)?.finding?.kind == "stale-claim" }
         assertEquals(1, stale.depth)
         assertEquals("A-1 in progress for 48h (claimed by -)  stale-claim · alpha A-1", stale.text)
@@ -128,7 +128,7 @@ class HealthViewTest : SampleTestCase() {
         open(root)
         val ws = Workstreams.of(project)
         // The sample's nine placeholder errors are new to the session: one notification says so.
-        assertEquals(listOf(Text.escaped("9 new workstream errors. The first: alpha: PLAN.md still has the {{CONTEXT}} placeholder")),
+        assertEquals(listOf(Text.escaped("10 new workstream errors. The first: alpha: PLAN.md still has the {{CONTEXT}} placeholder")),
                      healthNotes.map { it.content })
         assertEquals(NotificationType.ERROR, healthNotes.single().type)
         assertEquals(listOf("Show Health"), healthNotes.single().actions.map { it.templatePresentation.text })

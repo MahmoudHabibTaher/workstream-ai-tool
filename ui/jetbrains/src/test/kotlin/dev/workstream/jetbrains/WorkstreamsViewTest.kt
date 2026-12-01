@@ -118,7 +118,7 @@ class WorkstreamsViewTest : SampleTestCase() {
         openSample(rich = true)
         assertEquals(listOf("alpha"), panel.listModel.items.map { it.row.id })
         assertEquals("alpha", panel.selectedWorkstream()?.row?.id)
-        assertEquals("alpha  0/2 · active · 9 errors", listRows().single().first)
+        assertEquals("alpha  0/2 · active · 10 errors", listRows().single().first)
         assertEquals(listOf("Status", "ID", "Phase", "Title", "Waiting on"), (0 until panel.table.columnCount).map { panel.table.getColumnName(it) })
         assertEquals(listOf(listOf("todo", "A-1", "1", "First", ""), listOf("todo", "A-2", "1", "Second", "A-1")), tableRows())
         assertEquals(listOf<String>(), paneText())
@@ -136,7 +136,7 @@ class WorkstreamsViewTest : SampleTestCase() {
 
         Workstreams.of(project).showDone = true
         settle()
-        assertEquals(listOf("alpha  0/2 · active · 9 errors", "old  0/0 · abandoned · 1 error"), listRows().map { it.first })
+        assertEquals(listOf("alpha  0/2 · active · 10 errors", "old  0/0 · abandoned · 1 error"), listRows().map { it.first })
         assertEquals("the selection stays on alpha and A-1", "alpha" to "A-1", panel.selectedWorkstream()?.row?.id to panel.selectedTask()?.task?.id)
 
         assertTrue(panel.selectWorkstream("old"))
@@ -237,8 +237,8 @@ class WorkstreamsViewTest : SampleTestCase() {
         assertEquals("A-1: <html><b>x</b>", paneText()[0])
         val widget = StatusWidget(project)
         try {
-            assertEquals("alpha: Phase 1: 1 ready · 9 errors", widget.getText())
-            assertEquals("<html>alpha: Alpha<br/><br/>sample<br/><br/>active · 0/2 · 9 errors</html>", widget.getTooltipText())
+            assertEquals("alpha: Phase 1: 1 ready · 10 errors", widget.getText())
+            assertEquals("<html>alpha: Alpha<br/><br/>sample<br/><br/>active · 0/2 · 10 errors</html>", widget.getTooltipText())
         } finally {
             Disposer.dispose(widget)
         }
