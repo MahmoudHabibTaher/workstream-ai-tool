@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "workstream"
-version = "0.1.0"
+version = "0.2.0"
 description = "Run large bodies of work with coding agents: a task graph in your repo, verified by commands"
 readme = "README.md"
 requires-python = ">=3.11"
