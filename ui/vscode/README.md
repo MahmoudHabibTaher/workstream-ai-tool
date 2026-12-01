@@ -5,9 +5,10 @@ Shows a workstream project in VS Code's own UI. Every fact comes from the `ws` C
 ## Install
 
 ```sh
-make vsix
-code --install-extension ui/vscode/workstreams.vsix
+make vscode-install
 ```
+
+It packages `ui/vscode/workstreams.vsix` and installs it with `code --install-extension --force`, using `code` from the PATH or else the one inside `/Applications/Visual Studio Code.app` (set `CODE=` to use another). VS Code keeps installed extensions by version, so when the extension changes, bump `version` in `package.json` (`npm version <x.y.z> --no-git-tag-version`), run `make vscode-install` again and reload the window.
 
 The extension runs only in trusted workspaces, and not in virtual ones.
 

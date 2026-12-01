@@ -47,3 +47,7 @@ On macOS, VS Code 1.139.0 (arm64), Python 3.14, on 2026-11-06. The owner drove V
 
 - D010: `@types/node` as a fifth dev dependency.
 - D029: closed by tidy_up TU-06 and TU-07. The snapshot now names the tasks file in `paths.tasks`, and `tasksFileOf` reads it instead of the order of `watch`. The JetBrains plugin reads it too; [0020](0020-tidy-up.md) records the proof.
+
+## Installing updates (2026-12-01)
+
+The installed extension had stayed at 0.1.0 from 2026-11-12 while `ui/vscode` changed after it, since the version was never bumped. `make vscode-install` now packages the `.vsix` and installs it with `--force`, finding `code` on the PATH or in `/Applications/Visual Studio Code.app`. The extension went to 0.2.0 and is bumped on each change, as the pane and the JetBrains plugin are (0010, 0018). VS Code has no local marketplace to point at, so a `.vsix` install stays the way in.

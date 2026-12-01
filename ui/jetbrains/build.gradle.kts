@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "dev.workstream"
-version = "0.1.0"
+version = "0.2.0"
 
 val platformVersion = "2026.2.4"
 val home: String = System.getProperty("user.home")
@@ -74,6 +74,41 @@ tasks.test {
     environment("GIT_AUTHOR_EMAIL", "test@example.com")
     environment("GIT_COMMITTER_NAME", "test")
     environment("GIT_COMMITTER_EMAIL", "test@example.com")
+}
+
+// A local plugin repository in the checkout's gitignored dist/jetbrains: the built zip and an
+// updatePlugins.xml naming it at this version. An IDE that lists the xml as a custom repository
+// offers each version bump as an update.
+val repoDir = checkout.resolve("dist/jetbrains")
+tasks.register("localRepository") {
+    group = "distribution"
+    description = "Writes the zip and updatePlugins.xml to dist/jetbrains for a local plugin repository"
+    val zip = tasks.named<Zip>("buildPlugin").flatMap { it.archiveFile }
+    inputs.file(zip)
+    val ver = project.version.toString()
+    inputs.property("version", ver)
+    outputs.dir(repoDir)
+    doLast {
+        repoDir.mkdirs()
+        repoDir.listFiles { f -> f.name.endsWith(".zip") }?.forEach { it.delete() }
+        val src = zip.get().asFile
+        val dest = repoDir.resolve(src.name)
+        src.copyTo(dest, overwrite = true)
+        repoDir.resolve("updatePlugins.xml").writeText(
+            """
+            |<?xml version="1.0" encoding="UTF-8"?>
+            |<plugins>
+            |  <plugin id="dev.workstream.jetbrains" url="file://${dest.toURI().rawPath}" version="$ver">
+            |    <idea-version since-build="262"/>
+            |    <name>Workstreams</name>
+            |    <vendor>workstream</vendor>
+            |    <description>Workstreams tool window: registry, review, health and budget, driven by the ws CLI.</description>
+            |  </plugin>
+            |</plugins>
+            |""".trimMargin()
+        )
+        println("local repository: file://${repoDir.resolve("updatePlugins.xml").toURI().rawPath}")
+    }
 }
 
 // The 262 IDE's ultimate-features plugin has a startup activity that can't be built in a light

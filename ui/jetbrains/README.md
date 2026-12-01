@@ -34,7 +34,20 @@ main's code.
 
 ## Install
 
-Settings | Plugins | the gear | Install Plugin from Disk, then pick the zip.
+`make jetbrains-repo` builds the plugin into a local plugin repository in the gitignored
+`dist/jetbrains/`: the zip and an `updatePlugins.xml` naming it at the version in
+`build.gradle.kts`. Add it once, under Settings | Plugins | the gear | Manage Plugin Repositories,
+as the URL the task prints:
+
+```text
+file:///<path to this repo, spaces as %20>/dist/jetbrains/updatePlugins.xml
+```
+
+Then install Workstreams from the Marketplace tab. When the plugin changes, bump `version` in
+`build.gradle.kts` and run `make jetbrains-repo` again: the IDE offers the update itself.
+
+To install once without a repository, use Settings | Plugins | the gear | Install Plugin from
+Disk and pick the zip from `dist/jetbrains/` or `ui/jetbrains/build/distributions/`.
 
 ## Settings
 

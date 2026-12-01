@@ -2,7 +2,7 @@
   "name": "workstreams",
   "displayName": "Workstreams",
   "description": "Shows a workstream project's workstreams, tasks, reviews and health, all read from the ws CLI.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "workstream",
   "private": true,
   "license": "UNLICENSED",

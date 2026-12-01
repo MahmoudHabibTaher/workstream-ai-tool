@@ -50,7 +50,7 @@ ws serve
 
 It needs nothing but `ws`: no Node, no build. It listens on localhost only, and writes only through `ws act`, which refuses a stale write.
 
-[The VS Code extension](ui/vscode/README.md) shows the same facts in VS Code's own trees, Problems panel and diff editor, and starts your agent in a terminal. Install it with `make vsix` and `code --install-extension ui/vscode/workstreams.vsix`.
+[The VS Code extension](ui/vscode/README.md) shows the same facts in VS Code's own trees, Problems panel and diff editor, and starts your agent in a terminal. Install it with `make vscode-install`.
 
 ## How a workstream runs
 

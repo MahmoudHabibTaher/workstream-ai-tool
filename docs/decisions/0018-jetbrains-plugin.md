@@ -53,3 +53,7 @@ Nothing. Closed after the milestone, on 2026-11-09:
 - D031 closed D014: Terminal tabs keep the public `createNewSession(runner, TerminalTabState)`, which JB-07 saw start the agent on both IDEs.
 - D032 closed D027: local installs stay on the gitignored `dist/jetbrains/`, copied by hand. No make target writes it yet.
 - `ReviewOpen.openEvidence` now opens through `OpenFileDescriptor.navigate` instead of the deprecated `FileEditorManager.openFile`. `make test-jetbrains` passes, and `make verify-jetbrains` reports plain Compatible on 262 and 263 with no deprecated usages.
+
+## A local plugin repository (2026-12-01)
+
+This replaces D032's hand copy. `make jetbrains-repo` runs the Gradle task `localRepository`, which builds the zip and writes it with an `updatePlugins.xml` at the build's version to the gitignored `dist/jetbrains/`, so an IDE that lists that file as a custom repository offers each version bump as an update. The plugin went to 0.2.0: the copy installed in IntelliJ IDEA on 2026-11-11 was 0.1.0 and missed later changes, and IntelliJ's custom repository pointed at a scratch folder that no longer existed. Android Studio here lists only the employer plugin's repository and is left as it is. Not proven: the IDE taking the update from the repository, which the owner does by hand.
