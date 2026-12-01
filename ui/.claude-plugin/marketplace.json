@@ -1,10 +1,11 @@
 {
   "name": "workstream",
+  "description": "The Workstream tool's Claude Code plugins, installed from this checkout",
   "owner": { "name": "MahmoudHabibTaher" },
   "plugins": [
     {
       "name": "workstreams-pane",
-      "source": "./ui/mod",
+      "source": "./mod",
       "description": "Browse, review and steer a project's workstreams from a pane beside the chat"
     }
   ]

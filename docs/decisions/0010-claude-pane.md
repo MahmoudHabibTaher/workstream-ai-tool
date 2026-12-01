@@ -12,6 +12,8 @@ Decided while building M7. The workstream's own `DECISIONS.md` has the smaller c
 
 **It's a plugin from a folder marketplace at the repo root.** The source is a relative path, so it's read from the working tree: edits show up on `/reload-plugins`, and it doesn't load on a branch without `ui/mod`. Rejected: shipping it inside the Python package, which adds nothing while this stays private.
 
+**Changed on 2026-12-01: the marketplace is `ui/`, and the pane is updated by version.** Registering the whole repo root as the marketplace made the repo itself look like a plugin source, and the install's cached copy was still 0.1.0 from 2026-11-03, without pane_ux's screens, since the version was never bumped. The marketplace now lives in `ui/.claude-plugin/marketplace.json` with source `./mod`: a plugin source can't reach above its marketplace with `..`, so `ui/` is the smallest folder that holds the pane. `/reload-plugins` still re-reads `ui/mod` from the working tree, as above. The pane went to 0.2.0, and each change bumps the version in `ui/mod/.claude-plugin/plugin.json` and runs `make pane-update`, so the cached copy and the version match. Rejected: a marketplace outside the repo, which a fresh clone wouldn't have.
+
 ## Rules for changing it
 
 - **Buttons and text only.** Mobile has no `Input` or `Select`.

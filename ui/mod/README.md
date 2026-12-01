@@ -4,21 +4,23 @@ A Claude Code mod that shows a project's workstreams in a pane beside the chat: 
 
 ## Install
 
-It needs `ws` on the PATH and Claude Code 2.1.309 or newer, as the mod API is early access. The tool's repo root is a folder marketplace, so from there:
+It needs `ws` on the PATH and Claude Code 2.1.309 or newer, as the mod API is early access. The repo's `ui/` folder is a folder marketplace named `workstream` (`ui/.claude-plugin/marketplace.json`), so from the repo root:
 
 ```bash
 uv tool install --editable .
 ```
 
 ```bash
-claude plugin marketplace add "$PWD"
+claude plugin marketplace add "$PWD/ui"
 ```
 
 ```bash
 claude plugin install workstreams-pane@workstream --scope user
 ```
 
-Then run `/reload-plugins` in a running session, or start a new one. The entry is a relative path, so the plugin is read from this folder as it stands: on a branch without this folder, the pane doesn't load.
+Then run `/reload-plugins` in a running session, or start a new one.
+
+**Updating.** `/reload-plugins` re-reads the pane from `ui/mod` as it stands, so edits show on a reload, and on a branch without this folder the pane doesn't load. The install also keeps a copy in Claude Code's cache under its version. When the pane changes, bump `version` in `.claude-plugin/plugin.json` and run `make pane-update`, so that copy and the version match what ships.
 
 ## Use
 

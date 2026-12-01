@@ -1,6 +1,7 @@
 {
   "name": "workstreams-pane",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Browse, review and steer a project's workstreams from a pane beside the chat",
+  "author": { "name": "MahmoudHabibTaher" },
   "types": "./types/index.d.ts"
 }
