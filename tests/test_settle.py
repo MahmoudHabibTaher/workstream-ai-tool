@@ -60,6 +60,17 @@ class SettleTestCase(WsTestCase):
         return where
 
 
+def case_item(*ids: str) -> dict:
+    return {"text": "works", "cases": [{"id": i, "case": f"what {i} covers"} for i in ids]}
+
+
+def case_evidence(*links: str) -> str:
+    """Evidence for a task with one item, with these `C1 -> test` links under it."""
+    lines = "".join(f"   - {link}\n" for link in links)
+    return (f"# T1 evidence\n\n- **Status:** done\n\n## Acceptance\n\n1. works\n{lines}\n"
+            "## Proposed decisions\n\nNone.\n\n## Gotchas and follow-ups\n\nNone.\n")
+
+
 class UnclaimTests(SettleTestCase):
     def test_the_registry_follows_it(self) -> None:
         self.arrange(self.t("T1"))
@@ -559,6 +570,81 @@ class MergeTests(SettleTestCase):
         self.ok("settle", "T1", "--keep")
         self.assertTrue(where.exists())
         self.assertIn("task/t1", self.git("branch", "--list", "task/t1"))
+
+
+class CaseSettleTests(SettleTestCase):
+    """The linked tests are files, and the runner passes when the file is there."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.append_config('[cases]\ncommand = "test -f {test}"')
+        (self.root / "base.txt").write_text("x\n")
+        self.commit_all("cases")
+
+    def case_task(self, task_id: str, priority: int = 10) -> dict:
+        return self.t(task_id, priority) | {"acceptance": [case_item("C1", "C2")]}
+
+    def evidence_at(self, where: Path, text: str) -> None:
+        path = where / "workstreams" / "alpha" / "evidence" / "T1.md"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text)
+
+    def finish_cases(self, where: Path, *links: str) -> None:
+        (where / "T1.txt").write_text("x\n")
+        (where / "other.txt").write_text("x\n")
+        self.evidence_at(where, case_evidence(*links))
+        code, out, err = self.ws_at(where, "verify", "T1", "-w", "alpha")
+        self.assertEqual(code, 0, out + err)
+        self.git_at(where, "add", "-A")
+        self.git_at(where, "commit", "-q", "-m", "work")
+
+    def test_the_settled_verification_holds_each_cases_tests_and_verdict(self) -> None:
+        self.arrange(self.case_task("T1"))
+        self.finish_cases(self.claim("T1")[0], "C1 -> T1.txt", "C1 -> other.txt", "C2 -> T1.txt")
+        self.ok("settle", "T1")
+        self.assertEqual(self.by_id("T1")["verification"]["cases"], [
+            {"id": "C1", "tests": ["T1.txt", "other.txt"], "verdict": "pass"},
+            {"id": "C2", "tests": ["T1.txt"], "verdict": "pass"}])
+        schema = load_schema("tasks")
+        self.assertEqual(problems(self.queue(), schema, schema), [])
+        self.ok("validate")
+
+    def test_a_link_changed_after_verify_is_refused_until_verified_again(self) -> None:
+        self.arrange(self.case_task("T1"))
+        where = self.claim("T1")[0]
+        self.finish_cases(where, "C1 -> T1.txt", "C2 -> T1.txt")
+        self.evidence_at(where, case_evidence("C1 -> T1.txt", "C2 -> other.txt"))
+        self.git_at(where, "commit", "-q", "-am", "relinked")
+        out = self.fails("settle", "T1")
+        self.assertIn("every acceptance case has a passing test", out)
+        self.assertIn("C2: its links changed since it ran", out)
+        self.assertEqual(self.by_id("T1")["status"], "in-progress")
+        code, out, err = self.ws_at(where, "verify", "T1", "-w", "alpha")
+        self.assertEqual(code, 0, out + err)
+        self.ok("settle", "T1")
+        self.assertEqual(self.by_id("T1")["verification"]["cases"][1]["tests"], ["other.txt"])
+
+    def test_a_merge_onto_changed_code_reruns_the_cases(self) -> None:
+        self.arrange(self.case_task("T1"))
+        self.finish_cases(self.claim("T1")[0], "C1 -> T1.txt", "C2 -> base.txt")
+        (self.root / "more.txt").write_text("x\n")
+        self.commit_all("something else landed")
+        self.ok("settle", "T1")
+        done = self.by_id("T1")["verification"]
+        self.assertEqual(done["postMerge"], "ran")
+        self.assertEqual([c["verdict"] for c in done["cases"]], ["pass", "pass"])
+
+    def test_a_case_that_fails_after_the_merge_stops_the_landing(self) -> None:
+        self.arrange(self.case_task("T1"))
+        self.finish_cases(self.claim("T1")[0], "C1 -> T1.txt", "C2 -> base.txt")
+        self.git("rm", "-q", "base.txt")
+        self.commit_all("something else landed")
+        head = self.git("rev-parse", "HEAD")
+        out = self.fails("settle", "T1")
+        self.assertIn("after merging: C2: base.txt: exit 1", out)
+        self.assertEqual(self.git("rev-parse", "HEAD"), head)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.assertEqual(self.by_id("T1")["status"], "in-progress")
 
 
 class RecoveryTests(SettleTestCase):

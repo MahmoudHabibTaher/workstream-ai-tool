@@ -121,6 +121,18 @@ class CasesSchemaTests(WsTestCase):
         self.assertEqual(case["id"]["pattern"], tasks.CASE_ID_RE.pattern)
 
 
+    def test_a_settled_task_keeps_its_case_results(self) -> None:
+        schema = load_schema("tasks")
+        kept = {"id": "C1", "tests": ["t.one"], "verdict": "pass"}
+        for case, good in ((kept, True), ({**kept, "verdict": "known-only"}, False),
+                           ({**kept, "log": "x"}, False), ({"id": "C1"}, False)):
+            with self.subTest(case=case):
+                queue = {"schemaVersion": 3, "tasks": [task(
+                    "X-01", 10, status="todo",
+                    verification={"tree": "", "at": "", "results": [], "cases": [case]})]}
+                self.assertEqual(not problems(queue, schema, schema), good)
+
+
 class LaunchesSchemaTests(unittest.TestCase):
     def snapshot_with(self, launches: list[dict]) -> dict:
         return {"snapshotVersion": snapshot.SNAPSHOT_VERSION, "repoRoot": "/r",

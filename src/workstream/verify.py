@@ -11,7 +11,12 @@ impossible, not fraud.
 
 A record is tied to the *code tree*: the tree with each workstream's tracking folder and the
 registry removed. Writing the evidence file and committing therefore doesn't invalidate a
-verification, and changing any code does.
+verification, and changing any code does. The links from acceptance cases to tests are in the
+evidence file, so the record keeps the links it ran, and the gate compares them.
+
+A linked test is judged by its exit code alone. First the [cases] command is asked for a test that
+can't exist: if it exits 0 for that, its exit code says nothing. This can't catch a skipped test,
+which exits 0 too.
 """
 
 from __future__ import annotations
@@ -20,6 +25,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -27,7 +33,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from workstream import baseline, gitutil, registry, snapshot, tasks
+from workstream import baseline, evidence, gitutil, registry, snapshot, tasks
 from workstream.errors import WsError
 from workstream.fsutil import now_iso, write_json
 from workstream.project import Project
@@ -38,6 +44,7 @@ TAIL_BYTES = 64 * 1024
 LINE_WIDTH = 240
 MAX_NEW_SHOWN = 20
 TERMINATE_GRACE_SECONDS = 5
+NO_SUCH_TEST = "_ws_no_such_test"
 
 
 def runs_dir(project: Project, ws_id: str, task_id: str) -> Path:
@@ -130,10 +137,11 @@ def tail(path: Path, lines: int, width: int = LINE_WIDTH) -> list[str]:
     return [line if len(line) <= width else line[:width] + "..." for line in kept]
 
 
-def _log_name(label: str, record: str) -> str:
-    """A file name for a key. A raw command also gets a hash, as two can share a prefix."""
+def _log_name(label: str, record: str, hashed: bool = False) -> str:
+    """A file name for a key. A raw command or a test id also gets a hash, as two can share a
+    prefix."""
     slug = re.sub(r"[^a-z0-9._-]+", "-", label.lower()).strip("-")[:40] or "command"
-    if tasks.is_raw_command(label):
+    if hashed or tasks.is_raw_command(label):
         slug += "-" + hashlib.sha256(label.encode()).hexdigest()[:8]
     return f"{record}-{slug}.log"
 
@@ -153,6 +161,74 @@ def run_one(project: Project, label: str, command: str, entry: dict, known: list
             "log": str(log_path)}
 
 
+def case_links(text: str | None) -> dict[str, list[str]]:
+    """{case id: its distinct test ids} as the evidence has them, unsafe ids included."""
+    links = evidence.parse(text)["links"] if text else {}
+    return {case_id: list(dict.fromkeys(tests)) for case_id, tests in links.items()}
+
+
+def run_cases(project: Project, task: dict, links: dict[str, list[str]], directory: Path,
+              record: str) -> list[dict]:
+    """[{id, tests: [{test, exit, log}], verdict, reason}] for each case of the task. Each
+    distinct test runs once, and only an id safe in a shell command runs at all."""
+    config = project.config
+    ids = [case_id for _, case_id, _ in tasks.cases(task)]
+    usable = list(dict.fromkeys(test for case_id in ids for test in links.get(case_id, [])
+                                if evidence.TEST_ID_RE.fullmatch(test)))
+
+    def run(test: str) -> dict:
+        log_path = directory / _log_name(test, f"{record}-case", hashed=True)
+        command = config.case_command.replace("{test}", shlex.quote(test))
+        code, _ = run_command(command, project.root, log_path, config.verify_timeout)
+        return {"test": test, "exit": code, "log": str(log_path)}
+
+    broken = "" if config.case_command else "the project has no [cases] command"
+    if usable and not broken and run(usable[0] + NO_SUCH_TEST)["exit"] == 0:
+        broken = "the [cases] command exits 0 for a test that doesn't exist"
+    ran = {} if broken else {test: run(test) for test in usable}
+    found = []
+    for case_id in ids:
+        wanted = links.get(case_id, [])
+        if not wanted:
+            reasons = ["no test linked"]
+        elif broken:
+            reasons = [broken]
+        else:
+            reasons = []
+            for test in wanted:
+                if test not in ran:
+                    reasons.append(f"{test!r} isn't a usable test id")
+                elif ran[test]["exit"] != 0:
+                    code = ran[test]["exit"]
+                    reasons.append(f"{test}: " + ("timed out" if code is None else f"exit {code}"))
+        found.append({"id": case_id,
+                      "tests": [ran.get(test, {"test": test, "exit": None, "log": ""})
+                                for test in wanted],
+                      "verdict": baseline.FAIL if reasons else baseline.PASS,
+                      "reason": "; ".join(reasons)})
+    return found
+
+
+def _same_links(case: dict, links: dict[str, list[str]]) -> bool:
+    return {t["test"] for t in case.get("tests", [])} == set(links.get(case.get("id"), []))
+
+
+def case_problems(run: dict, task: dict, links: dict[str, list[str]]) -> list[str]:
+    """Why this record doesn't show a passing test for every case the task has now, with the
+    tests the evidence links now."""
+    recorded = {case.get("id"): case for case in run.get("cases", [])}
+    problems = []
+    for _, case_id, _ in tasks.cases(task):
+        case = recorded.get(case_id)
+        if case is None:
+            problems.append(f"{case_id}: not run")
+        elif not _same_links(case, links):
+            problems.append(f"{case_id}: its links changed since it ran")
+        elif case.get("verdict") != baseline.PASS:
+            problems.append(f"{case_id}: {case.get('reason') or 'failed'}")
+    return problems
+
+
 def load_run(project: Project, ws_id: str, task_id: str, record: str = LATEST) -> dict | None:
     path = runs_dir(project, ws_id, task_id) / f"{record}.json"
     if not path.exists():
@@ -167,7 +243,8 @@ def load_run(project: Project, ws_id: str, task_id: str, record: str = LATEST) -
 def verify_task(project: Project, ws: dict, task: dict, keys: list[str] | None = None,
                 record: str = LATEST) -> dict:
     """Run the task's verify commands here and write the record. With keys, run only those and
-    keep earlier results for the rest if the code hasn't changed since. Raises WsError if a key
+    keep earlier results for the rest if the code hasn't changed since. Cases run only without
+    keys; with keys, earlier case results also need unchanged links. Raises WsError if a key
     isn't one this task verifies with, since a result for it would prove nothing."""
     commands = tasks.verify_commands(task, project.config)
     labels = [label for label, _ in commands]
@@ -191,13 +268,22 @@ def verify_task(project: Project, ws: dict, task: dict, keys: list[str] | None =
         fresh = {r["key"] for r in results}
         results = [r for r in earlier["results"] if r["key"] not in fresh] + results
         results.sort(key=lambda r: labels.index(r["key"]) if r["key"] in labels else len(labels))
+    links = case_links(evidence.read_at(project, ws, task["id"], None)) if tasks.cases(task) else {}
+    cases: list[dict] = []
+    if tasks.cases(task) and not keys:
+        cases = run_cases(project, task, links, directory, record)
+    elif earlier and earlier.get("tree") == tree:
+        kept = earlier.get("cases", [])
+        cases = kept if all(_same_links(case, links) for case in kept) else []
     # The tree is read again: a command that rewrites sources must not vouch for what it changed.
     after = code_tree(project)
     run = {"workstream": ws["id"], "task": task["id"], "tree": tree, "at": now_iso(),
            "branch": gitutil.current_branch(project.root), "results": results,
            "changedTree": bool(tree and after and tree != after)}
     run["missingOutput"] = missing_output(task, labels, results)
-    run["problems"] = run_problems(run, labels)
+    if tasks.cases(task):
+        run["cases"] = cases
+    run["problems"] = run_problems(run, labels) + case_problems(run, task, links)
     write_json(directory / f"{record}.json", run)
     return run
 
@@ -242,8 +328,32 @@ def summary(run: dict, post_merge: str) -> dict:
         if r.get("known"):
             entry["known"] = r["known"]
         results.append(entry)
-    return {"tree": run.get("tree", ""), "at": run.get("at", ""), "postMerge": post_merge,
+    kept = {"tree": run.get("tree", ""), "at": run.get("at", ""), "postMerge": post_merge,
             "results": results}
+    if run.get("cases"):
+        kept["cases"] = [{"id": case["id"], "tests": [t["test"] for t in case["tests"]],
+                          "verdict": case["verdict"]} for case in run["cases"]]
+    return kept
+
+
+def _case_lines(cases: list[dict], tail_lines: int) -> list[str]:
+    """One line when all pass, else each failure with the tail of the tests that failed it."""
+    if not cases:
+        return ["  FAIL cases  not run: verify without --key runs them"]
+    failed = [case for case in cases if case["verdict"] != baseline.PASS]
+    lines = [f"  {'FAIL' if failed else 'PASS'} cases {len(cases) - len(failed)}/{len(cases)}"]
+    shown = set()
+    for case in failed[:MAX_NEW_SHOWN]:
+        lines.append(f"    {case['id']}: {case['reason']}"[:LINE_WIDTH])
+        for test in case["tests"]:
+            if test["exit"] == 0 or not test["log"] or test["log"] in shown:
+                continue
+            shown.add(test["log"])
+            lines += [f"    | {line}" for line in tail(Path(test["log"]), tail_lines)]
+            lines.append(f"    full log: {test['log']}")
+    if len(failed) > MAX_NEW_SHOWN:
+        lines.append(f"    ...and {len(failed) - MAX_NEW_SHOWN} more")
+    return lines
 
 
 def format_run(run: dict, tail_lines: int) -> list[str]:
@@ -268,6 +378,8 @@ def format_run(run: dict, tail_lines: int) -> list[str]:
             lines += [f"    | {line}" for line in tail(Path(r["log"]), tail_lines)]
         if r.get("log"):
             lines.append(f"    full log: {r['log']}")
+    if "cases" in run:
+        lines += _case_lines(run["cases"], tail_lines)
     lines += [f"  FAIL {_missing_text(miss)}" for miss in run.get("missingOutput", [])]
     if run.get("changedTree"):
         lines.append("  warning: the commands changed the code they checked")
