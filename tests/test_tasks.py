@@ -383,6 +383,120 @@ class CorrectAcceptanceExpectTests(WsTestCase):
         self.assertEqual(self.git("rev-parse", "HEAD").strip(), head)
 
 
+class CorrectCaseTests(WsTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.new_ws()
+        self.set_commands(test="true")
+        self.append_config('[cases]\ncommand = "echo {test}"')
+        items = ["plain",
+                 {"text": "handles input", "expect": "OK",
+                  "cases": [{"id": "C1", "case": "empty input, prints nothing"},
+                            {"id": "C2", "case": "bad input, exits 2"}]},
+                 {"text": "looks right", "kind": "manual"}]
+        self.seed_ok([task("X-01", 10, verify=["test"], acceptance=items),
+                      task("X-02", 20, verify=["test"], acceptance=items, status="deferred"),
+                      task("X-03", 30, verify=["test"], acceptance=items, status="done",
+                           commit="abc1234"),
+                      task("X-04", 40, acceptance=["plain"])])
+        self.ok("decide", "Change it", "--why", "the target moved", "--by", "user",
+                "--changes", "X-01", "-w", "alpha")
+        self.queue_path = self.ws_dir / "alpha" / "tasks_list.json"
+
+    def refused(self, needle: str, *argv: str) -> None:
+        before = self.queue_path.read_bytes()
+        self.assertIn(needle, self.fails("update", "-w", "alpha", *argv))
+        self.assertEqual(self.queue_path.read_bytes(), before)
+
+    def correct(self, *argv: str) -> str:
+        return self.ok("update", "-w", "alpha", "X-01", "--case", *argv)
+
+    def cases(self) -> list[tuple[int, str, str]]:
+        return tasks.cases(self.by_id("X-01"))
+
+    def test_a_corrected_case_keeps_its_id_and_carries_the_mark(self) -> None:
+        out = self.correct("C2", "bad input, exits 3", "--because", "D001")
+        self.assertIn("updated X-01: case C2, D001", out)
+        self.assertEqual(self.cases(), [(2, "C1", "empty input, prints nothing"),
+                                        (2, "C2", "bad input, exits 3 (changed by D001)")])
+        self.assertEqual(self.by_id("X-01")["acceptance"][1]["expect"], "OK")
+
+    def test_a_second_correction_keeps_both_marks_and_a_repeat_changes_nothing(self) -> None:
+        self.ok("decide", "Again", "--why", "it moved again", "--by", "user", "-w", "alpha")
+        self.correct("C2", "new", "--because", "D001")
+        self.correct("C2", "new", "--because", "D002")
+        self.assertEqual(self.cases()[1], (2, "C2", "new (changed by D001, D002)"))
+        self.commit_all("seed")
+        self.assertIn("X-01: nothing changed",
+                      self.correct("C2", "new", "--because", "D002", "--commit"))
+
+    def test_item_adds_a_case_with_a_new_id(self) -> None:
+        self.correct("C3", "huge input, exits 4", "--item", "2", "--because", "D001")
+        self.assertEqual(self.cases()[2], (2, "C3", "huge input, exits 4 (changed by D001)"))
+
+    def test_item_adds_the_first_case_of_a_plain_item(self) -> None:
+        self.correct("C3", "x, y", "--item", "1", "--because", "D001")
+        self.assertEqual(self.by_id("X-01")["acceptance"][0],
+                         {"text": "plain", "cases": [{"id": "C3", "case": "x, y (changed by D001)"}]})
+
+    def test_a_case_that_cannot_be_added_is_refused(self) -> None:
+        for argv, needle in ((("C2", "new", "--item", "2"), "already has case C2"),
+                             (("C2", "new", "--item", "1"), "already has case C2"),
+                             (("C3", "new", "--item", "4"), "no acceptance item 4"),
+                             (("C3", "new", "--item", "0"), "no acceptance item 0"),
+                             (("C3", "new", "--item", "two"), "no acceptance item two"),
+                             (("x", "new", "--item", "2"), "must be C and a number"),
+                             (("C3", "new", "--item", "3"), "a manual item has no test")):
+            with self.subTest(argv=argv):
+                self.refused(needle, "X-01", "--case", *argv, "--because", "D001")
+        self.refused("cases need a verify command", "X-04", "--case", "C1", "new", "--item", "1",
+                     "--because", "D001")
+        self.edit_config('[cases]\ncommand = "echo {test}"', "")
+        self.refused("no [cases] command", "X-01", "--case", "C3", "new", "--item", "2",
+                     "--because", "D001")
+
+    def test_an_unknown_case_and_blank_text_are_refused(self) -> None:
+        self.refused("X-01 has no case C9", "X-01", "--case", "C9", "new", "--because", "D001")
+        for text in (" ", "(changed by D001)"):
+            self.refused("--case needs the case's text", "X-01", "--case", "C2", text,
+                         "--because", "D001")
+
+    def test_a_malformed_case_list_is_refused_not_rewritten(self) -> None:
+        data = self.queue()
+        data["tasks"][0]["acceptance"][0] = {"text": "plain", "cases": "C1"}
+        self.queue_path.write_text(json.dumps(data))
+        self.refused("cases must be a non-empty list", "X-01", "--case", "C3", "new",
+                     "--item", "1", "--because", "D001")
+
+    def test_a_done_or_deferred_tasks_cases_cannot_be_changed(self) -> None:
+        for task_id, status in (("X-03", "done"), ("X-02", "deferred")):
+            for extra in (("C2", "new"), ("C3", "new", "--item", "2")):
+                with self.subTest(task_id=task_id, extra=extra):
+                    self.refused(f"{task_id} is {status}", task_id, "--case", *extra,
+                                 "--because", "D001")
+
+    def test_correcting_an_items_text_keeps_its_cases(self) -> None:
+        before = self.cases()
+        self.ok("update", "-w", "alpha", "X-01", "--acceptance", "2", "handles all input",
+                "--because", "D001")
+        self.assertEqual(self.cases(), before)
+        self.assertEqual(self.by_id("X-01")["acceptance"][1]["text"],
+                         "handles all input (changed by D001)")
+
+    def test_a_marked_case_answers_the_claim_warning(self) -> None:
+        self.assertEqual(tasks.marks(self.by_id("X-01")), set())
+        self.correct("C2", "new", "--because", "D001")
+        self.assertEqual(tasks.marks(self.by_id("X-01")), {"D001"})
+        self.assertNotIn("warning", self.ok("claim", "X-01", "-w", "alpha", "--base", "cafe123"))
+
+    def test_a_bare_commit_commits_only_the_queue(self) -> None:
+        self.commit_all("tracking")
+        self.assertIn("committed", self.correct("C2", "new", "--because", "D001", "--commit"))
+        self.assertEqual(self.git("log", "-1", "--format=%s").strip(), "alpha: X-01 case C2, D001")
+        self.assertEqual(self.git("show", "--name-only", "--format=", "HEAD").split(),
+                         ["workstreams/alpha/tasks_list.json"])
+
+
 class CorrectSummaryTests(WsTestCase):
     def setUp(self) -> None:
         super().setUp()
@@ -453,7 +567,7 @@ class CorrectSummaryTests(WsTestCase):
                      "--because", "D001")
 
     def test_a_stray_because_or_bare_commit_names_both_flags(self) -> None:
-        self.refused("--because goes with --acceptance or --summary", "X-01",
+        self.refused("--because goes with --acceptance, --summary or --case", "X-01",
                      "--because", "D001", "--notes", "n")
         self.refused("--commit needs a hash, except with only --acceptance, --summary", "X-01",
                      "--commit")

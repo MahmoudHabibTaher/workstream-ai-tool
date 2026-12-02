@@ -353,8 +353,9 @@ def _correct(project: Project, ws: dict, path: Path, args: argparse.Namespace, f
              what: str, change: Callable[[], object]) -> None:
     """Apply a correction that names its decision: `change` writes it, `what` labels it."""
     others = (args.status, args.notes, args.verify, args.mode, args.requires, args.release_impact)
-    both = args.acceptance is not None and args.summary is not None
-    if both or any(v is not None for v in others):
+    corrections = (args.acceptance, args.summary, args.case)
+    several = sum(v is not None for v in corrections) > 1
+    if several or any(v is not None for v in others):
         raise Refused(f"{flag} goes alone: run any other change as its own `ws update`")
     if isinstance(args.commit, str):
         raise Refused(f"--commit takes no hash with {flag}: it commits the queue")
@@ -389,12 +390,19 @@ def _correct_summary(project: Project, ws: dict, path: Path, args: argparse.Name
                                            project.config))
 
 
+def _correct_case(project: Project, ws: dict, path: Path, args: argparse.Namespace) -> None:
+    case_id, text = args.case
+    _correct(project, ws, path, args, "--case", f"case {case_id}",
+             lambda: tasks.correct_case(path, args.id, case_id, text, args.because,
+                                        project.config, args.item))
+
+
 def _commit_verify_or_notes(project: Project, ws: dict, path: Path,
                             args: argparse.Namespace) -> None:
     """Bare --commit on a plain update: only --verify and --notes may share it."""
     others = (args.status, args.mode, args.requires, args.release_impact)
     if any(v is not None for v in others) or (args.verify is None and args.notes is None):
-        raise Refused("--commit needs a hash, except with only --acceptance, --summary, "
+        raise Refused("--commit needs a hash, except with only --acceptance, --summary, --case, "
                       "--verify or --notes")
     named = (("verify", args.verify), ("notes", args.notes))
     what = " and ".join(name for name, value in named if value is not None)
@@ -421,14 +429,19 @@ def cmd_update(args: argparse.Namespace) -> int:
     ws, path = _queue(project, args)
     if args.expect is not None and not args.acceptance:
         raise Refused("--expect goes with --acceptance: it pins the item being corrected")
+    if args.item is not None and not args.case:
+        raise Refused("--item goes with --case: it names the item a new case joins")
     if args.acceptance:
         _correct_acceptance(project, ws, path, args)
+        return 0
+    if args.case:
+        _correct_case(project, ws, path, args)
         return 0
     if args.summary is not None:  # empty text reaches the refusal, rather than a plain update
         _correct_summary(project, ws, path, args)
         return 0
     if args.because:
-        raise Refused("--because goes with --acceptance or --summary")
+        raise Refused("--because goes with --acceptance, --summary or --case")
     if args.commit is True:
         _commit_verify_or_notes(project, ws, path, args)
         return 0
@@ -1255,8 +1268,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("id")
     p.add_argument("--status")
     p.add_argument("--commit", nargs="?", const=True,
-                   help="record this commit; bare, with only --acceptance, --summary, --verify or "
-                        "--notes, commit the queue")
+                   help="record this commit; bare, with only --acceptance, --summary, --case, "
+                        "--verify or --notes, commit the queue")
     p.add_argument("--notes")
     p.add_argument("--verify", action="append", help="replaces the list; repeatable")
     p.add_argument("--acceptance", nargs=2, metavar=("N", "TEXT"),
@@ -1265,6 +1278,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help="with --acceptance: ws verify fails unless the logs hold this; without "
                         "it, the item's old literal goes")
     p.add_argument("--summary", metavar="TEXT", help="replace the summary; needs --because")
+    p.add_argument("--case", nargs=2, metavar=("CN", "TEXT"),
+                   help="replace that case's text, keeping its id; needs --because")
+    p.add_argument("--item", metavar="N", help="with --case: add it to item N as a new case")
     p.add_argument("--because", metavar="DNNN", help="the decision that changed it")
     _add_typed_arguments(p)
 
