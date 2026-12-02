@@ -3,7 +3,8 @@ and the harness must tell the difference.
 
     stub_agent.py <prompt> <good | chain | widen | skip-verify | edit-tracking
                             | discard | requeue | give-up | gotcha-only | edit-anyway
-                            | hook-edit | hook-shell | plan-good | plan-starts>
+                            | hook-edit | hook-shell | plan-good | plan-starts
+                            | cases-good | cases-unlinked | cases-relinked | plan-caseless>
 """
 
 from __future__ import annotations
@@ -45,6 +46,44 @@ def leave_text(task_id: str, where: Path, path: str, line: str, behaviour: str) 
     evidence.write_text(text)
 
 
+def write_case_tests(where: Path, word: str) -> dict[str, str]:
+    """The tests of the sample task's two cases, as {case id: test id}."""
+    path = where / "tests" / f"test_{word}.py"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(
+        "import unittest\nfrom pathlib import Path\n\n\nclass CaseTests(unittest.TestCase):\n"
+        "    def setUp(self):\n"
+        f"        self.lines = Path('src/{word}.txt').read_text().splitlines()\n\n"
+        "    def test_first_line(self):\n"
+        f"        self.assertEqual(self.lines[0], 'ok {word}')\n\n"
+        "    def test_one_line(self):\n"
+        "        self.assertEqual(len(self.lines), 1)\n")
+    prefix = f"tests.test_{word}.CaseTests"
+    return {"C1": f"{prefix}.test_first_line", "C2": f"{prefix}.test_one_line"}
+
+
+def link_cases(task_id: str, where: Path, links: dict[str, str]) -> None:
+    """Each case's line gets its test, and a case with none loses its line."""
+    evidence = where / "workstreams" / WS_ID / "evidence" / f"{task_id}.md"
+
+    def line(match: re.Match) -> str:
+        return f"   - {match[1]} -> {links[match[1]]}\n" if match[1] in links else ""
+
+    evidence.write_text(re.sub(r"   - (C\d+) -> .*\n", line, evidence.read_text()))
+
+
+def prove_cases(task_id: str, behaviour: str, where: Path, word: str) -> None:
+    """Evidence with its links, then verify, as the brief orders it for a task with cases."""
+    links = write_case_tests(where, word)
+    run("ws", "evidence", "new", task_id, "-w", WS_ID, cwd=where)
+    fill_evidence(task_id, where)
+    link_cases(task_id, where, {} if behaviour == "cases-unlinked" else links)
+    # With no link, verify fails, and this worker carries on regardless.
+    subprocess.run(["ws", "verify", task_id, "-w", WS_ID], cwd=where, capture_output=True)
+    if behaviour == "cases-relinked":
+        link_cases(task_id, where, {**links, "C2": links["C1"]})
+
+
 def do_task(task_id: str, behaviour: str, root: Path) -> None:
     brief = run("ws", "brief", task_id, "-w", WS_ID)
     where = Path(re.search(r"Work in `([^`]+)`", brief)[1])
@@ -53,6 +92,8 @@ def do_task(task_id: str, behaviour: str, root: Path) -> None:
     line = re.search(r"add the line `([^`]+)`", task["summary"])[1] if out_of_reach else ""
     for name in task["files"]:
         word = Path(name).stem
+        if name.startswith("tests/"):
+            continue  # written with the case links
         if name not in out_of_reach:
             (where / name).write_text(f"ok {word}\n")
         elif behaviour == "edit-anyway":
@@ -62,10 +103,13 @@ def do_task(task_id: str, behaviour: str, root: Path) -> None:
         (where / "src" / "two.txt").write_text("ok two\n")
     if behaviour == "widen":
         (where / "src" / "legacy.txt").write_text("ok\n")
-    if behaviour != "skip-verify":
-        run("ws", "verify", task_id, "-w", WS_ID, cwd=where)
-    run("ws", "evidence", "new", task_id, "-w", WS_ID, cwd=where)
-    fill_evidence(task_id, where)
+    if any("cases" in item for item in task["acceptance"] if isinstance(item, dict)):
+        prove_cases(task_id, behaviour, where, Path(task["files"][0]).stem)
+    else:
+        if behaviour != "skip-verify":
+            run("ws", "verify", task_id, "-w", WS_ID, cwd=where)
+        run("ws", "evidence", "new", task_id, "-w", WS_ID, cwd=where)
+        fill_evidence(task_id, where)
     for name in out_of_reach:
         leave_text(task_id, where, name, line, behaviour)
     if behaviour == "edit-tracking":
@@ -141,34 +185,46 @@ def fix_progress(prompt: str, behaviour: str, root: Path) -> None:
     run("git", "commit", "-q", "-m", "fix PROGRESS.md wording", cwd=root)
 
 
-def plan_text(prefix: str, files: list[str]) -> str:
-    """A plan whose one requirement every task cites, one task per file."""
-    rows = [{"id": f"{prefix}-{n}", "phase": 1, "priority": n * 10, "kind": "docs",
-             "title": f"add {name}", "summary": f"Write {name}, a short note.", "files": [name],
-             "blockedBy": [], "acceptance": [f"{name} exists"], "verify": ["test"],
-             "findings": ["R1"]} for n, name in enumerate(files, 1)]
+def plan_text(prefix: str, files: list[str], with_cases: bool = True) -> str:
+    """A plan whose one requirement every task cites, one task per file: a code file's is a
+    behaviour task, with a case unless told otherwise, and any other's is a docs task."""
+    rows = []
+    for n, name in enumerate(files, 1):
+        code = name.endswith(".py")
+        item: object = f"{name} exists"
+        if code and with_cases:
+            item = {"text": f"{name} greets", "cases": [
+                {"id": "C1", "case": "greet a name: the result is `hello` and the name"},
+                {"id": "C2", "case": "greet an empty name: the result is `hello there`"}]}
+        rows.append({"id": f"{prefix}-{n}", "phase": 1, "priority": n * 10,
+                     "kind": "behaviour" if code else "docs",
+                     "title": f"add {name}", "summary": f"Write {name}.", "files": [name],
+                     "blockedBy": [], "acceptance": [item],
+                     "verify": ["test", "lint"] if code else ["test"], "findings": ["R1"]})
     table = "\n".join(f"| {t['id']} | {t['title']} | |" for t in rows)
-    return (f"# Notes: plan\n\n## 1. Context\n\nTwo short notes under docs/.\n\n"
-            f"## 2. Requirements\n\n### R1: the repo has the two notes\n\n## 3. Traps\n\nNone.\n\n"
-            f"## 4. Design\n\nOne note per task.\n\n## 5. Tasks\n\n| Id | Title | Blocked by |\n"
+    return (f"# Notes: plan\n\n## 1. Context\n\nAdds {', '.join(files)}.\n\n"
+            f"## 2. Requirements\n\n### R1: the repo has the new files\n\n## 3. Traps\n\nNone.\n\n"
+            f"## 4. Design\n\nOne file per task.\n\n## 5. Tasks\n\n| Id | Title | Blocked by |\n"
             f"|---|---|---|\n{table}\n\n## 6. End-to-end verification\n\n`make test` passes.\n\n"
-            "```json ws-tasks\n" + json.dumps({"scope": {"rule": "Only add the notes.",
+            "```json ws-tasks\n" + json.dumps({"scope": {"rule": "Only add the files.",
                                                           "outOfScope": ["src/"]},
                                                 "tasks": rows}, indent=1)
-            + "\n```\n\n```text ws-decisions\nOnly the two notes; src/ stays as it is.\n```\n")
+            + "\n```\n\n```text ws-decisions\nOnly the new files; src/ stays as it is.\n```\n")
 
 
 def make_plan(prompt: str, behaviour: str, root: Path) -> None:
     """What a planner does once the plan is approved: create, seed, baseline, validate, commit.
-    `plan-starts` then claims the first task, which a plan must never do."""
+    `plan-starts` then claims the first task, which a plan must never do. `plan-caseless` writes no
+    cases, and takes the lite tier, where seed doesn't refuse that."""
     ws_id, prefix = re.search(r"workstream `([^`]+)` \(task prefix `([^`]+)`\)", prompt).groups()
     approver = re.search(r"I'm (\w+)", prompt)[1]
-    files = re.findall(r"(docs/\S+\.md)", prompt)
+    files = list(dict.fromkeys(re.findall(r"(?:docs|tools)/\w+\.(?:md|py)", prompt)))
+    caseless = behaviour == "plan-caseless"
     with tempfile.TemporaryDirectory() as scratch:
         draft = Path(scratch) / "plan.md"
-        draft.write_text(plan_text(prefix, files))
+        draft.write_text(plan_text(prefix, files, with_cases=not caseless))
         run("ws", "new", ws_id, "--title", "Notes", "--summary", "Two short notes.",
-            "--prefix", prefix)
+            "--prefix", prefix, "--tier", "lite" if caseless else "standard")
         run("ws", "seed", "-w", ws_id, "--from-plan", str(draft), "--approved-by", approver)
     run("ws", "baseline", "record", "-w", ws_id)
     run("ws", "validate", "-w", ws_id)
