@@ -20,6 +20,11 @@ audit = "make audit"
 behaviour = ["test"]
 prompts = ["test", "audit"]
 
+# Each acceptance case is linked to a test, which this runs on its own. Only the exit code counts.
+[cases]
+command = "make test TESTS={test}"
+kinds = ["behaviour"]
+
 # Each new worktree installs the VS Code extension's locked dev dependencies.
 [worktree]
 setup = ["cd ui/vscode && npm ci"]
