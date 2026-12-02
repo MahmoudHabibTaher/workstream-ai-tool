@@ -249,7 +249,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/ac-04",
       "blockedBy": [
         "AC-03"
       ],
@@ -259,10 +259,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-02T08:30:10Z",
+      "baseCommit": "109afb3c4daa8aed6f193c0e82fb571cd310d865",
+      "claimedBy": "run-3",
       "completedAt": null,
       "commit": null,
       "verification": null,
@@ -299,7 +299,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/ac-05",
       "blockedBy": [
         "AC-02",
         "AC-03"
@@ -310,10 +310,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-02T08:30:10Z",
+      "baseCommit": "109afb3c4daa8aed6f193c0e82fb571cd310d865",
+      "claimedBy": "run-3",
       "completedAt": null,
       "commit": null,
       "verification": null,
