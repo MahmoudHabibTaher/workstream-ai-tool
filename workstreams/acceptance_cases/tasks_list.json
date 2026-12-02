@@ -379,7 +379,7 @@
         "test",
         "audit"
       ],
-      "branch": "",
+      "branch": "task/ac-06",
       "blockedBy": [
         "AC-04",
         "AC-05"
@@ -390,10 +390,10 @@
       "mode": "foreground",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-02T11:08:53Z",
+      "baseCommit": "2bb97058a67593d1d15b8b1c37a254b416f22235",
+      "claimedBy": "run-4",
       "completedAt": null,
       "commit": null,
       "verification": null,
