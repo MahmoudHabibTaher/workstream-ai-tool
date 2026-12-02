@@ -6,6 +6,10 @@ Created 2026-12-02 from `main` at `d041f77`.
 
 ---
 
+## 2026-12-02: AC-06: Protocol, templates and skill text
+
+Merged as `04df829e0f`. Verified: test pass, audit pass. [Evidence](evidence/AC-06.md).
+
 ## 2026-12-02: AC-04: Verify runs cases with the probe; settle gates on them
 
 Merged as `85b8f6b177`. Verified: test pass. [Evidence](evidence/AC-04.md).

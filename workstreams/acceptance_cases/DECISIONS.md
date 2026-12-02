@@ -70,3 +70,7 @@ Rejected: choosing the next free id, which would need `--case` to take a differe
 
 `ws validate` calls such a task an error, so the command doesn't write one. Correcting an existing case isn't refused for it, as the case is already there. Both also refuse what `ws validate` says is wrong with the task's cases.
 Rejected: writing it and leaving the error to `ws validate`. **Closed.**
+
+## D014 (2026-12-02, AC-06): the plan templates and the README stay as they are
+
+Cases live in a plan's `ws-tasks` block, which the templates don't show. `config.py`, which the README points to, already documents `[cases]`. Rejected: repeating the rule there. **Closed.**
