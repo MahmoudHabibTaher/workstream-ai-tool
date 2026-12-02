@@ -67,8 +67,10 @@ def _kind_gate(task: dict, config: Config) -> dict:
                 f"kind {task.get('kind')!r} needs {', '.join(missing)}" if missing else "")
 
 
-def verification_gates(project: Project, ws: dict, task: dict, trees: set[str]) -> list[dict]:
-    """A record exists, every key passed, and it was taken on code this revision holds."""
+def verification_gates(project: Project, ws: dict, task: dict, trees: set[str],
+                       text: str | None) -> list[dict]:
+    """A record exists, every key passed, it was taken on code this revision holds, and every
+    case passed with the tests this evidence text links."""
     labels = [label for label, _ in tasks.verify_commands(task, project.config)]
     if not labels:
         return [gate("verify commands passed", True, "this task has none", blocking=False)]
@@ -80,6 +82,10 @@ def verification_gates(project: Project, ws: dict, task: dict, trees: set[str]) 
     same = bool(run.get("tree")) and run["tree"] in trees
     out.append(gate("the verified code is what would land", same,
                     "" if same else f"code changed since: `ws verify {task['id']}` on the branch"))
+    if tasks.cases(task):
+        unproven = verify.case_problems(run, task, verify.case_links(text))
+        out.append(gate("every acceptance case has a passing test", not unproven,
+                        f"{'; '.join(unproven)} (`ws verify {task['id']}`)" if unproven else ""))
     return out
 
 
@@ -105,7 +111,7 @@ def settle_gates(project: Project, ws: dict, task: dict, rev: str, *, text: str 
         if gitutil.branch_exists(root, branch):
             trees.add(verify.code_tree(project, branch))
     trees.discard("")
-    out += verification_gates(project, ws, task, trees)
+    out += verification_gates(project, ws, task, trees, text)
     if merged:
         return out
     base = gitutil.run(root, "merge-base", config.integration, rev).stdout.strip()
@@ -129,10 +135,11 @@ def ready_gates(project: Project, ws: dict, task: dict, folders: list[str]) -> l
     """A worker's own check before reporting, from wherever it works: what settling will ask,
     in time to fix it. Reads the working tree rather than a revision."""
     own = project.rel(evidence.path_for(project, ws, task["id"]))
-    problems = evidence.problems(evidence.read_at(project, ws, task["id"], None), task)
+    text = evidence.read_at(project, ws, task["id"], None)
+    problems = evidence.problems(text, task)
     out = [gate("the evidence is complete", not problems, "; ".join(problems))]
     tree = verify.code_tree(project)
-    out += verification_gates(project, ws, task, {tree} - {""})
+    out += verification_gates(project, ws, task, {tree} - {""}, text)
     dirty = gitutil.run(project.root, "status", "--porcelain").stdout.splitlines()
     out.append(gate("everything is committed", not dirty, ", ".join(d[3:] for d in dirty[:8])))
     paths = changed_paths(project, "HEAD") + [d[3:] for d in dirty]

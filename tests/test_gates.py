@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.test_settle import SettleTestCase
-from workstream import evidence, gates, registry, snapshot, tasks
+from tests.helpers import task as a_task
+from tests.test_settle import SettleTestCase, case_evidence, case_item
+from workstream import evidence, gates, registry, snapshot, tasks, verify
 from workstream.project import open_project
 
 SCOPE_GATE = "the diff stays within the task's files"
@@ -75,6 +76,71 @@ class ScopeGateTests(SettleTestCase):
     def test_the_doctor_still_prints_warn_name_detail(self) -> None:
         self.edit_config('test = "true"', 'test = "no-such-tool-here"')
         self.assertIn("  warn each command's tool is here: test: ", self.ok("doctor"))
+
+
+class CaseGateTests(SettleTestCase):
+    GATE = "every acceptance case has a passing test"
+
+    def case_gate(self, *ids: str, run_links: tuple = (), links: tuple = ()) -> dict:
+        """The gate on a task with these cases, for `links` in the evidence, when the record was
+        taken with `run_links` on a task with C1 and C2."""
+        self.append_config('[cases]\ncommand = "test -f {test}"')
+        (self.root / "a.txt").write_text("x\n")
+        self.commit_all("cases")
+        self.arrange(a_task("T1", 10, verify=["test"], acceptance=[case_item("C1", "C2")]))
+        path = self.ws_dir / "alpha" / "evidence" / "T1.md"
+        path.parent.mkdir()
+        path.write_text(case_evidence(*run_links))
+        self.ws("verify", "T1")
+        project = self.project()
+        ws = registry.find(registry.load(project), "alpha")
+        task = a_task("T1", 10, verify=["test"], acceptance=[case_item(*ids)])
+        found = gates.verification_gates(project, ws, task, {verify.code_tree(project)},
+                                         case_evidence(*links))
+        return next(g for g in found if g["name"] == self.GATE)
+
+    def test_the_same_links_passing_is_ok(self) -> None:
+        links = ("C1 -> a.txt", "C2 -> a.txt")
+        self.assertTrue(self.case_gate("C1", "C2", run_links=links, links=links)["ok"])
+
+    def test_a_case_the_record_lacks(self) -> None:
+        links = ("C1 -> a.txt", "C2 -> a.txt", "C3 -> a.txt")
+        found = self.case_gate("C1", "C2", "C3", run_links=links, links=links)
+        self.assertEqual((found["ok"], found["blocking"]), (False, True))
+        self.assertIn("C3: not run", found["detail"])
+
+    def test_a_failed_case(self) -> None:
+        links = ("C1 -> a.txt", "C2 -> gone.txt")
+        found = self.case_gate("C1", "C2", run_links=links, links=links)
+        self.assertFalse(found["ok"])
+        self.assertIn("C2: gone.txt: exit 1", found["detail"])
+
+    def test_links_that_differ(self) -> None:
+        found = self.case_gate("C1", "C2", run_links=("C1 -> a.txt", "C2 -> a.txt"),
+                               links=("C1 -> a.txt", "C2 -> a.txt", "C2 -> b.txt"))
+        self.assertFalse(found["ok"])
+        self.assertIn("C2: its links changed", found["detail"])
+
+    def test_the_evidence_check_asks_too(self) -> None:
+        self.append_config('[cases]\ncommand = "test -f {test}"')
+        (self.root / "a.txt").write_text("x\n")
+        self.commit_all("cases")
+        self.arrange(a_task("T1", 10, verify=["test"], acceptance=[case_item("C1")]))
+        where = self.work(evidence=case_evidence("C1 -> a.txt"), run_verify=False)
+        self.assertEqual(self.ws_at(where, "verify", "T1", "-w", "alpha")[0], 0)
+        code, out, err = self.ws_at(where, "evidence", "check", "T1", "-w", "alpha")
+        self.assertEqual(code, 0, out + err)
+        path = where / "workstreams" / "alpha" / "evidence" / "T1.md"
+        path.write_text(case_evidence("C1 -> T1.txt"))
+        self.git_at(where, "commit", "-q", "-am", "relinked")
+        code, out, err = self.ws_at(where, "evidence", "check", "T1", "-w", "alpha")
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("C1: its links changed since it ran", out + err)
+
+    def test_a_task_without_cases_has_no_such_gate(self) -> None:
+        self.arrange(self.t("T1"))
+        self.work()
+        self.assertNotIn(self.GATE, self.ok("settle", "T1", "--dry-run"))
 
 
 class TaskSchemaTests(SettleTestCase):

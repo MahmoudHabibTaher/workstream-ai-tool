@@ -11,7 +11,7 @@ from pathlib import Path
 
 from tests.helpers import WsTestCase, task
 from tests.test_schema import load_schema, problems
-from tests.test_settle import SettleTestCase
+from tests.test_settle import SettleTestCase, case_evidence, case_item
 from workstream import gates, registry, tasks, verify
 from workstream.gitutil import common_dir
 
@@ -198,7 +198,7 @@ class CodeTreeTests(VerifyTestCase):
         project = self.project()
         ws = registry.find(registry.load(project), "alpha")
         task_ = tasks.find_task(tasks.load(project.tasks_path(ws), project.config), "T1")
-        found = gates.verification_gates(project, ws, task_, {self.tree("HEAD")})
+        found = gates.verification_gates(project, ws, task_, {self.tree("HEAD")}, None)
         same = next(g for g in found if g["name"] == "the verified code is what would land")
         self.assertFalse(same["ok"], found)
 
@@ -403,6 +403,136 @@ class ExpectTests(VerifyTestCase):
         self.assertIn('"expect"', self.ok("protocol", "task-schema"))
         skill = Path(verify.__file__).parent / "assets" / "skills" / "ws-plan" / "SKILL.md"
         self.assertIn("`expect`", skill.read_text())
+
+
+# A runner that judges a test by its name, prints the opposite, and knows no other test. Each run
+# of it goes in ran.txt, outside the repository.
+RUNNER = """import pathlib, sys
+test = sys.argv[1]
+with open(pathlib.Path(__file__).with_name("ran.txt"), "a") as f:
+    f.write(test + "\\n")
+if test.endswith("_ok"):
+    print("FAILED: 1 test")
+elif test.endswith("_bad"):
+    print("OK: 1 passed")
+raise SystemExit(0 if test.endswith("_ok") else 1)
+"""
+
+
+class CaseTests(VerifyTestCase):
+    def arrange_cases(self, *ids: str, runner: str = RUNNER, **commands: str) -> None:
+        self.append_config(f'[cases]\ncommand = "{self.script("runner", runner)} {{test}}"')
+        self.set_commands(**(commands or {"test": "true"}))
+        self.seed_ok([task("T1", 10, verify=list(commands or ["test"]),
+                           acceptance=[case_item(*ids)])])
+        self.commit_all("seeded")
+
+    def link(self, *links: str) -> None:
+        path = self.ws_dir / "alpha" / "evidence" / "T1.md"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(case_evidence(*links))
+
+    def run_record(self) -> dict:
+        return verify.load_run(self.project(), "alpha", "T1")
+
+    def ran(self) -> list[str]:
+        path = self.root.parent / "ran.txt"
+        return path.read_text().split() if path.exists() else []
+
+    def test_a_linked_test_is_judged_by_its_exit_whatever_it_prints(self) -> None:
+        self.arrange_cases("C1", "C2")
+        self.link("C1 -> m.test_ok", "C2 -> m.test_bad")
+        out = self.fails("verify", "T1")
+        self.assertIn("FAIL cases 1/2", out)
+        self.assertIn("C2: m.test_bad: exit 1", out)
+        self.assertIn("| OK: 1 passed", out)
+        self.assertNotIn("FAILED: 1 test", out)
+        self.assertEqual([(c["id"], c["verdict"]) for c in self.run_record()["cases"]],
+                         [("C1", "pass"), ("C2", "fail")])
+
+    def test_all_passing_is_one_line_and_each_test_runs_once(self) -> None:
+        self.arrange_cases("C1", "C2")
+        self.link("C1 -> m.a_ok", "C2 -> m.a_ok", "C2 -> m.b_ok")
+        out = self.ok("verify", "T1")
+        self.assertEqual([line for line in out.splitlines() if "cases" in line],
+                         ["  PASS cases 2/2"])
+        self.assertEqual(self.ran(), ["m.a_ok_ws_no_such_test", "m.a_ok", "m.b_ok"])
+        self.assertEqual([t["test"] for t in self.run_record()["cases"][1]["tests"]],
+                         ["m.a_ok", "m.b_ok"])
+
+    def test_a_runner_that_exits_0_for_a_missing_test_fails_every_case(self) -> None:
+        self.arrange_cases("C1", "C2", runner="print('0 tests')\n")
+        self.link("C1 -> m.a_ok", "C2 -> m.b_ok")
+        out = self.fails("verify", "T1")
+        reason = "the [cases] command exits 0 for a test that doesn't exist"
+        self.assertIn(f"C1: {reason}", out)
+        self.assertIn(f"C2: {reason}", out)
+        self.assertEqual(self.run_record()["problems"], [f"C1: {reason}", f"C2: {reason}"])
+
+    def test_an_unlinked_case_fails(self) -> None:
+        self.arrange_cases("C1", "C2")
+        self.link("C1 -> m.a_ok")
+        self.assertIn("C2: no test linked", self.fails("verify", "T1"))
+        self.assertEqual(self.run_record()["problems"], ["C2: no test linked"])
+
+    def test_no_evidence_at_all_runs_nothing(self) -> None:
+        self.arrange_cases("C1")
+        self.assertIn("C1: no test linked", self.fails("verify", "T1"))
+        self.assertEqual(self.ran(), [])
+
+    def test_an_unsafe_id_is_never_run(self) -> None:
+        self.arrange_cases("C1", "C2")
+        marker = self.root.parent / "marker"
+        self.link(f"C1 -> x;touch {marker}", "C2 -> -x_ok")
+        self.assertIn("isn't a usable test id", self.fails("verify", "T1"))
+        self.assertEqual(self.ran(), [])
+        self.assertFalse(marker.exists())
+
+    def test_a_long_shared_prefix_keeps_separate_logs(self) -> None:
+        self.arrange_cases("C1", "C2")
+        prefix = "tests.test_module.SomeLongClassName.test_it"
+        self.assertGreater(len(prefix), 40)
+        self.link(f"C1 -> {prefix}_a_ok", f"C2 -> {prefix}_b_bad")
+        self.fails("verify", "T1")
+        logs = [Path(t["log"]) for c in self.run_record()["cases"] for t in c["tests"]]
+        self.assertEqual([log.read_text() for log in logs], ["FAILED: 1 test\n", "OK: 1 passed\n"])
+
+    def test_a_test_that_edits_code_does_not_vouch_for_it(self) -> None:
+        runner = "import sys\nopen('made.txt', 'a').write('x')\nraise SystemExit('_no_' in sys.argv[1])\n"
+        self.arrange_cases("C1", runner=runner)
+        self.link("C1 -> m.a_ok")
+        self.assertIn("changed the code", self.fails("verify", "T1"))
+
+    def test_a_subset_keeps_cases_while_tree_and_links_are_unchanged(self) -> None:
+        self.arrange_cases("C1", "C2", lint="true", test="true")
+        self.link("C1 -> m.a_ok", "C2 -> m.b_ok")
+        self.ok("verify", "T1")
+        before = self.ran()
+        self.ok("verify", "T1", "--key", "lint")
+        self.assertEqual(self.ran(), before)
+        self.assertEqual(len(self.run_record()["cases"]), 2)
+
+    def test_a_subset_drops_the_cases_when_a_link_changed(self) -> None:
+        self.arrange_cases("C1", "C2", lint="true", test="true")
+        self.link("C1 -> m.a_ok", "C2 -> m.b_ok")
+        self.ok("verify", "T1")
+        self.link("C1 -> m.a_ok", "C2 -> m.c_ok")
+        self.fails("verify", "T1", "--key", "lint")
+        self.assertEqual(self.run_record()["problems"], ["C1: not run", "C2: not run"])
+
+    def test_a_subset_on_changed_code_drops_every_case(self) -> None:
+        self.arrange_cases("C1", lint="true", test="true")
+        self.link("C1 -> m.a_ok")
+        self.ok("verify", "T1")
+        (self.root / "new.txt").write_text("x")
+        self.assertIn("cases  not run", self.fails("verify", "T1", "--key", "lint"))
+        self.assertEqual(self.run_record()["problems"], ["test: not run", "C1: not run"])
+
+    def test_a_task_without_cases_has_no_case_record(self) -> None:
+        self.arrange(test="true")
+        self.link("C1 -> m.a_bad")
+        self.assertNotIn("cases", self.ok("verify", "T1"))
+        self.assertNotIn("cases", self.run_record())
 
 
 class ExpectGateTests(SettleTestCase):
