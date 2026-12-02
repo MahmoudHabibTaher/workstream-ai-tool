@@ -6,6 +6,10 @@ Created 2026-12-02 from `main` at `d041f77`.
 
 ---
 
+## 2026-12-02: AC-08: End-to-end proof, evals and docs
+
+Merged as `0f13c854a0`. Verified: test pass, audit pass. [Evidence](evidence/AC-08.md).
+
 ## 2026-12-02: AC-07: Eval scenarios with stub behaviours
 
 Merged as `2ccba2372b`. Verified: test pass. [Evidence](evidence/AC-07.md).
