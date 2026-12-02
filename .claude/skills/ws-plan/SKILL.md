@@ -14,6 +14,7 @@ The deliverable is a committed, registered workstream, not code. Approving a pla
    - Every task cites in `findings` the requirements it serves; every requirement needs a task. A task that needs a `ws-open` answer names it in `awaits`.
    - One task is one branch and one merge, sized for one clean session. Prefer 3 to 10; a plan needing 20 or more is probably two workstreams.
    - A task whose acceptance can't be checked is too vague: split it. An item whose result must be an exact value names it with `expect`. An item asking for a change to a tracking file, such as `tasks_list.json` or `DECISIONS.md`, can't pass, since settling writes those after evidence must pass: ask for the evidence or a proposed decision. One touching more than a handful of files is too big.
+   - Where the config has `[cases]`, a task of a listed kind states cases on its behaviour items: 2 to 5 cases an item, each a situation and its expected outcome, in terms a user or caller sees and not internals. They are approved with the plan, and a worker can't change them.
    - `verify` must run what the task produces. Lint alone proves nothing. Never invent a command: use `[commands]` keys you have seen work.
    - Say what a worktree can't do in `mode` and `requires`, never in `notes`.
    - The last task is the end-to-end proof. Docs go with the task that changes them.

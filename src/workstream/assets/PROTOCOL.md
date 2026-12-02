@@ -10,6 +10,7 @@ Version 1. `ws protocol <section>` prints one section, so nobody loads the rest.
 - Write code, docs and your own evidence file. Every other file in a workstream folder, and the registry, belongs to the coordinator.
 - A change to a file you can't edit goes last in your evidence, under `## Text to apply`: a line of ### `path`, then the exact text.
 - Check each acceptance item for real and quote what you saw. "Done" isn't proof.
+- A task with cases: write a test for each case and link it under its item, as `- C1 -> <test id>`. All of a case's tests must pass. Don't change or drop a case: propose that instead. Only exit codes are judged, so a skipped test passes and a test can be weaker than its case: make each one fail when its case doesn't hold.
 - A result that differs from an acceptance item goes under Proposed decisions as well as in the proof, even if you think it's fine.
 - Findings in the baseline aren't yours: don't fix them, and don't add to them.
 - A reversible call goes in your evidence as `### P1: the call`, with the reason and what you rejected. Never invent a `D` number. End one that someone must still settle with `**Open.**`.
@@ -42,7 +43,7 @@ An approved plan is one Markdown file with these sections, then the blocks below
 5. **Tasks:** a table of id, title and blocked-by, noting which share files or run in the foreground.
 6. **End-to-end verification:** how the last task proves the outcome for real.
 
-Tasks cite requirements, traps and designs in `findings`, and `ws brief` gives each worker only those sections. Seed refuses a requirement no task cites; an uncited trap or design warns. `ws seed --from-plan` needs `--approved-by WHO`.
+Tasks cite requirements, traps and designs in `findings`, and `ws brief` gives each worker only those sections. Seed refuses a requirement no task cites; an uncited trap or design warns. Except on `lite`, it also refuses a task of a kind in `[cases]` that states no case. `ws seed --from-plan` needs `--approved-by WHO`.
 
 ````
 ```json ws-tasks
@@ -72,6 +73,7 @@ Required: `id` (`<PREFIX>-01`), `phase`, `priority` (10, 20, 30; the real order)
 | `files` | Expected paths, folders or globs. Touching anything not here or in `docs` warns |
 | `docs` | Paths that bear on the task; each must exist, and may be changed |
 | `acceptance` | Observable facts: a named test, a command and its output. `{"text": "...", "kind": "manual"}` for a person's check. `{"text": "...", "expect": "72/5/16"}` fails `ws verify` unless that literal is in the logs of its commands. A name filter that matches nothing can still exit 0, so there `expect` should name the line the runner prints for that test passing: a bare test name can match an echoed command. `ws add --acceptance` can't set `expect`, and `ws seed` can add such a task to an existing queue. `ws update <task> --acceptance <n> "<text>" --expect "<literal>" --because <Dnnn>` sets it on a corrected item; without `--expect` the old literal goes |
+| `cases` | On an acceptance item that isn't `manual`, where the project has a `[cases]` command: `{"text": "...", "cases": [{"id": "C1", "case": "situation, then expected outcome"}]}`. Ids are unique in the task, which needs a `verify`. Each case needs a linked test (`- C1 -> <test id>` in the evidence; no spaces in an id) that exits 0 when `ws verify` runs it. The runner must not exit 0 for a test that doesn't exist. What this can't catch: a skipped test exits 0, and a test can be weaker than its case. `ws add` can't set cases. `ws update <task> --case C1 "<text>" --because <Dnnn>` corrects one |
 | `verify` | Keys from `[commands]`, or a raw command. Must run what the task produces |
 | `blockedBy` | Task ids. Tasks sharing files must be chained |
 | `awaits` | Open decisions it waits on; in a plan, `Q` ids from `ws-open`. a decision made with `--closes` releases it |

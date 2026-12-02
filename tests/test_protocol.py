@@ -51,6 +51,27 @@ class ProtocolTests(unittest.TestCase):
                       "as well as in the proof, even if you think it's fine.",
                       protocol.section("worker"))
 
+    def test_the_worker_and_the_schema_describe_cases_links_and_their_limits(self) -> None:
+        schema = next(line for line in protocol.section("task-schema").splitlines()
+                      if line.startswith("| `cases` |"))
+        worker = next(line for line in protocol.section("worker").splitlines()
+                      if line.startswith("- A task with cases:"))
+        for text in (schema, worker):
+            self.assertIn("`- C1 -> <test id>`", text)
+            self.assertIn("a test can be weaker than its case", text)
+        self.assertIn("a skipped test exits 0", schema)
+        self.assertIn("a skipped test passes", worker)
+        self.assertIn("Don't change or drop a case: propose that instead", worker)
+        self.assertIn("that states no case", protocol.section("plan-shape"))
+
+    def test_each_skill_says_its_part_about_cases(self) -> None:
+        for name, words in (
+                ("ws-plan", "2 to 5 cases an item, each a situation and its expected outcome"),
+                ("ws-review", "read each linked test against its approved case"),
+                ("ws-coordinate", '`ws update <task> --case C1 "<text>" --because <Dnnn> '
+                                  '--commit -w <id>`')):
+            self.assertIn(words, protocol.skill_text(name), name)
+
     def test_an_unknown_section_names_the_real_ones(self) -> None:
         with self.assertRaisesRegex(WsError, "there is: worker"):
             protocol.section("nope")
