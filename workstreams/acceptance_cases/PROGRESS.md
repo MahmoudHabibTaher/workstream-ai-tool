@@ -6,6 +6,14 @@ Created 2026-12-02 from `main` at `d041f77`.
 
 ---
 
+## 2026-12-02: AC-04: Verify runs cases with the probe; settle gates on them
+
+Merged as `85b8f6b177`. Verified: test pass. [Evidence](evidence/AC-04.md).
+
+## 2026-12-02: AC-05: ws update --case corrects or adds a case
+
+Merged as `f7f7f5e936`. Verified: test pass. [Evidence](evidence/AC-05.md).
+
 ## 2026-12-02: AC-02: Seed refuses a listed kind with no cases; validate warns
 
 Merged as `7b0fec57e5`. Verified: test pass. [Evidence](evidence/AC-02.md).

@@ -44,3 +44,29 @@ D-LINK asks for a safe set without naming it. This one covers dotted names, path
 ## D007 (2026-12-02, AC-03): links are checked only for a task that has cases
 
 A line such as `- C9 -> x` in another task's proof stays prose, as the scope rule requires. Rejected: reporting it as a link to an unknown case everywhere. **Closed.**
+
+## D008 (2026-12-02, AC-04): usable links run even when another case's link is missing or unsafe
+
+AC-03 left the caution to run nothing until `link_problems` is empty. D-RUN has an unlinked case fail while the rest run, so `run_cases` filters per id: an id that doesn't match `TEST_ID_RE` is never run and fails its case, and a link to a case the task doesn't have is not run. Rejected: running nothing on any link problem, which hides the other cases' results. **Closed.**
+
+## D009 (2026-12-02, AC-04): a failed probe skips the tests
+
+Once the runner exits 0 for a missing test, every case fails, so running the linked tests adds only time. The record still holds the links, with no exit. Rejected: running them anyway. **Closed.**
+
+## D010 (2026-12-02, AC-04): a task with cases in a project without [cases] fails its cases
+
+`ws validate` already calls that queue an error. A task without cases is untouched. Rejected: skipping the cases, so that removing the config would drop the gate. **Closed.**
+
+## D011 (2026-12-02, AC-04): `--key` never runs the cases, and one changed link drops all earlier case results
+
+T7's rule as written: a later full `ws verify` runs them. Rejected: running cases on every subset, and keeping the cases whose own links are unchanged. **Closed.**
+
+## D012 (2026-12-02, AC-05): with `--item`, the caller gives the new case's id
+
+`ws update <task> --case C3 "<text>" --item 2 --because Dnnn` adds C3, and is refused if the task already has C3. So repeating an add is refused, where repeating a correction says nothing changed.
+Rejected: choosing the next free id, which would need `--case` to take a different number of values, and would add the case twice when the command is repeated. **Closed.**
+
+## D013 (2026-12-02, AC-05): adding a case to a project with no `[cases]` command is refused
+
+`ws validate` calls such a task an error, so the command doesn't write one. Correcting an existing case isn't refused for it, as the case is already there. Both also refuse what `ws validate` says is wrong with the task's cases.
+Rejected: writing it and leaving the error to `ws validate`. **Closed.**
