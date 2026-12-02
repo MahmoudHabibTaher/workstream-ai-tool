@@ -38,6 +38,8 @@ Rules are restated in my own words. Neither harness's text is copied here.
 | subsonic | Pick a free task prefix | code | registry.create |
 | subsonic | Priority is the real order; phase groups | protocol | task-schema: "the real order" |
 | both | Acceptance items are observable facts | protocol | task-schema: "Observable facts" |
+| new | Cases are planned: a situation and its outcome, behaviour and not internals | skill | ws-plan: "not internals" |
+| new | A task of a kind in `[cases]` states a case | code | tasks.missing_cases |
 | subsonic | Tasks editing the same file are chained | code | tasks.validate_tasks |
 | subsonic | What a worktree can't do goes in a typed field, never in notes | skill | ws-plan: "never in `notes`" |
 | subsonic | Some requirements force foreground, and contradictions are refused | code | tasks._mode_conflict |
@@ -111,6 +113,8 @@ Rules are restated in my own words. Neither harness's text is copied here.
 | subsonic | The single writer is enforced, not hoped for | code | gates.tracking_violations |
 | both | Check each acceptance item for real and quote it | protocol | worker: "Check each acceptance item for real" |
 | new | A result that differs from an acceptance item is proposed as a decision, even if it seems fine | protocol | worker: "goes under Proposed decisions as well as in the proof" |
+| new | A worker links a test to each acceptance case, and proposes a change to a case instead of making it | protocol | worker: "Don't change or drop a case" |
+| new | A linked test is judged against its approved case in review, as only its exit code was checked | skill | ws-review: "read each linked test against its approved case" |
 | both | Findings already in the baseline aren't the task's to fix or grow | protocol | worker: "don't fix them, and don't add to them" |
 | subsonic | Decisions are proposed, never numbered, by workers | protocol | worker: "Never invent a `D` number" |
 | both | Don't reopen a settled decision without new evidence | protocol | worker: "Don't reopen a recorded decision" |
