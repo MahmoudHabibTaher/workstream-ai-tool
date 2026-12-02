@@ -674,8 +674,9 @@ def _marked(old: str, new: str, because: str) -> str:
 
 
 def marks(task: dict) -> set[str]:
-    """The decisions a task's summary and acceptance say changed them."""
-    texts = [task.get("summary") or "", *map(acceptance_text, task.get("acceptance", []))]
+    """The decisions a task's summary, acceptance and cases say changed them."""
+    texts = [task.get("summary") or "", *map(acceptance_text, task.get("acceptance", [])),
+             *(text for _, _, text in cases(task))]
     return {mark for text in texts for found in MARKS_RE.findall(text) for mark in found.split(", ")}
 
 
@@ -709,6 +710,47 @@ def correct_acceptance(path: Path, task_id: str, number: str, text: str, because
         errors = _expect_errors(task, task_id)
         if errors:
             raise WsError("; ".join(errors))
+    data["updated"] = today()
+    save(path, data)
+    return task
+
+
+def correct_case(path: Path, task_id: str, case_id: str, text: str, because: str, config: Config,
+                 number: str | None = None) -> dict:
+    """Replace one case's text, naming the decision that changed it, or with `number` add a new
+    case to that acceptance item. A case keeps its id, since evidence links to it by id."""
+    data = load(path, config)
+    task = find_task(data, task_id)
+    if task.get("status") not in OPEN_STATUSES:
+        raise WsError(f"{task_id} is {task.get('status')}: its cases stay as they were")
+    if not _split_marks(text)[0]:
+        raise WsError("--case needs the case's text")
+    items = task["acceptance"]
+    found = next((c for item in items if isinstance(item, dict)
+                  and isinstance(item.get("cases"), list)
+                  for c in item["cases"] if isinstance(c, dict) and c.get("id") == case_id), None)
+    if number is None:
+        if found is None:
+            raise WsError(f"{task_id} has no case {case_id}: --item <n> adds one")
+        old = found.get("case")
+        found["case"] = _marked(old if isinstance(old, str) else "", text, because)
+    else:
+        if found is not None:
+            raise WsError(f"{task_id} already has case {case_id}: without --item, --case corrects it")
+        if not config.case_command:
+            raise WsError("the project has no [cases] command to run a case's test with")
+        if not number.isdecimal() or not 1 <= int(number) <= len(items):
+            raise WsError(f"{task_id} has no acceptance item {number}: it has {len(items)}")
+        index = int(number) - 1
+        if isinstance(items[index], str):
+            items[index] = {"text": items[index]}
+        new = {"id": case_id, "case": _marked("", text, because)}
+        held = items[index].get("cases", [])
+        # a malformed list stays as it is, for _case_errors to name
+        items[index]["cases"] = [*held, new] if isinstance(held, list) else held
+    errors = _case_errors(task, task_id)
+    if errors:
+        raise WsError("; ".join(errors))
     data["updated"] = today()
     save(path, data)
     return task

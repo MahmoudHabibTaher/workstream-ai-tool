@@ -82,6 +82,46 @@ class WorkstreamSelectionTests(WsTestCase):
         self.assertTrue(out.startswith("alpha "), out)
 
 
+class UpdateCaseFlagTests(WsTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.new_ws()
+        self.set_commands(test="true")
+        self.append_config('[cases]\ncommand = "echo {test}"')
+        self.seed_ok([task("X-01", 10, verify=["test"], acceptance=[
+            {"text": "handles input", "cases": [{"id": "C1", "case": "empty, prints nothing"}]}])])
+        self.ok("decide", "Change it", "--why", "it moved", "--by", "user", "-w", "alpha")
+        self.queue_path = self.ws_dir / "alpha" / "tasks_list.json"
+
+    def refused(self, needle: str, *argv: str) -> None:
+        before = self.queue_path.read_bytes()
+        self.assertIn(needle, self.fails("update", "-w", "alpha", "X-01", *argv))
+        self.assertEqual(self.queue_path.read_bytes(), before)
+
+    def test_case_needs_a_known_decision(self) -> None:
+        for extra in ((), ("--item", "1")):
+            case = ("--case", "C2" if extra else "C1", "new", *extra)
+            with self.subTest(case=case):
+                self.refused("--case needs --because", *case)
+                self.refused("no decision D999", *case, "--because", "D999")
+
+    def test_case_goes_alone(self) -> None:
+        case = ("--case", "C1", "new", "--because", "D001")
+        for other in (("--status", "blocked"), ("--notes", "n"), ("--verify", "test"),
+                      ("--mode", "foreground"), ("--requires", "x"),
+                      ("--release-impact", "none"), ("--summary", "s"),
+                      ("--acceptance", "1", "new")):
+            with self.subTest(other=other):
+                self.refused("goes alone", *case, *other)
+        self.refused("--commit takes no hash with --case", *case, "--commit", "abc1234")
+        self.refused("--expect goes with --acceptance", *case, "--expect", "OK")
+
+    def test_item_needs_case(self) -> None:
+        self.refused("--item goes with --case", "--item", "1", "--notes", "n")
+        self.refused("--item goes with --case", "--item", "1", "--acceptance", "1", "new",
+                     "--because", "D001")
+
+
 class InitTests(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
