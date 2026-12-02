@@ -46,7 +46,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/ac-01",
       "blockedBy": [],
       "needsUserDecision": false,
       "awaits": [],
@@ -54,10 +54,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-02T08:02:56Z",
+      "baseCommit": "2857540fbada030509e8dfbd15dd44d781f382db",
+      "claimedBy": "run-1",
       "completedAt": null,
       "commit": null,
       "verification": null,
