@@ -512,7 +512,7 @@
         "test",
         "audit"
       ],
-      "branch": "",
+      "branch": "task/ac-08",
       "blockedBy": [
         "AC-07"
       ],
@@ -522,10 +522,10 @@
       "mode": "foreground",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-02T11:46:34Z",
+      "baseCommit": "36e6fac9eaa53d27f60e3617b34d697f849bb8d2",
+      "claimedBy": "run-6",
       "completedAt": null,
       "commit": null,
       "verification": null,
