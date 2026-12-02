@@ -102,8 +102,6 @@ def find_section(text: str, ref: str) -> Section | None:
 REQUIREMENT_ID = r"R\d+"
 TRAP_ID = r"T\d+"
 DESIGN_ID = r"D-[A-Z][A-Z0-9-]*"
-# Tiers on which a plan must state requirements and cite every one.
-REQUIREMENT_TIERS = ("standard", "full")
 
 
 def _id_at_start(pattern: str) -> re.Pattern:
@@ -128,14 +126,14 @@ def section_ids(text: str, pattern: str) -> list[str]:
 
 def coverage_problems(body: str, new_tasks: list[dict], tier: str) -> tuple[list[str], list[str]]:
     """(errors, warnings) for the plan's sections no new task cites in findings. On a tier
-    in REQUIREMENT_TIERS a plan without requirements, or with one uncited, is an error;
+    in tasks.REQUIREMENT_TIERS a plan without requirements, or with one uncited, is an error;
     an uncited trap or design only warns."""
     cited = {str(ref).split(":")[0].strip() for t in new_tasks
              if isinstance(t.get("findings"), list) for ref in t["findings"]}
     errors: list[str] = []
     warnings: list[str] = []
     requirements = section_ids(body, REQUIREMENT_ID)
-    strict = tier in REQUIREMENT_TIERS
+    strict = tier in tasks.REQUIREMENT_TIERS
     if strict and not requirements:
         errors.append(f"the plan states no requirements (### R1: ...); a {tier} plan needs "
                       "them, each cited by a task's findings")
@@ -320,13 +318,17 @@ def seed_from_plan(project: Project, ws: dict, text: str, approved_by: str | Non
         raise WsError("the plan still has a {{...}} placeholder")
     queue_path = project.tasks_path(ws)
     existing = tasks.load(queue_path, project.config)["tasks"]
-    candidate = existing + [tasks.normalize_task(t, project.config) for t in new_tasks]
+    added = [tasks.normalize_task(t, project.config) for t in new_tasks]
+    candidate = existing + added
     errors, warnings = tasks.validate_tasks(candidate, project.root, project.config)
     prefix = ws.get("taskPrefix")
     errors += [f"{t['id']}: lacks the prefix {prefix!r}" for t in new_tasks
                if prefix and not str(t.get("id", "")).startswith(prefix)]
-    coverage_errors, coverage_warnings = coverage_problems(body, new_tasks,
-                                                           ws.get("tier", "standard"))
+    tier = ws.get("tier", "standard")
+    if tier in tasks.REQUIREMENT_TIERS:
+        errors += [tasks.missing_cases_message(t, str(t.get("id", "?"))) for t in added
+                   if tasks.missing_cases(t, project.config)]
+    coverage_errors, coverage_warnings = coverage_problems(body, new_tasks, tier)
     errors += coverage_errors
     errors += awaits_problems(new_tasks, questions)
     if errors:
@@ -360,7 +362,10 @@ def seed_from_plan(project: Project, ws: dict, text: str, approved_by: str | Non
     _fill(folder / handoff.FILE_NAME, {"NEXT": " ".join(handoff.next_lines(rows)),
                                        "GOTCHAS": "None."})
     # Plans name files their tasks will create, so that warning would fire on nearly every line.
-    warnings = [w for w in warnings if not w.endswith(tasks.MISSING_FILES_SUFFIX)]
+    # Missing cases are refused above, and validate_tasks isn't told the tier here: a lite plan is
+    # exempt.
+    warnings = [w for w in warnings
+                if not w.endswith((tasks.MISSING_FILES_SUFFIX, tasks.MISSING_CASES_SUFFIX))]
     cited = citation_warning(body, rows)
     if cited:
         warnings.append(f"{ws.get('id', '?')}: {cited}")

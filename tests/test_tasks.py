@@ -1050,6 +1050,34 @@ class CasesTests(WsTestCase):
         self.assertEqual(self.errors(self.item(*self.CASES), status="done", commit="abc"), [])
         self.assertEqual(self.errors("plain"), [])
 
+    def test_validate_warns_of_an_open_task_of_a_listed_kind_with_no_case(self) -> None:
+        self.edit_config('command = "echo {test}"',
+                         'command = "echo {test}"\nkinds = ["behaviour"]')
+        warning = "X-01: kind 'behaviour' must state a case on an acceptance item ([cases] kinds)"
+        for status, tier, kind, items, warned in (
+                ("todo", "standard", "behaviour", ["plain"], True),
+                ("in-progress", "standard", "behaviour", [], True),
+                ("blocked", "full", "behaviour", ["plain"], True),
+                ("done", "standard", "behaviour", ["plain"], False),
+                ("deferred", "standard", "behaviour", ["plain"], False),
+                ("todo", "lite", "behaviour", ["plain"], False),
+                ("todo", "standard", "docs", ["plain"], False),
+                ("todo", "standard", "behaviour", [self.item(*self.CASES)], False)):
+            with self.subTest(status=status, tier=tier, kind=kind, items=items):
+                row = task("X-01", 10, kind=kind, status=status, commit="abc",
+                           verify=["test"], acceptance=items)
+                _, warnings = tasks.validate_tasks([row], self.root, self.project().config, tier)
+                self.assertEqual(warning in warnings, warned, warnings)
+
+    def test_ws_validate_prints_the_missing_cases_warning(self) -> None:
+        self.edit_config('command = "echo {test}"',
+                         'command = "echo {test}"\nkinds = ["behaviour"]')
+        row = task("X-01", 10, kind="behaviour", acceptance=["plain"])
+        self.seed_ok([row])
+        self.assertIn("X-01: kind 'behaviour' must state a case", self.ws("validate")[1])
+        self.write_queue([{**row, "status": "done", "commit": "abc"}])
+        self.assertNotIn("must state a case", self.ws("validate")[1])
+
     def test_cases_are_listed_in_order_with_their_item(self) -> None:
         self.assertEqual(tasks.cases({"acceptance": ["plain", self.item(self.CASES[1]),
                                                      self.item(self.CASES[0])]}),
