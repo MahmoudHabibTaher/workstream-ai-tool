@@ -16,3 +16,13 @@ The user asked for public tools to be considered; none is adopted (see Context).
 Planner's calls, approved with the plan: no Gherkin or new dependency, links live in the evidence file, one case command per project, and manual confirmation stays out.
 
 Approved by habib on 2026-12-02. **Closed.**
+
+## D002 (2026-12-02, AC-01): the "no [cases] command" error is raised by validation, not by every write
+
+`tasks.validate_tasks` reports it, so `ws validate` and a seed from a plan (which runs `validate_tasks`) do. A JSON seed doesn't, though it does refuse every other case error. This is how an unknown `verify` key already behaves.
+Rejected: also raising it in `_entry_errors`, which would treat this one config fact differently from verify keys. **Closed.**
+
+## D003 (2026-12-02, AC-01): case ids match `^C[0-9]+$`, whole
+
+Python's `\d` also takes non-ASCII digits and its `$` allows a trailing newline, and JSON Schema's does neither. The code uses `fullmatch`, so both sides accept the same ids.
+Rejected: `C\d+` as the plan writes it, which differs between the two for such input. **Closed.**
