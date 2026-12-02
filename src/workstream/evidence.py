@@ -4,6 +4,8 @@
     - **Status:** done
     ## Acceptance
     1. <the item> -> <the command or test, and its quoted output>
+    2. <an item with cases>
+       - C1 -> <the id of a test that proves the case, one line per test>
     ## Proposed decisions
     ### P1: <the call>
     <why>. Rejected: <the alternative>.
@@ -33,7 +35,11 @@ SECTION_RE = re.compile(r"^## +(.+?)\s*$", re.MULTILINE)
 ITEM_RE = re.compile(r"^\s*(\d+)[.)]\s+(.*)$")
 PROPOSAL_RE = re.compile(r"^### +(P\d+)\s*:\s*(.*?)\s*$", re.MULTILINE)
 ARROW_RE = re.compile(r"(?:->|→)\s*(\S.*)$")
-REJECTED_RE = re.compile(r"\brejected\b", re.IGNORECASE)
+LINK_RE = re.compile(r"[-*]\s+(C[0-9]+)\s*(?:->|→)\s*(.*)")
+# A test id goes into the project's case command, and make expands a variable a second time, so
+# an id can hold nothing a shell or make reads, quoted or not. Ids with spaces aren't supported.
+TEST_ID_RE = re.compile(r"[A-Za-z0-9_./][A-Za-z0-9_./:#-]*")
+REJECTED_RE =re.compile(r"\brejected\b", re.IGNORECASE)
 PLACEHOLDER = "{{"
 TEXTS_RE = re.compile(r"^## +text to apply[ \t]*$", re.MULTILINE | re.IGNORECASE)
 TEXT_FILE_RE = re.compile(r"^### +`([^`\n]+)`[ \t]*$", re.MULTILINE)
@@ -82,6 +88,20 @@ def _acceptance_items(body: str) -> dict[int, str]:
     return {n: "\n".join(lines) for n, lines in items.items()}
 
 
+def _links(items: dict[int, str]) -> dict[str, list[str]]:
+    """{case id: its test ids}, from the lines under the items. An id may be in backticks."""
+    links: dict[str, list[str]] = {}
+    for item in items.values():
+        for line in item.splitlines()[1:]:
+            match = LINK_RE.fullmatch(line)
+            test = match[2].strip() if match else ""
+            if len(test) > 1 and test[0] == test[-1] == "`":
+                test = test[1:-1].strip()
+            if test:
+                links.setdefault(match[1], []).append(test)
+    return links
+
+
 def _proposals(body: str) -> list[dict]:
     matches = list(PROPOSAL_RE.finditer(body))
     found = []
@@ -113,7 +133,8 @@ def _texts(body: str) -> list[dict]:
 
 
 def parse(text: str) -> dict:
-    """{status, reason, items, proposals, gotchas, texts}. Status is "" when it can't be read."""
+    """{status, reason, items, links, proposals, gotchas, texts}. Status is "" when it can't be
+    read."""
     text, _, texts = _split_texts(text)
     match = STATUS_RE.search(text)
     raw = match[1] if match else ""
@@ -124,8 +145,8 @@ def parse(text: str) -> dict:
     elif raw.lower() == DONE:
         status = DONE
     found = _sections(text)
-    return {"status": status, "reason": reason,
-            "items": _acceptance_items(_named(found, "acceptance")),
+    items = _acceptance_items(_named(found, "acceptance"))
+    return {"status": status, "reason": reason, "items": items, "links": _links(items),
             "proposals": _proposals(_named(found, "decision")),
             "gotchas": _named(found, "gotcha"),
             "texts": _texts(texts)}
@@ -167,6 +188,24 @@ def text_problem(entry: dict) -> str | None:
     return None
 
 
+def link_problems(links: dict[str, list[str]], task: dict) -> list[str]:
+    """What is wrong with the links of a task with cases. A task without any has no links to
+    check: a line that looks like one is only prose."""
+    known = [case_id for _, case_id, _ in tasks.cases(task)]
+    if not known:
+        return []
+    found = [f"case {case_id} has no test linked (`- {case_id} -> <test id>` under its item)"
+             for case_id in known if case_id not in links]
+    for case_id, tests in links.items():
+        if case_id not in known:
+            found.append(f"a test is linked to {case_id}, which isn't a case of this task")
+        found += [f"case {case_id} links {test!r}, which isn't a usable test id: only letters, "
+                  "digits and `_ . / : # -` count, it can't start with `-`, `:` or `#`, and "
+                  "ids with spaces aren't supported"
+                  for test in tests if not TEST_ID_RE.fullmatch(test)]
+    return found
+
+
 def problems(text: str | None, task: dict) -> list[str]:
     """Why this evidence can't settle the task. Empty means it can."""
     if text is None:
@@ -183,8 +222,9 @@ def problems(text: str | None, task: dict) -> list[str]:
     for n, item in enumerate(task.get("acceptance", []), 1):
         if n not in items:
             found.append(f"acceptance item {n} is missing: {tasks.acceptance_text(item)[:80]}")
-        elif not _has_proof(items[n]):
+        elif not tasks.item_cases(item) and not _has_proof(items[n]):
             found.append(f"acceptance item {n} has nothing quoted after `->`")
+    found += link_problems(parsed["links"], task)
     ids = [p["id"] for p in parsed["proposals"]]
     found += [f"{i} is proposed twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
     for proposal in parsed["proposals"]:
@@ -203,7 +243,10 @@ def skeleton(task: dict) -> str:
     lines = [f"# {task['id']} evidence", "",
              "- **Status:** {{done, or blocked (the reason)}}", "", "## Acceptance", ""]
     for n, item in enumerate(task.get("acceptance", []), 1):
-        lines.append(f"{n}. {tasks.acceptance_text(item)} -> {{{{command and quoted output}}}}")
+        cases = tasks.item_cases(item)
+        quote = "" if cases else " -> {{command and quoted output}}"
+        lines.append(f"{n}. {tasks.acceptance_text(item)}{quote}")
+        lines += [f"   - {case_id} -> {{{{test id}}}}" for case_id, _ in cases]
     if not task.get("acceptance"):
         lines.append("No acceptance items.")
     lines += ["", "## Proposed decisions", "",

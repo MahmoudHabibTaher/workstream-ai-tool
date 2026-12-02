@@ -204,19 +204,27 @@ def _decisions_branch_lacks(project: Project, ws: dict, branch: str) -> list[dic
 def _finish_lines(project: Project, ws: dict, task: dict,
                   existing_evidence: str | None = None) -> list[str]:
     tid = f"{task['id']} -w {ws['id']}"
-    evidence_step = (f"2. Update the existing evidence, `{existing_evidence}`, rather than starting "
-                     "a new file: set its Status again and quote the proof for each item."
-                     if existing_evidence else
-                     f"2. `ws evidence new {tid}`, then fill in what it wrote: quote the proof for "
-                     "each item.")
-    lines = [
-        "## When the work is done", "",
-        f"1. `ws verify {tid}` runs the checks above and records the result. Use it rather than "
+    verify_step = (
+        f"`ws verify {tid}` runs the checks above and records the result. Use it rather than "
         "running them by hand: its output stays short, and only its record counts. Run it in the "
         "foreground with the longest timeout your shell allows, and wait for it. If your shell "
         "moves it to the background, wait for it to exit: it enforces its own time limit, and "
-        "elapsed time can include the machine sleeping, so don't kill it.",
-        evidence_step,
+        "elapsed time can include the machine sleeping, so don't kill it.")
+    start = (f"Update the existing evidence, `{existing_evidence}`, rather than starting "
+             "a new file: set its Status again and " if existing_evidence else
+             f"`ws evidence new {tid}`, then fill in what it wrote: ")
+    quote = "quote the proof for each item"
+    if tasks.cases(task):
+        # The links are in the evidence, and verify reads them, so they come first.
+        steps = [f"{start}link each case to the tests that prove it, one line per test under its "
+                 "item, as `- C1 -> <test id>`. Ids with spaces aren't supported.", verify_step]
+        if not all(map(tasks.item_cases, task["acceptance"])):
+            steps[1] += f" Then {quote} without cases."
+    else:
+        steps = [verify_step, f"{start}{quote}."]
+    lines = [
+        "## When the work is done", "",
+        *[f"{n}. {step}" for n, step in enumerate(steps, 1)],
         f"3. `ws commit {tid} -m \"<what changed>\"` commits the code and the evidence together on "
         "your branch.",
         f"4. `ws evidence check {tid}` must say OK. If you changed code, verify again first.",
