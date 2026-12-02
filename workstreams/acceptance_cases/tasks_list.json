@@ -116,13 +116,24 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-02T08:12:18Z",
       "baseCommit": "56b858c30c1661e29f0b82b371717f7179f95d98",
       "claimedBy": "run-2",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-02T08:30:06Z",
+      "commit": "7b0fec57e5abb80f3a32d371e13baba3571b4bfa",
+      "verification": {
+        "tree": "a3c51ed4a690bb4c58d096a144d39393a11c2ed2",
+        "at": "2026-12-02T08:21:10Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
@@ -170,13 +181,24 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-02T08:12:18Z",
       "baseCommit": "56b858c30c1661e29f0b82b371717f7179f95d98",
       "claimedBy": "run-2",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-02T08:30:06Z",
+      "commit": "399e84cb78dc60633438f5ce233089c6c3156b97",
+      "verification": {
+        "tree": "b8ce6583f8084b3ee41e1e952cfbac49ce7a7fc2",
+        "at": "2026-12-02T08:30:06Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

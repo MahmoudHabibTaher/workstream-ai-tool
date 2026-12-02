@@ -1,14 +1,18 @@
 # Session handoff
 
-**State:** 1/8 done on `main` at `18d78f9`, as of 2026-12-02.
+**State:** 3/8 done on `main` at `399e84c`, as of 2026-12-02.
 
-**Just landed:** AC-01 (`18d78f9ab2`)
+**Just landed:** AC-02 (`7b0fec57e5`), AC-03 (`399e84cb78`)
 
-**Next:** `ws claim --commit AC-02 AC-03` (phase 2).
+**Next:** `ws claim --commit AC-04 AC-05` (phase 3).
 
 **Gotchas:**
-- AC-01: - `tasks.cases(task)` gives `(item number, id, text)` in order. `tasks.item_cases(item)` gives `(id, text)` for one item. Both leave out malformed cases, so they are safe on an unvalidated queue.
-- `ws show` and the brief share `tasks.acceptance_lines(task)`.
-- `ws update --acceptance` keeps an item's cases (it only replaces `text` and drops `expect`). No test pins this.
-- An unknown key inside `[cases]` is ignored, as in every section but `[baseline]`, so a misspelt `kinds` reads as no kinds.
-- `ws validate` over this repo gave the same last lines from the installed `ws` and from this branch: `OK: 20 workstream(s), no integrity problems (2 warning(s))`.
+- AC-02: - A task whose only cases are malformed is named twice at seed: once for the malformed case, once for having none, because `tasks.cases` leaves malformed cases out.
+- A plan's task that is already `done` is refused at seed too: D-SEED limits only the warning to open tasks.
+- This branch's `ws validate` over this repo ended `OK: 20 workstream(s), no integrity problems (2 warning(s))`, both about files not created yet.
+- Most of the edits were made with a Python script through the shell, with several commands in one call, before the rest went through the edit tools. The brief asks for edit tools and one command per call.
+- AC-03: - `evidence.parse(text)["links"]` holds ids as written, unsafe ones included. Run nothing from it until `evidence.link_problems(links, task)` is empty.
+- A link counts under any numbered item, not only the item that owns its case.
+- `evidence.rewrite_ids` also rewrites link lines: at settle, a test id with a part that is exactly a proposal id (`tests.D006.test_x`) becomes `tests.D004.test_x` in the evidence. Not fixed here, as no task asks for it. It matters if anything compares links with the record after settle.
+- For a task mixing items with and without cases, the brief's verify step ends by asking for the remaining quotes, so verify runs while the evidence may still hold a double-brace placeholder in those items. Read the links with `parse`, not `problems`, at that point.
+- Only a line starting `- C<number> ->` is read as a link. A line with any other word before the arrow is prose, so a misspelt id shows up as its case having no link.

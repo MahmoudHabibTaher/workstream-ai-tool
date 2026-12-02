@@ -6,6 +6,14 @@ Created 2026-12-02 from `main` at `d041f77`.
 
 ---
 
+## 2026-12-02: AC-02: Seed refuses a listed kind with no cases; validate warns
+
+Merged as `7b0fec57e5`. Verified: test pass. [Evidence](evidence/AC-02.md).
+
+## 2026-12-02: AC-03: Evidence links and the brief's finish order
+
+Merged as `399e84cb78`. Verified: test pass. [Evidence](evidence/AC-03.md).
+
 ## 2026-12-02: AC-01: [cases] config and cases on acceptance items
 
 Merged as `18d78f9ab2`. Verified: test pass. [Evidence](evidence/AC-01.md).
