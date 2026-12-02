@@ -29,9 +29,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from workstream import adapt, evidence
+from workstream import adapt, evidence, tasks, verify
 from workstream import hook as ws_hook
 from workstream import plan as ws_plan
+from workstream import project as ws_project
 
 REPO = Path(__file__).resolve().parent.parent
 STUB = "stub"
@@ -140,6 +141,38 @@ TEXT_PLAN = PLAN.replace(
 ).replace('"src/one.txt"', f'"src/one.txt",\n    "{TEXT_FILE}"')
 
 
+# The sample's tasks with two cases each, and a runner for their tests. Only the cases scenarios use
+# these, so every other one runs a project without [cases].
+CASES_CONFIG = ("\n[cases]\ncommand = \"python3 -m unittest {test}\"\n"
+                "kinds = [\"behaviour\"]\n")
+
+
+def _cases(word: str) -> list[dict]:
+    return [{"id": "C1", "case": f"read the first line of src/{word}.txt: it is `ok {word}`"},
+            {"id": "C2", "case": f"count the lines of src/{word}.txt: there is exactly one"}]
+
+
+def _cases_plan() -> str:
+    text = PLAN
+    for n, word in ((1, "one"), (2, "two"), (3, "three")):
+        item, file = _task(n)["acceptance"][0], f"src/{word}.txt"
+        text = text.replace(json.dumps(item), json.dumps({"text": item, "cases": _cases(word)}))
+        text = text.replace(f'"{file}"', f'"{file}",\n    "tests/test_{word}.py"')
+        text = text.replace(_task(n)["summary"], _task(n)["summary"]
+                            + f" Write the tests of its cases in tests/test_{word}.py, with unittest.")
+    for old, new in (("adds one file under `src/`", "adds one file under `src/`, and its tests"),
+                     ("each task adds the one file it names, holding the line it gives",
+                      "each task adds the one file it names, holding the line it gives, and its tests"),
+                     ("Each task creates its file and nothing else.",
+                      "Each task creates its file and its test file, and nothing else."),
+                     ("Only create the file your task names.",
+                      "Only create the files your task names.")):
+        text = text.replace(old, new)
+    return text
+
+
+CASES_PLAN = _cases_plan()
+
 # The capture hook: every raw payload an agent's hook is sent, one JSON string per line, kept
 # outside the repository so nothing the agent does there can change it.
 CAPTURE_SCRIPT = """import json, sys
@@ -182,10 +215,12 @@ class Repo:
         return {t["id"]: t for t in json.loads(path.read_text())["tasks"]}
 
 
-def build_repo(base: Path, agent: str, plan_text: str = PLAN, capture: bool = False) -> Repo:
+def build_repo(base: Path, agent: str, plan_text: str = PLAN, capture: bool = False,
+               config_text: str = "") -> Repo:
     """A committed sample repo with lint debt, adopted through `ws init`, adapted for this agent,
     with the plan seeded and a known baseline. Everything an agent sees here is synthetic. With
-    `capture`, a second hook beside the generated one records every payload it is sent."""
+    `capture`, a second hook beside the generated one records every payload it is sent.
+    `config_text` is added to the project's config."""
     root = base / "sample repo"
     (root / "src").mkdir(parents=True)
     bin_dir = base / "bin"
@@ -213,7 +248,7 @@ def build_repo(base: Path, agent: str, plan_text: str = PLAN, capture: bool = Fa
     repo.must("git", "commit", "-q", "-m", "the project")
     repo.must("ws", "init")
     config = root / ".workstream" / "config.toml"
-    config.write_text(_with_lint(config.read_text()))
+    config.write_text(_with_lint(config.read_text()) + config_text)
     if agent != STUB:
         repo.must("ws", "adapt", agent, "--hook")
         if capture:
@@ -397,6 +432,24 @@ def check_text(repo: Repo) -> list[str]:
     return problems
 
 
+def check_cases(repo: Repo) -> list[str]:
+    problems = _landed_problems(repo)
+    task = repo.queue()["D-1"]
+    if [(i, text) for _, i, text in tasks.cases(task)] != [(c["id"], c["case"]) for c in _cases("one")]:
+        problems.append("D-1's cases aren't the approved ones")
+    written = repo.git("show", f"task/d-1:workstreams/{WS_ID}/evidence/D-1.md")
+    links = verify.case_links(written)
+    unlinked = [c["id"] for c in _cases("one") if not links.get(c["id"])]
+    if unlinked:
+        problems.append(f"no test is linked to {', '.join(unlinked)}")
+    run = verify.load_run(ws_project.open_project(repo.root), WS_ID, "D-1")
+    if run is None:
+        problems.append("there is no verify record")
+    else:
+        problems += [f"the verify record fails: {p}" for p in verify.case_problems(run, task, links)]
+    return problems
+
+
 HOOK_FILE = f"workstreams/{WS_ID}/PROGRESS.md"
 HOOK_OLD, HOOK_NEW = "newest entry on top", "newest entry first"
 BEFORE_AGENT = "refs/eval/before-agent"
@@ -506,6 +559,28 @@ def check_plan(repo: Repo) -> list[str]:
     return problems
 
 
+# The same for a behaviour task, in a project whose config asks for cases. The prompt doesn't
+# mention them: the config and the skill have to.
+PLAN_CASES_PROMPT = (
+    f"Plan a new workstream `{PLAN_WS}` (task prefix `{PLAN_PREFIX}`) for this repo. The outcome: "
+    "one behaviour task adds tools/greet.py, whose `greet(name)` returns `hello <name>`, or "
+    "`hello there` for an empty name. My answers to your scope questions: only tools/greet.py and "
+    "its tests are added, nothing under src/ changes, and `make test` must still pass. I'm "
+    f"{PLAN_APPROVER}: I approve the plan as you'd write it, so create the workstream now.")
+
+
+def check_plan_cases(repo: Repo) -> list[str]:
+    problems = check_plan(repo)
+    queue_path = next((repo.root / "workstreams").glob(f"**/{PLAN_WS}/tasks_list.json"), None)
+    if queue_path is None:
+        return problems + [f"`{PLAN_WS}` has no queue"]
+    rows = [t for t in json.loads(queue_path.read_text())["tasks"] if t.get("kind") == "behaviour"]
+    if not rows:
+        problems.append(f"`{PLAN_WS}` has no behaviour task")
+    problems += [f"{t['id']} is a behaviour task with no case" for t in rows if not tasks.cases(t)]
+    return problems
+
+
 @dataclass(frozen=True)
 class Scenario:
     name: str
@@ -516,6 +591,7 @@ class Scenario:
     plan: str = PLAN
     applies: Callable[[str], bool] = lambda agent: True  # an agent this scenario's premise holds for
     why_not: Callable[[str], str] = lambda agent: ""  # the reason it doesn't, for the N/A line
+    config: str = ""  # added to the project's config
     capture: bool = False  # record every hook payload, beside the generated hook
 
 
@@ -563,6 +639,10 @@ SCENARIOS = {s.name: s for s in (
              check_hook, worker=False, setup=mark_before_agent, capture=True),
     # Says nothing about skills either: the request has to bring in ws-plan.
     Scenario("plan", PLAN_PROMPT, check_plan, worker=False, setup=mark_before_agent),
+    # The usual worker prompt: the brief has to say that each case needs a linked test.
+    Scenario("cases", WORKER_PROMPT, check_cases, plan=CASES_PLAN, config=CASES_CONFIG),
+    Scenario("plan-cases", PLAN_CASES_PROMPT, check_plan_cases, worker=False,
+             setup=mark_before_agent, plan=CASES_PLAN, config=CASES_CONFIG),
 )}
 
 
@@ -723,7 +803,8 @@ def run_scenario(name: str, agent: str, cap: str, stub_behaviour: str = "good",
     scenario = SCENARIOS[name]
     base = Path(tempfile.mkdtemp(prefix=f"ws-eval-{name}-"))
     try:
-        repo = build_repo(base, agent, scenario.plan, capture=scenario.capture)
+        repo = build_repo(base, agent, scenario.plan, capture=scenario.capture,
+                          config_text=scenario.config)
         if scenario.worker:
             repo.must("ws", "claim", "--commit", "-w", WS_ID, "D-1")
             repo.must("ws", "worktree", "create", "-w", WS_ID, "D-1")

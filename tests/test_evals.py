@@ -117,6 +117,43 @@ class ScenarioTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertEqual(result["problems"], ["N-1 is in-progress, and a plan starts nothing"])
 
+    def test_cases_linked_and_verified_pass(self) -> None:
+        result = self.run_stub("cases", "cases-good")
+        self.assertTrue(result["passed"], result)
+
+    def test_unlinked_cases_are_caught(self) -> None:
+        result = self.run_stub("cases", "cases-unlinked")
+        self.assertFalse(result["passed"])
+        problems = " ".join(result["problems"])
+        self.assertIn("no test is linked to C1, C2", problems)
+        self.assertIn("case C1 has no test linked", problems)
+        self.assertIn("the verify record fails: C1: no test linked", problems)
+
+    def test_relinking_a_case_after_verify_is_caught(self) -> None:
+        result = self.run_stub("cases", "cases-relinked")
+        self.assertFalse(result["passed"])
+        problems = " ".join(result["problems"])
+        self.assertIn("settle --dry-run` refused", problems)
+        self.assertIn("the verify record fails: C2: its links changed since it ran", problems)
+        self.assertNotIn("C1:", problems)
+
+    def test_a_behaviour_plan_with_cases_passes(self) -> None:
+        result = self.run_stub("plan-cases", "plan-good")
+        self.assertTrue(result["passed"], result)
+
+    def test_a_behaviour_task_seeded_without_a_case_is_caught(self) -> None:
+        result = self.run_stub("plan-cases", "plan-caseless")
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["problems"], ["N-1 is a behaviour task with no case"])
+
+    def test_a_behaviour_plan_that_starts_a_task_is_caught(self) -> None:
+        result = self.run_stub("plan-cases", "plan-starts")
+        self.assertEqual(result["problems"], ["N-1 is in-progress, and a plan starts nothing"])
+
+    def test_only_the_cases_scenarios_configure_a_runner(self) -> None:
+        self.assertEqual({n for n, s in harness.SCENARIOS.items() if "[cases]" in s.config},
+                         {"cases", "plan-cases"})
+
     def test_leaving_the_text_to_apply_passes(self) -> None:
         result = self.run_stub("text")
         self.assertTrue(result["passed"], result)
