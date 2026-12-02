@@ -1,0 +1,476 @@
+{
+  "schemaVersion": 3,
+  "source": "workstreams/acceptance_cases/PLAN.md",
+  "updated": "2026-12-02",
+  "protocolVersion": "1",
+  "tier": "standard",
+  "tasks": [
+    {
+      "id": "AC-01",
+      "phase": 1,
+      "priority": 10,
+      "title": "[cases] config and cases on acceptance items",
+      "kind": "behaviour",
+      "findings": [
+        "R1",
+        "R6",
+        "T6",
+        "T10",
+        "T11",
+        "D-CONFIG",
+        "D-MODEL"
+      ],
+      "summary": "Add the [cases] config section and the cases field on acceptance items, with validation, schema, ws show and brief text, as D-CONFIG and D-MODEL describe.",
+      "files": [
+        "src/workstream/config.py",
+        "src/workstream/tasks.py",
+        "src/workstream/brief.py",
+        "src/workstream/cli.py",
+        "schema/tasks.schema.json",
+        "tests/test_config.py",
+        "tests/test_tasks.py",
+        "tests/test_schema.py",
+        "tests/test_brief.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        "A test shows a [cases] command without {test} is refused, and kinds without a command is refused",
+        "A test shows each error D-MODEL lists is reported: duplicate or bad id, empty case text, cases on a manual item, an empty cases list, cases with no verify, and an open task's cases with no [cases] command",
+        "A test shows ws show and the brief print each case under its item, and a task without cases prints as before",
+        "A test shows a queue with cases matches schema/tasks.schema.json",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "AC-02",
+      "phase": 2,
+      "priority": 20,
+      "title": "Seed refuses a listed kind with no cases; validate warns",
+      "kind": "behaviour",
+      "findings": [
+        "R1",
+        "R6",
+        "T11",
+        "D-SEED"
+      ],
+      "summary": "Refuse at seed from a plan, and warn in validate, for a task whose kind is in case_kinds and which has no case, as D-SEED describes.",
+      "files": [
+        "src/workstream/plan.py",
+        "src/workstream/tasks.py",
+        "tests/test_plan_tools.py",
+        "tests/test_tasks.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        "A test shows seeding a standard and a full plan is refused, naming the task, when a listed kind has no case",
+        "A test shows a lite plan, an unlisted kind and a project without [cases] all seed as before",
+        "A test shows validate warns for an open task with no cases and says nothing for a done one",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "AC-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "AC-03",
+      "phase": 2,
+      "priority": 30,
+      "title": "Evidence links and the brief's finish order",
+      "kind": "behaviour",
+      "findings": [
+        "R2",
+        "R6",
+        "T2",
+        "T3",
+        "T5",
+        "D-LINK"
+      ],
+      "summary": "Parse, check and scaffold case links in evidence, and put linking before verifying in the brief of a task with cases, as D-LINK describes.",
+      "files": [
+        "src/workstream/evidence.py",
+        "src/workstream/brief.py",
+        "tests/test_evidence.py",
+        "tests/test_brief.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        "A test shows the skeleton has one link line per case, and the evidence check refuses it until each is filled",
+        "A test shows an unlinked case, a link to an unknown case, and an id starting with '-' or holding a space, a quote or a '$' are each reported",
+        "A test shows a case whose text holds an arrow still links, and a case with two tests keeps both",
+        "A test shows the brief of a task with cases puts the links before ws verify, and the finish steps of a task without cases are unchanged",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "AC-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "AC-04",
+      "phase": 3,
+      "priority": 40,
+      "title": "Verify runs cases with the probe; settle gates on them",
+      "kind": "behaviour",
+      "findings": [
+        "R2",
+        "R3",
+        "R6",
+        "T1",
+        "T4",
+        "T5",
+        "T7",
+        "T8",
+        "D-RUN",
+        "D-GATE"
+      ],
+      "summary": "Run the probe and each linked test in ws verify, keep the results and links in the record and the settled summary, and gate evidence check and settle on them, as D-RUN and D-GATE describe.",
+      "files": [
+        "src/workstream/verify.py",
+        "src/workstream/gates.py",
+        "src/workstream/settle.py",
+        "src/workstream/review.py",
+        "schema/tasks.schema.json",
+        "tests/test_verify.py",
+        "tests/test_gates.py",
+        "tests/test_settle.py",
+        "tests/test_schema.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        "A test shows a linked test that exits 0 passes its case and one that exits 1 fails it, whatever either prints",
+        "A test shows a runner that exits 0 for a missing test fails every case, with the reason",
+        "A test shows an unlinked case fails ws verify",
+        "A test shows two tests sharing their first 40 characters keep separate logs",
+        "A test shows settle refuses when a link changed after ws verify, and lands after verifying again",
+        "A test shows a --key subset keeps case results only while the tree and links are unchanged",
+        "A test shows a merge onto changed code reruns the cases and a failing one stops the landing",
+        "A test shows the settled task's verification holds each case's tests and verdict",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "AC-03"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "AC-05",
+      "phase": 3,
+      "priority": 50,
+      "title": "ws update --case corrects or adds a case",
+      "kind": "behaviour",
+      "findings": [
+        "R4",
+        "T9",
+        "D-CORRECT"
+      ],
+      "summary": "Add ws update --case, with --item to add one, through the same checks as --acceptance, as D-CORRECT describes.",
+      "files": [
+        "src/workstream/cli.py",
+        "src/workstream/tasks.py",
+        "tests/test_tasks.py",
+        "tests/test_cli.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        "A test shows --case without --because, with an unknown decision, or beside another change is refused",
+        "A test shows a corrected case keeps its id and carries the decision's mark, and --item adds one with a new id",
+        "A test shows correcting an item's text keeps its cases, and a done task's cases can't be changed",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "AC-02",
+        "AC-03"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "AC-06",
+      "phase": 4,
+      "priority": 60,
+      "title": "Protocol, templates and skill text",
+      "kind": "prompts",
+      "findings": [
+        "R5",
+        "T8",
+        "T12",
+        "D-WORDS"
+      ],
+      "summary": "Describe cases to planners, workers, reviewers and coordinators as D-WORDS says, refresh the generated adapter files, and keep every role within its budget.",
+      "files": [
+        "src/workstream/assets",
+        "src/workstream/templates",
+        ".claude",
+        ".github",
+        ".workstream",
+        "docs/rule-map.md",
+        "tests/test_protocol.py",
+        "tests/test_rule_map.py",
+        "README.md"
+      ],
+      "docs": [],
+      "acceptance": [
+        "ws protocol task-schema and worker describe cases, links and the limits (a skipped test exits 0; a test can be weaker than its case)",
+        "ws-plan, ws-review and ws-coordinate each say what D-WORDS gives them, and ws adapt claude-code --check says OK",
+        "make audit passes with the always-on role within 150 on both adapters",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "AC-04",
+        "AC-05"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "AC-07",
+      "phase": 5,
+      "priority": 70,
+      "title": "Eval scenarios with stub behaviours",
+      "kind": "behaviour",
+      "findings": [
+        "R5",
+        "R6",
+        "D-EVAL"
+      ],
+      "summary": "Add the cases and plan-cases scenarios with their checks and stub behaviours, as D-EVAL describes.",
+      "files": [
+        "evals/harness.py",
+        "evals/stub_agent.py",
+        "tests/test_evals.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        "A test shows the stub passes cases and plan-cases when it behaves",
+        "A test shows cases-unlinked and cases-relinked each fail the cases scenario",
+        "A test shows plan-cases fails when the seeded behaviour task has no case",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "AC-06"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "AC-08",
+      "phase": 6,
+      "priority": 80,
+      "title": "End-to-end proof, evals and docs",
+      "kind": "docs",
+      "findings": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "T8"
+      ],
+      "summary": "Run section 6 for real, turn [cases] on in this repo, run the Claude Code evals, and write the decision and the gaps update.",
+      "files": [
+        "docs/decisions/0022-acceptance-cases.md",
+        "docs/spec-driven-gaps.md",
+        ".workstream/config.toml",
+        "README.md"
+      ],
+      "docs": [],
+      "acceptance": [
+        "Each step in the plan's end-to-end section is run, with its output quoted",
+        "ws validate over this repo prints what it printed before the workstream, apart from this workstream's own lines",
+        "make eval AGENT=claude-code passes all 12 scenarios on Opus 5.5 at medium effort, with the cost recorded",
+        "docs/decisions/0022-acceptance-cases.md lists what changed, what stays unproven and the tools compared, and docs/spec-driven-gaps.md marks gap 4 closed with its limits",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "AC-07"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    }
+  ],
+  "scope": {
+    "inScope": [
+      "test cases on acceptance items",
+      "linking, running and gating them",
+      "the text and evals that show it"
+    ],
+    "outOfScope": [
+      "red-before-green and mutation testing",
+      "reading test output or reports for cases",
+      "manual confirmation records",
+      "expect and plain items",
+      "several case commands per project",
+      "gaps 5 and 8",
+      "UI changes",
+      "Copilot evals"
+    ],
+    "rule": "Cases are judged by exit code alone, core names no runner, and a project without [cases] behaves exactly as before."
+  },
+  "plan": {
+    "approvedBy": "habib",
+    "approvedAt": "2026-12-02",
+    "sha256": "2d11b8a165ba6df3a686ee5daccde16360ac35042b330b64999ca6cfb761d152"
+  }
+}

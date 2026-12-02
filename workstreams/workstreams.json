@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-12-01",
+  "updated": "2026-12-02",
   "workstreams": [
     {
       "id": "project_adaptation",
@@ -518,6 +518,29 @@
         "commit": "cade568b436e02feb47651b2b6fb880127ddec0c",
         "pruned": false
       }
+    },
+    {
+      "id": "acceptance_cases",
+      "title": "Acceptance cases",
+      "summary": "Test cases approved with the plan, linked to tests that ws itself runs, gate every behaviour task",
+      "status": "planned",
+      "taskPrefix": "AC",
+      "path": "workstreams/acceptance_cases",
+      "tier": "standard",
+      "created": "2026-12-02",
+      "startedAt": null,
+      "completedAt": null,
+      "baseCommit": "d041f77",
+      "dependsOn": [],
+      "progress": {
+        "total": 8,
+        "todo": 8,
+        "in-progress": 0,
+        "blocked": 0,
+        "done": 0,
+        "deferred": 0
+      },
+      "notes": ""
     }
   ]
 }
