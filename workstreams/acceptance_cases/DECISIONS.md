@@ -74,3 +74,13 @@ Rejected: writing it and leaving the error to `ws validate`. **Closed.**
 ## D014 (2026-12-02, AC-06): the plan templates and the README stay as they are
 
 Cases live in a plan's `ws-tasks` block, which the templates don't show. `config.py`, which the README points to, already documents `[cases]`. Rejected: repeating the rule there. **Closed.**
+
+## D015 (2026-12-02, AC-07): the caseless planner stub seeds on the lite tier
+
+Seed refuses a standard plan whose behaviour task has no case, so `plan-caseless` needs a way past it. Lite is exempt and is the one route that still seeds from an approved plan, so the scenario's own check has to catch it.
+Rejected: `ws add` after a seed, which isn't a seeded task. **Closed.**
+
+## D016 (2026-12-02, AC-07): the sample's case runner is `python3 -m unittest {test}`
+
+It needs no new file, and exits 1 for a test that doesn't exist.
+Rejected: a make target, which adds another file for the same result. **Closed.**

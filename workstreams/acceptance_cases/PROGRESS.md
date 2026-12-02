@@ -6,6 +6,10 @@ Created 2026-12-02 from `main` at `d041f77`.
 
 ---
 
+## 2026-12-02: AC-07: Eval scenarios with stub behaviours
+
+Merged as `2ccba2372b`. Verified: test pass. [Evidence](evidence/AC-07.md).
+
 ## 2026-12-02: AC-06: Protocol, templates and skill text
 
 Merged as `04df829e0f`. Verified: test pass, audit pass. [Evidence](evidence/AC-06.md).
