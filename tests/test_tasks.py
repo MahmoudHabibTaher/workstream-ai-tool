@@ -992,6 +992,89 @@ class ShowBlockedReasonTests(WsTestCase):
             self.assertNotIn("blocked:", self.show(tid))
 
 
+class CasesTests(WsTestCase):
+    """Cases on acceptance items: what is refused, and how they read."""
+
+    CASES = [{"id": "C1", "case": "empty input, prints nothing"},
+             {"id": "C2", "case": "bad input, exits 2"}]
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.new_ws()
+        self.set_commands(test="true")
+        self.append_config('[cases]\ncommand = "echo {test}"')
+
+    def errors(self, *items: object, **fields) -> list[str]:
+        fields = {"status": "todo", "verify": ["test"], **fields}
+        found, _ = tasks.validate_tasks([task("X-01", 10, acceptance=list(items), **fields)],
+                                        self.root, self.project().config)
+        return found
+
+    def item(self, *cases: object, **fields) -> dict:
+        return {"text": "handles input", "cases": list(cases), **fields}
+
+    def test_sound_cases_are_no_error(self) -> None:
+        self.assertEqual(self.errors("plain", self.item(*self.CASES)), [])
+
+    def test_each_bad_case_is_its_own_error(self) -> None:
+        c1 = self.CASES[0]
+        manual = self.item(c1, kind="manual")
+        for items, fields, message in (
+                ([self.item(c1, c1)], {}, "acceptance 1: duplicate case id C1"),
+                ([self.item(c1), self.item(c1)], {}, "acceptance 2: duplicate case id C1"),
+                ([self.item({"id": "c1", "case": "x"})], {}, "case id 'c1' must be C and a number"),
+                ([self.item({"id": "C1\n", "case": "x"})], {}, "must be C and a number"),
+                ([self.item({"case": "x"})], {}, "case id None must be C and a number"),
+                ([self.item({"id": 1, "case": "x"})], {}, "case id 1 must be C and a number"),
+                ([self.item({"id": "C1", "case": " "})], {}, "case C1 must say its situation"),
+                ([self.item({"id": "C1"})], {}, "case C1 must say its situation"),
+                ([manual], {}, "a manual item has no test to link a case to"),
+                ([self.item()], {}, "cases must be a non-empty list"),
+                ([{"text": "x", "cases": "C1"}], {}, "cases must be a non-empty list"),
+                ([self.item("C1")], {}, "a case must be an {id, case} object, got 'C1'"),
+                ([self.item(c1)], {"verify": []}, "cases need a verify command")):
+            with self.subTest(message=message, items=items):
+                found = self.errors(*items, **fields)
+                self.assertEqual(len(found), 1, found)
+                self.assertIn(message, found[0])
+
+    def test_seed_refuses_a_bad_case(self) -> None:
+        code, _, err = self.seed([task("X-01", 10, verify=["test"], acceptance=[self.item()])])
+        self.assertEqual(code, 1)
+        self.assertIn("cases must be a non-empty list", err)
+
+    def test_an_open_tasks_cases_need_the_projects_cases_command(self) -> None:
+        self.edit_config('[cases]\ncommand = "echo {test}"', "")
+        self.assertEqual(self.errors(self.item(*self.CASES)),
+                         ["X-01: has cases but the project has no [cases] command"])
+        self.assertEqual(self.errors(self.item(*self.CASES), status="done", commit="abc"), [])
+        self.assertEqual(self.errors("plain"), [])
+
+    def test_cases_are_listed_in_order_with_their_item(self) -> None:
+        self.assertEqual(tasks.cases({"acceptance": ["plain", self.item(self.CASES[1]),
+                                                     self.item(self.CASES[0])]}),
+                         [(2, "C2", "bad input, exits 2"),
+                          (3, "C1", "empty input, prints nothing")])
+        self.assertEqual(tasks.cases({}), [])
+
+    def test_the_text_names_the_cases(self) -> None:
+        self.assertEqual(tasks.acceptance_text(self.item(*self.CASES, expect="OK")),
+                         "handles input (the output must contain `OK`) (cases C1, C2)")
+        self.assertEqual(tasks.acceptance_text({"text": "t", "cases": [1]}), "t")
+
+    def test_show_prints_each_case_under_its_item(self) -> None:
+        self.seed_ok([task("X-01", 10, verify=["test"],
+                           acceptance=[self.item(*self.CASES), "plain"]),
+                      task("X-02", 20, acceptance=["plain", {"text": "seen", "kind": "manual"}])])
+        self.assertIn("acceptance:\n"
+                      "  1. handles input (cases C1, C2)\n"
+                      "     - C1: empty input, prints nothing\n"
+                      "     - C2: bad input, exits 2\n"
+                      "  2. plain\n", self.ok("show", "-w", "alpha", "X-01"))
+        self.assertIn("acceptance:\n  1. plain\n  2. seen (manual)\n",
+                      self.ok("show", "-w", "alpha", "X-02"))
+
+
 class ComputeWaveTests(unittest.TestCase):
     def full(self, tid: str, phase: int = 1, priority: int = 10, status: str = "todo",
              **extra) -> dict:

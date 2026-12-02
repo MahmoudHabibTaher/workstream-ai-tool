@@ -95,6 +95,32 @@ class SchemaAgainstCodeTests(unittest.TestCase):
         self.assertIn("refresh", snap["required"])
 
 
+class CasesSchemaTests(WsTestCase):
+    def test_a_queue_with_cases_matches(self) -> None:
+        self.new_ws()
+        item = {"text": "works", "cases": [{"id": "C1", "case": "no input, prints nothing"}]}
+        self.seed_ok([task("X-01", 10, verify=["make test"], acceptance=[item, "plain"])])
+        schema = load_schema("tasks")
+        self.assertEqual(self.by_id("X-01")["acceptance"], [item, "plain"])
+        self.assertEqual(problems(self.queue(), schema, schema), [])
+
+    def test_bad_cases_do_not(self) -> None:
+        schema = load_schema("tasks")
+        case = {"id": "C1", "case": "x"}
+        for item in ({"text": "t", "kind": "manual", "cases": [case]},
+                     {"text": "t", "cases": "C1"},
+                     {"text": "t", "cases": [{"id": "C1"}]},
+                     {"text": "t", "cases": [{**case, "extra": 1}]}):
+            with self.subTest(item=item):
+                queue = {"schemaVersion": 3, "tasks": [
+                    task("X-01", 10, status="todo", acceptance=[item])]}
+                self.assertTrue(problems(queue, schema, schema))
+
+    def test_the_id_pattern_matches_the_code(self) -> None:
+        case = load_schema("tasks")["$defs"]["case"]["properties"]
+        self.assertEqual(case["id"]["pattern"], tasks.CASE_ID_RE.pattern)
+
+
 class LaunchesSchemaTests(unittest.TestCase):
     def snapshot_with(self, launches: list[dict]) -> dict:
         return {"snapshotVersion": snapshot.SNAPSHOT_VERSION, "repoRoot": "/r",

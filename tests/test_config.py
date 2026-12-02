@@ -28,6 +28,7 @@ class ParseTests(unittest.TestCase):
             "adequacy": {"behaviour": ["test"]},
             "requires": {"values": ["gpu", "user"], "foreground": ["user"]},
             "worktree": {"setup": ["make deps"]},
+            "cases": {"command": "run {test}", "kinds": ["behaviour"]},
             "parallel": {"max_workers": 5},
             "release": {"mode": "runbook", "runbook": "docs/release.md"},
             "baseline": {"lint": {"parser": "sarif", "report": "lint.sarif"}},
@@ -39,6 +40,7 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(config.adequacy, {"behaviour": ["test"]})
         self.assertEqual(config.requires_values, ("gpu", "user"))
         self.assertEqual(config.worktree_setup, ("make deps",))
+        self.assertEqual((config.case_command, config.case_kinds), ("run {test}", ("behaviour",)))
         self.assertEqual(config.max_workers, 5)
         self.assertEqual((config.release_mode, config.release_runbook),
                          ("runbook", "docs/release.md"))
@@ -66,6 +68,12 @@ class ParseTests(unittest.TestCase):
             ({"parallel": {"max_workers": True}}, "parallel.max_workers must be a positive integer"),
             ({"release": {"mode": "always"}}, "release.mode must be one of"),
             ({"baseline": {"lint": {"parser": "xml"}}}, "baseline.lint.parser must be one of"),
+            ({"cases": {"command": "run tests"}}, "cases.command must contain {test}"),
+            ({"cases": {"command": " "}}, "cases.command must contain {test}"),
+            ({"cases": {"kinds": ["behaviour"]}}, "cases.kinds needs cases.command"),
+            ({"cases": {"command": 1}}, "cases.command must be a string"),
+            ({"cases": {"command": "run {test}", "kinds": "behaviour"}},
+             "cases.kinds must be a list of strings"),
             ({"baseline": {"lint": "regex"}}, "baseline.lint must be a table"),
         ]
         for raw, message in cases:
@@ -78,6 +86,14 @@ class ParseTests(unittest.TestCase):
         config = parse_config(tomllib.loads(render_default("trunk")))
         self.assertEqual((config.integration, config.production), ("trunk", "trunk"))
         self.assertEqual(config.commands, {})
+
+    def test_the_default_files_cases_example_is_commented_and_valid(self) -> None:
+        text = render_default("trunk")
+        self.assertEqual(parse_config(tomllib.loads(text)).case_command, "")
+        example = text[text.index("# [cases]"):].split("\n\n", 1)[0]
+        raw = tomllib.loads(example.replace("# ", "").replace("#", ""))
+        self.assertIn("{test}", parse_config(raw).case_command)
+        self.assertEqual(parse_config(raw).case_kinds, ("behaviour",))
 
 
 class FileTests(WsTestCase):

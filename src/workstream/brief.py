@@ -332,8 +332,7 @@ def render(project: Project, ws: dict, task: dict, rows: list[dict],
         parts += pickup
     if task.get("acceptance"):
         parts += ["", "## Acceptance", ""]
-        parts += [f"{n}. {tasks.acceptance_text(a)}"
-                  for n, a in enumerate(task["acceptance"], 1)]
+        parts += tasks.acceptance_lines(task)
     parts += _open_decision_lines(project, ws, task, rows)
     parts += _changed_lines(project, ws, task)
     commands = _verify_lines(project, ws, task)
