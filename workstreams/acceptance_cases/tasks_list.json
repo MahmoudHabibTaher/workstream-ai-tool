@@ -445,7 +445,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/ac-07",
       "blockedBy": [
         "AC-06"
       ],
@@ -455,10 +455,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-02T11:35:29Z",
+      "baseCommit": "10e30f5ceaa35aa14b4e9123470081d12e658497",
+      "claimedBy": "run-5",
       "completedAt": null,
       "commit": null,
       "verification": null,
