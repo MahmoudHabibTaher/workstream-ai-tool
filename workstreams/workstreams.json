@@ -523,13 +523,13 @@
       "id": "acceptance_cases",
       "title": "Acceptance cases",
       "summary": "Test cases approved with the plan, linked to tests that ws itself runs, gate every behaviour task",
-      "status": "active",
+      "status": "done",
       "taskPrefix": "AC",
       "path": "workstreams/acceptance_cases",
       "tier": "standard",
       "created": "2026-12-02",
       "startedAt": "2026-12-02",
-      "completedAt": null,
+      "completedAt": "2026-12-02",
       "baseCommit": "d041f77",
       "dependsOn": [],
       "progress": {
@@ -540,7 +540,11 @@
         "done": 8,
         "deferred": 0
       },
-      "notes": ""
+      "notes": "",
+      "closed": {
+        "commit": "b8b99669a4d8c58b23fcbfbcf25b381daf420dd7",
+        "pruned": false
+      }
     }
   ]
 }
