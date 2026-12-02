@@ -453,6 +453,40 @@ class FinishTests(WsTestCase):
                       "its own time limit, and elapsed time can include the machine sleeping, so "
                       "don't kill it.", step_1)
 
+    def steps(self, acceptance: list) -> list[str]:
+        self.set_commands(test="true")
+        self.append_config('[cases]\ncommand = "echo {test}"')
+        self.new_ws()
+        self.seed_ok([task("T1", 1, verify=["test"], acceptance=acceptance)])
+        finish = self.ok("brief", "T1", "-w", "alpha").split("## When the work is done", 1)[1]
+        return [line for line in finish.splitlines() if line[:1].isdigit()]
+
+    WITH_CASE = {"text": "closes", "cases": [{"id": "C1", "case": "open -> closed"}]}
+
+    def test_a_task_with_cases_links_before_it_verifies(self) -> None:
+        steps = self.steps([self.WITH_CASE, "make test passes"])
+        self.assertEqual([s.split(".")[0] for s in steps], ["1", "2", "3", "4", "5"])
+        self.assertIn("`ws evidence new T1 -w alpha`", steps[0])
+        self.assertIn("`- C1 -> <test id>`", steps[0])
+        self.assertIn("`ws verify T1 -w alpha`", steps[1])
+        self.assertTrue(steps[1].endswith("Then quote the proof for each item without cases."))
+        self.assertIn("`ws commit T1 -w alpha", steps[2])
+        self.assertIn("`ws evidence check T1 -w alpha`", steps[3])
+
+    def test_a_task_whose_items_all_have_cases_has_nothing_to_quote(self) -> None:
+        self.assertNotIn("quote", " ".join(self.steps([self.WITH_CASE])))
+
+    def test_a_task_without_cases_keeps_its_steps_exactly(self) -> None:
+        steps = self.steps(["works"])
+        self.assertEqual(steps[:2], [
+            "1. `ws verify T1 -w alpha` runs the checks above and records the result. Use it "
+            "rather than running them by hand: its output stays short, and only its record counts. "
+            "Run it in the foreground with the longest timeout your shell allows, and wait for it. "
+            "If your shell moves it to the background, wait for it to exit: it enforces its own "
+            "time limit, and elapsed time can include the machine sleeping, so don't kill it.",
+            "2. `ws evidence new T1 -w alpha`, then fill in what it wrote: quote the proof for "
+            "each item."])
+
 
 class ChangedSinceThePlanTests(WsTestCase):
     def setUp(self) -> None:
