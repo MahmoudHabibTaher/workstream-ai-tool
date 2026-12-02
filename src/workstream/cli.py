@@ -499,8 +499,8 @@ def _print_task(task: dict, all_tasks: list[dict], config) -> None:
               else "needs a user decision")
     if task.get("acceptance"):
         print("acceptance:")
-        for n, item in enumerate(task["acceptance"], 1):
-            print(f"  {n}. {tasks.acceptance_text(item)}")
+        for line in tasks.acceptance_lines(task):
+            print(f"  {line}")
     commands = tasks.verify_commands(task, config)
     if commands:
         print("verify:")

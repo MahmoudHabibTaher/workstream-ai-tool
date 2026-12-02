@@ -268,6 +268,22 @@ class OpenDecisionTests(WsTestCase):
                          ["- D006: use the new name"])
 
 
+class CasesTests(WsTestCase):
+    def test_each_case_is_under_its_item_and_a_task_without_reads_as_before(self) -> None:
+        self.new_ws()
+        self.set_commands(test="true")
+        self.append_config('[cases]\ncommand = "echo {test}"')
+        self.seed_ok([task("X-01", 10, verify=["test"], acceptance=[
+                          "plain", {"text": "handles input", "cases": [
+                              {"id": "C1", "case": "empty input, prints nothing"}]}]),
+                      task("X-02", 20, verify=["test"], acceptance=["plain", "other"])])
+        self.assertIn("## Acceptance\n\n1. plain\n2. handles input (cases C1)\n"
+                      "   - C1: empty input, prints nothing\n\n## Verify\n",
+                      self.ok("brief", "X-01", "-w", "alpha"))
+        self.assertIn("## Acceptance\n\n1. plain\n2. other\n\n## Verify\n",
+                      self.ok("brief", "X-02", "-w", "alpha"))
+
+
 class ResumeTests(WsTestCase):
     BLOCKED = "# T1\n\n- **Status:** blocked (needs a key)\n"
 

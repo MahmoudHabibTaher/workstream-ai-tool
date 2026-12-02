@@ -95,6 +95,7 @@ TYPE_DESCRIPTIONS = {
 MARKS_RE = re.compile(r"\(changed by (D\d+(?:, D\d+)*)\)")
 MARKS_AT_END_RE = re.compile(r"\s*\(changed by (D\d+(?:, D\d+)*)\)\s*\Z")
 TASK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+CASE_ID_RE = re.compile(r"^C[0-9]+$")
 # Ends the warning for an open task's `files` path that doesn't exist: expected on any task
 # that creates the file, so the health findings leave it out.
 MISSING_FILES_SUFFIX = "does not exist (yet)"
@@ -236,8 +237,35 @@ def acceptance_text(item: object) -> str:
         suffix = " (manual)" if item.get("kind") == "manual" else ""
         if item.get("expect"):
             suffix += f" (the output must contain `{item['expect']}`)"
+        ids = [case_id for case_id, _ in item_cases(item)]
+        if ids:
+            suffix += f" (cases {', '.join(ids)})"
         return f"{item.get('text', '')}{suffix}"
     return str(item)
+
+
+def acceptance_lines(task: dict) -> list[str]:
+    """The numbered acceptance items, each with its cases on the lines under it."""
+    lines = []
+    for n, item in enumerate(task.get("acceptance", []), 1):
+        lines.append(f"{n}. {acceptance_text(item)}")
+        lines += [f"   - {case_id}: {text}" for case_id, text in item_cases(item)]
+    return lines
+
+
+def item_cases(item: object) -> list[tuple[str, str]]:
+    """(id, text) for each case of one acceptance item. A malformed case is left out: this is
+    read before anything is validated, and `ws validate` names it."""
+    found = item.get("cases") if isinstance(item, dict) else None
+    return [(c["id"], c["case"]) for c in (found if isinstance(found, list) else [])
+            if isinstance(c, dict) and isinstance(c.get("id"), str)
+            and isinstance(c.get("case"), str)]
+
+
+def cases(task: dict) -> list[tuple[int, str, str]]:
+    """(item number, id, text) for each case of the task, in order."""
+    return [(n, case_id, text) for n, item in enumerate(task.get("acceptance", []), 1)
+            for case_id, text in item_cases(item)]
 
 
 def expected_outputs(task: dict) -> list[tuple[int, str]]:
@@ -293,6 +321,38 @@ def _expect_errors(task: dict, label: str) -> list[str]:
     return errors
 
 
+def _case_errors(task: dict, label: str) -> list[str]:
+    """Cases must be ones a test can be linked to: named once each, on a checkable item."""
+    items = task.get("acceptance", [])
+    errors = []
+    seen: set[str] = set()
+    for n, item in enumerate(items if isinstance(items, list) else [], 1):
+        if not isinstance(item, dict) or "cases" not in item:
+            continue
+        where = f"{label}: acceptance {n}"
+        if item.get("kind") == "manual":
+            errors.append(f"{where}: a manual item has no test to link a case to")
+        if not task.get("verify"):
+            errors.append(f"{where}: cases need a verify command, or nothing checks them")
+        if not isinstance(item["cases"], list) or not item["cases"]:
+            errors.append(f"{where}: cases must be a non-empty list of {{id, case}} objects")
+            continue
+        for case in item["cases"]:
+            if not isinstance(case, dict):
+                errors.append(f"{where}: a case must be an {{id, case}} object, got {case!r}")
+                continue
+            case_id, text = case.get("id"), case.get("case")
+            if not isinstance(case_id, str) or not CASE_ID_RE.fullmatch(case_id):
+                errors.append(f"{where}: case id {case_id!r} must be C and a number, as C1")
+            elif case_id in seen:
+                errors.append(f"{where}: duplicate case id {case_id}")
+            else:
+                seen.add(case_id)
+            if not isinstance(text, str) or not text.strip():
+                errors.append(f"{where}: case {case_id} must say its situation and outcome")
+    return errors
+
+
 def _typed_field_errors(task: dict, label: str, config: Config) -> list[str]:
     """Bad enum values in mode/requires/releaseImpact; absent fields read as defaults."""
     errors = []
@@ -325,6 +385,7 @@ def _field_errors(task: dict, label: str, config: Config) -> list[str]:
             errors.append(
                 f"{label}: {field} must be {TYPE_DESCRIPTIONS[kind]}, got {task[field]!r}")
     errors += _expect_errors(task, label)
+    errors += _case_errors(task, label)
     for field in ("id", "title"):
         if task.get(field) == "":
             errors.append(f"{label}: {field} is empty")
@@ -425,7 +486,7 @@ def validate_tasks(tasks: list[dict], repo_root: Path, config: Config,
     unknown, self or cyclic blockedBy, a done task without a commit, and, on open tasks
     only, a missing releaseImpact (on a full workstream), a docs path that doesn't
     exist, a mode that requires contradicts, an unknown verify key, a verify that falls
-    short of the task's kind, or awaits naming a decision not in `decision_ids` (the log's
+    short of the task's kind, cases with no [cases] command, or awaits naming a decision not in `decision_ids` (the log's
     ids; None skips the check). Warnings: an open task's needsUserDecision with nothing in
     awaits, a files path missing on an open task (it may be one the task creates), an open task's verify command whose leading VAR=x stops at its first
     step, an open task's acceptance item naming a tracking file, and two open tasks in the
@@ -457,6 +518,8 @@ def validate_tasks(tasks: list[dict], repo_root: Path, config: Config,
             errors.append(f"{label}: requires {forcing} but mode is "
                           f"{t.get('mode', 'background')!r}; it must be 'foreground'")
         errors += _verify_errors(t, label, config)
+        if is_type(t.get("acceptance", []), ACCEPTANCE) and cases(t) and not config.case_command:
+            errors.append(f"{label}: has cases but the project has no [cases] command")
         warnings += _verify_warnings(t, label, config)
         awaits = t.get("awaits", [])
         if is_type(awaits, STR_LIST):

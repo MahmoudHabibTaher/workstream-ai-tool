@@ -33,6 +33,9 @@ Example:
     [baseline.test]
     parser = "junit"
     report = "build/reports/*.xml" # sarif and junit read this, relative to the project root
+    [cases]                        # the linked test of each acceptance case
+    command = "make test TESTS={test}"   # runs one test; judged by its exit code alone
+    kinds = ["behaviour"]          # the task kinds that must state cases
     [parallel]
     max_workers = 3
     [release]
@@ -59,7 +62,7 @@ DEFAULT_REQUIRES = ("live-server", "browser", "device", "external-network", "use
 # Any of these in `requires` means the task can't run as a background worker.
 DEFAULT_FOREGROUND = ("live-server", "browser", "device", "user")
 SECTIONS = {"schema", "paths", "branches", "commands", "adequacy", "requires", "worktree",
-            "verify", "parallel", "release", "baseline"}
+            "verify", "parallel", "release", "baseline", "cases"}
 BASELINE_KEYS = {"parser", "pattern", "report"}
 
 
@@ -82,6 +85,8 @@ class Config:
     release_mode: str = "none"
     release_runbook: str = ""
     baseline_parsers: dict[str, dict] = field(default_factory=dict)
+    case_command: str = ""
+    case_kinds: tuple[str, ...] = ()
 
     def branch_for(self, task_id: str) -> str:
         """The branch a task works on, from the configured pattern."""
@@ -187,6 +192,13 @@ def parse_config(raw: dict) -> Config:
     release = _section(raw, "release")
     baseline = {key: _baseline_entry(key, entry)
                 for key, entry in _section(raw, "baseline").items()}
+    cases = _section(raw, "cases")
+    case_command = _str(cases, "cases", "command", "")
+    if case_command and "{test}" not in case_command:
+        raise WsError(f"{CONFIG_REL}: cases.command must contain {{test}}, got {case_command!r}")
+    case_kinds = _str_list(cases, "cases", "kinds", ())
+    if case_kinds and not case_command:
+        raise WsError(f"{CONFIG_REL}: cases.kinds needs cases.command, which runs their tests")
     worktree = _section(raw, "worktree")
     verify = _section(raw, "verify")
 
@@ -210,6 +222,8 @@ def parse_config(raw: dict) -> Config:
                              RELEASE_MODES),
         release_runbook=_str(release, "release", "runbook", ""),
         baseline_parsers=baseline,
+        case_command=case_command,
+        case_kinds=case_kinds,
     )
 
 
@@ -269,6 +283,11 @@ def render_default(integration: str, production: str | None = None, *,
         "[commands]", *command_lines, "",
         "# Task kind -> the command keys it must verify with, enforced by `ws validate`:",
         "[adequacy]", *adequacy_lines, *worktree_lines, *baseline_lines, "",
+        "# The command that runs one test linked to an acceptance case, and the task kinds that",
+        "# must state cases:",
+        "# [cases]",
+        '#   command = "make test TESTS={test}"',
+        '#   kinds = ["behaviour"]', "",
         "[parallel]",
         "max_workers = 3", "",
         "[release]",
