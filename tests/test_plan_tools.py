@@ -276,6 +276,53 @@ class SeedFromPlanTests(WsTestCase):
         self.assertNotIn("requirement", out)
         self.assertIn("the cache lies", (self.ws_dir / "lite" / "PLAN.md").read_text())
 
+    def _plan_of(self, kind: str, **fields) -> None:
+        self.set_commands(test="true")
+        self._seed_citing(task("X-01", 10, kind=kind, findings=["R1"], **fields))
+
+    def _require_cases(self) -> None:
+        self.append_config('[cases]\ncommand = "echo {test}"\nkinds = ["behaviour"]')
+
+    def _seed_plan(self, ws_id: str) -> tuple[int, str, str]:
+        return self.ws("seed", "-w", ws_id, "--from-plan", str(self.plan_file),
+                       "--approved-by", "Ann")
+
+    def test_a_listed_kind_without_a_case_is_refused_by_name(self) -> None:
+        self._require_cases()
+        self._plan_of("behaviour", acceptance=["plain"])
+        self.edit_config('[release]\nmode = "none"',
+                         '[release]\nmode = "runbook"\nrunbook = "docs/release.md"')
+        self.ok("new", "full", "--title", "F", "--summary", "s", "--tier", "full")
+        for ws_id in ("alpha", "full"):
+            with self.subTest(ws_id):
+                code, out, err = self._seed_plan(ws_id)
+                self.assertNotEqual(code, 0, out)
+                self.assertIn("  - X-01: kind 'behaviour' must state a case on an acceptance "
+                              "item ([cases] kinds)", err)
+                self.assertEqual(self.queue(ws_id)["tasks"], [])
+
+    def test_a_listed_kind_with_a_case_seeds(self) -> None:
+        self._require_cases()
+        self._plan_of("behaviour", verify=["test"], acceptance=[
+            {"text": "handles input", "cases": [{"id": "C1", "case": "empty, prints nothing"}]}])
+        code, out, err = self._seed_plan("alpha")
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("must state a case", out + err)
+
+    def test_lite_an_unlisted_kind_and_no_cases_section_seed_as_before(self) -> None:
+        self.ok("new", "lite", "--title", "L", "--summary", "s", "--tier", "lite")
+        self.ok("new", "bare", "--title", "B", "--summary", "s")
+        self._plan_of("behaviour", acceptance=["plain"])
+        seeded = {"bare": self._seed_plan("bare")}
+        self._require_cases()
+        seeded["lite"] = self._seed_plan("lite")
+        self._seed_citing(task("X-01", 10, kind="docs", findings=["R1"], acceptance=["plain"]))
+        seeded["alpha"] = self._seed_plan("alpha")
+        for ws_id, (code, out, err) in seeded.items():
+            with self.subTest(ws_id):
+                self.assertEqual(code, 0, err)
+                self.assertNotIn("must state a case", out + err)
+
     def test_a_plan_without_an_approver_is_refused_with_nothing_written(self) -> None:
         before = {p.name: p.read_text() for p in self.folder.iterdir() if p.is_file()}
         out = self.fails("seed", "--from-plan", str(self.plan_file))

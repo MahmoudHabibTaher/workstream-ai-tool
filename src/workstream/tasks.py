@@ -33,6 +33,9 @@ PROTOCOL_VERSION = "1"
 TIERS = ("lite", "standard", "full")
 # The tier that ships: only this one must say what each task does to a release.
 RELEASING_TIER = "full"
+# Tiers on which a plan must state requirements and cite every one, and a task of a kind in
+# [cases] kinds must state a case.
+REQUIREMENT_TIERS = ("standard", "full")
 STATUS_VALUES = ("todo", "in-progress", "blocked", "done", "deferred")
 # The statuses the open-task rules apply to; done and deferred are history.
 OPEN_STATUSES = ("todo", "in-progress", "blocked")
@@ -99,6 +102,7 @@ CASE_ID_RE = re.compile(r"^C[0-9]+$")
 # Ends the warning for an open task's `files` path that doesn't exist: expected on any task
 # that creates the file, so the health findings leave it out.
 MISSING_FILES_SUFFIX = "does not exist (yet)"
+MISSING_CASES_SUFFIX = "must state a case on an acceptance item ([cases] kinds)"
 BARE_DECISION = "needsUserDecision with nothing in awaits; name the open decision it waits on"
 # What a shell doesn't read as an operator: a quoted string or an escaped character.
 SHELL_QUOTED_RE = re.compile(r"""\\.|'[^']*'|"(?:\\.|[^"\\])*\"""", re.DOTALL)
@@ -266,6 +270,16 @@ def cases(task: dict) -> list[tuple[int, str, str]]:
     """(item number, id, text) for each case of the task, in order."""
     return [(n, case_id, text) for n, item in enumerate(task.get("acceptance", []), 1)
             for case_id, text in item_cases(item)]
+
+
+def missing_cases(task: dict, config: Config) -> bool:
+    """Whether the task's kind must state cases and it has none."""
+    return (task.get("kind") in config.case_kinds
+            and not (is_type(task.get("acceptance", []), ACCEPTANCE) and cases(task)))
+
+
+def missing_cases_message(task: dict, label: str) -> str:
+    return f"{label}: kind {task['kind']!r} {MISSING_CASES_SUFFIX}"
 
 
 def expected_outputs(task: dict) -> list[tuple[int, str]]:
@@ -489,7 +503,8 @@ def validate_tasks(tasks: list[dict], repo_root: Path, config: Config,
     short of the task's kind, cases with no [cases] command, or awaits naming a decision not in `decision_ids` (the log's
     ids; None skips the check). Warnings: an open task's needsUserDecision with nothing in
     awaits, a files path missing on an open task (it may be one the task creates), an open task's verify command whose leading VAR=x stops at its first
-    step, an open task's acceptance item naming a tracking file, and two open tasks in the
+    step, an open task's acceptance item naming a tracking file, an open task
+    that missing_cases names on a tier in REQUIREMENT_TIERS, and two open tasks in the
     same phase, neither waiting on the other, that name the same files path. Open-only rules keep a finished queue valid untouched.
     """
     errors: list[str] = []
@@ -520,6 +535,8 @@ def validate_tasks(tasks: list[dict], repo_root: Path, config: Config,
         errors += _verify_errors(t, label, config)
         if is_type(t.get("acceptance", []), ACCEPTANCE) and cases(t) and not config.case_command:
             errors.append(f"{label}: has cases but the project has no [cases] command")
+        if tier in REQUIREMENT_TIERS and missing_cases(t, config):
+            warnings.append(missing_cases_message(t, label))
         warnings += _verify_warnings(t, label, config)
         awaits = t.get("awaits", [])
         if is_type(awaits, STR_LIST):
