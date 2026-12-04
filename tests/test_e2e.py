@@ -353,7 +353,7 @@ class EndToEnd(unittest.TestCase):
         (place / "made.txt").write_text("ok\n")
         self.ws("commit", "S-01")
         unlanded = self.git("rev-parse", "task/s-01").strip()
-        self.assertIn("`ws settle S-01`", self.ws("update", "S-01", "--status", "done",
+        self.assertIn("`ws settle S-01 --commit", self.ws("update", "S-01", "--status", "done",
                                                   "--commit", unlanded, code=1))
         self.assertEqual(self.queue()["S-01"]["status"], "in-progress")
 

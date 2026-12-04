@@ -122,6 +122,42 @@ class UpdateCaseFlagTests(WsTestCase):
                      "--because", "D001")
 
 
+class UpdateStatusTests(WsTestCase):
+    """`ws update` only moves a task back; claim starts one and settle lands one."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.new_ws()
+        self.seed_ok([task("X-01", 10)])
+        self.commit_all("seeded")
+
+    def test_done_is_refused_and_names_settle(self) -> None:
+        self.ok("claim", "-w", "alpha", "X-01")
+        (self.root / "made.txt").write_text("ok\n")
+        merged = self.commit_all("work on main")
+        self.assertTrue(self.git("branch", "--contains", merged).strip())
+        said = self.fails("update", "-w", "alpha", "X-01", "--status", "done", "--commit", merged)
+        self.assertIn("`ws settle X-01 --commit", said)
+        self.assertEqual(self.by_id("X-01")["status"], "in-progress")
+
+    def test_in_progress_is_refused_and_names_claim(self) -> None:
+        said = self.fails("update", "-w", "alpha", "X-01", "--status", "in-progress")
+        self.assertIn("`ws claim X-01`", said)
+        self.assertEqual(self.by_id("X-01")["status"], "todo")
+
+    def test_in_progress_moves_back_to_todo(self) -> None:
+        self.ok("claim", "-w", "alpha", "X-01")
+        self.assertEqual(self.by_id("X-01")["status"], "in-progress")
+        self.ok("update", "-w", "alpha", "X-01", "--status", "todo")
+        self.assertEqual(self.by_id("X-01")["status"], "todo")
+
+    def test_blocked_moves_to_deferred(self) -> None:
+        self.ok("update", "-w", "alpha", "X-01", "--status", "blocked")
+        self.assertEqual(self.by_id("X-01")["status"], "blocked")
+        self.ok("update", "-w", "alpha", "X-01", "--status", "deferred")
+        self.assertEqual(self.by_id("X-01")["status"], "deferred")
+
+
 class InitTests(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()

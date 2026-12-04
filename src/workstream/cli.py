@@ -452,12 +452,14 @@ def cmd_update(args: argparse.Namespace) -> int:
         return 0
     requires = _split(args.requires) if args.requires is not None else None
     before = tasks.find_task(tasks.load(path, project.config), args.id)
+    # Done and in-progress each have one way in, through its own checks; ws update only moves
+    # a task back (todo, blocked, deferred). tasks.update stays open: settle lands through it.
     if args.status == "done":
-        landed = args.commit or before.get("commit")
-        if landed and not gitutil.is_ancestor(project.root, landed, project.config.integration):
-            raise Refused(f"{args.id} isn't on {project.config.integration} yet: `ws settle {args.id}` "
-                          "lands a task and marks it done")
-    task = tasks.update(path, args.id, project.config, status=args.status, commit=args.commit,
+        raise Refused(f"ws update doesn't mark a task done: `ws settle {args.id} --commit <hash>` "
+                      "lands work merged another way, through its gates")
+    if args.status == "in-progress":
+        raise Refused(f"ws update doesn't start a task: `ws claim {args.id}` starts a task")
+    task =tasks.update(path, args.id, project.config, status=args.status, commit=args.commit,
                         notes=args.notes, requires=requires, mode=args.mode,
                         release_impact=args.release_impact, verify=args.verify)
     if args.mode is None and task["mode"] != before["mode"]:  # nobody gave it, so nothing named it
@@ -1266,7 +1268,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = command("update", cmd_update, "transition or annotate one task")
     p.add_argument("id")
-    p.add_argument("--status")
+    p.add_argument("--status", help="todo, blocked or deferred; `ws claim` starts a task and "
+                                    "`ws settle` marks it done")
     p.add_argument("--commit", nargs="?", const=True,
                    help="record this commit; bare, with only --acceptance, --summary, --case, "
                         "--verify or --notes, commit the queue")
