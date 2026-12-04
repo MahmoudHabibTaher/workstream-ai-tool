@@ -67,13 +67,64 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-04T09:04:23Z",
       "baseCommit": "e260d821b5005e52003a7e0363b9c95f441d2554",
       "claimedBy": "claude-run",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-04T09:26:43Z",
+      "commit": "8ffbe4d5944db75106e055b7b910c1fb556fec9b",
+      "verification": {
+        "tree": "7ff827b4e5bb6d0b3dce2c0504a7aad81712fcf5",
+        "at": "2026-12-04T09:17:02Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          },
+          {
+            "key": "make test-vscode",
+            "exit": 0,
+            "verdict": "pass"
+          },
+          {
+            "key": "make test-jetbrains",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_cli.UpdateStatusTests.test_done_is_refused_and_names_settle"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_cli.UpdateStatusTests.test_in_progress_is_refused_and_names_claim"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_cli.UpdateStatusTests.test_in_progress_moves_back_to_todo"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_cli.UpdateStatusTests.test_blocked_moves_to_deferred"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
@@ -148,13 +199,68 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-04T09:04:23Z",
       "baseCommit": "e260d821b5005e52003a7e0363b9c95f441d2554",
       "claimedBy": "claude-run",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-04T09:26:43Z",
+      "commit": "4ca3929617aa96785acc986f3158eadf2970c3e6",
+      "verification": {
+        "tree": "c8bfe3313630344d76f820ba9ffa082f3b960943",
+        "at": "2026-12-04T09:26:43Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_settle.LandedCheckTests.test_c1_a_later_main_commit_that_breaks_it_stops_the_settle"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_settle.LandedCheckTests.test_c2_the_verified_tree_landed_unchanged_so_nothing_runs_again"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_settle.LandedCheckTests.test_c3_merged_after_main_moved_on_runs_again_and_records_it"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_settle.LandedCheckTests.test_c4_the_breaking_case_can_be_skipped_and_says_so"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_gates.LandedDiffGateTests.test_c5_a_hand_merge_editing_another_workstreams_queue_stops"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C6",
+            "tests": [
+              "tests.test_gates.LandedDiffGateTests.test_c6_a_hand_merge_outside_the_tasks_files_warns_and_settles"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
