@@ -770,7 +770,7 @@
         "test",
         "audit"
       ],
-      "branch": "",
+      "branch": "task/gb-07",
       "blockedBy": [
         "GB-01",
         "GB-02",
@@ -786,10 +786,10 @@
       "mode": "foreground",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-04T11:41:55Z",
+      "baseCommit": "106d8cf3ce437108dbdd3e0373eaa44cf8d02d3f",
+      "claimedBy": "claude-run",
       "completedAt": null,
       "commit": null,
       "verification": null,
