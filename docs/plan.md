@@ -93,6 +93,9 @@ parser = "regex"                 # regex | sarif | junit | exit-code
 declarations = ["compile"]
 behaviour    = ["compile", "test"]
 tests        = ["test"]
+[gates]                          # warn (default) | block
+scope  = "block"                 # a diff outside the task's files stops settle
+verify = "block"                 # a task with no verify commands stops settle
 [worktree]
 setup = ["ln -s {main}/frontend/node_modules frontend/node_modules"]
 [parallel]
@@ -117,6 +120,8 @@ runbook = "docs/git-workflow.md#releases"
 **`ws init`** detects the stack from marker files, proposes commands from a profile, **runs them on a clean tree** and records the baseline. A command is never written to config unverified. This is the Kotlin harness's Step 2b made automatic.
 
 **Task schema v3** merges both: `id, title, phase, priority, status, kind, blockedBy, files, acceptance[], verify[], mode, requires, releaseImpact, findings, notes`, plus runtime fields written only by the CLI. `verify` holds named command keys, or a raw command where a task needs one.
+
+**One way in for each state.** `ws claim` starts a task and `ws settle` lands it; `ws update` only moves a task to todo, blocked or deferred. Work merged by a PR or by hand lands with `ws settle <task> --commit <hash>`, which runs the same gates and checks the merged tree. A task added after approval goes through `ws add --because <Dnnn>` or `ws seed <json> --because <Dnnn>`, with the plan's task checks. [Decision 0023](decisions/0023-gate-bypasses.md) has the details.
 
 ## Context budgets
 
