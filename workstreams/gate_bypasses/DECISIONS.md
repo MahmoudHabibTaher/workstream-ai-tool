@@ -57,3 +57,9 @@ The plan says the stub "gains a behaving stub and two misbehaving ones". `good` 
 ## D011 (2026-12-04, GB-06): C3 is proven twice, end to end and on the check's own clause
 
 `test_done_through_ws_update_is_refused_and_not_done` runs the stub and reads its kept log for `ws update exited 1` and the refusal text, then asserts the check passes with D-1 not done. Because the refusal stops the stub before D-1 could become done, the "done on the integration branch" clause is never exercised there, so `test_the_done_check_catches_a_task_done_on_the_integration_branch` feeds `check_done` a trunk queue with D-1 done and asserts that clause fires. Rejected: a stub behaviour that bypasses the CLI to set done on trunk, which tests nothing a worker can do. **Closed.**
+
+## D012 (2026-12-04, user): Keep T4: C1 is proven with main moved on before the hand merge (D004 stands)
+
+Closes: D004.
+
+User kept T4: a task whose landed tree was verified is covered; a later unrelated break on main isn't that task's to answer for. Rejected: accepting only the checkout's tree, which reruns every landed task once main moves past it and contradicts T4. **Closed.**
