@@ -78,6 +78,61 @@ class ScopeGateTests(SettleTestCase):
         self.assertIn("  warn each command's tool is here: test: ", self.ok("doctor"))
 
 
+class LandedDiffGateTests(SettleTestCase):
+    """Work merged by hand meets the tracking and scope gates on the change it brought."""
+
+    def merged_by_hand(self, changes: dict, **fields) -> str:
+        """T1 verified on its branch, main moved on, then a hand merge. Returns the merge."""
+        self.arrange(self.t("T1", **fields))
+        self.work(files=changes)
+        (self.root / "other.txt").write_text("main's own\n")
+        self.commit_all("main moves on")
+        self.git("merge", "-q", "--no-ff", "-m", "by hand", "task/t1")
+        return self.git("rev-parse", "HEAD").strip()
+
+    def test_c5_a_hand_merge_editing_another_workstreams_queue_stops(self) -> None:
+        queue = self.new_ws("beta")
+        self.commit_all("beta")
+        self.arrange(self.t("T1"))
+        self.ok("claim", "--commit", "T1", "-w", "alpha")
+        self.ok("worktree", "create", "T1", "-w", "alpha")
+        where = self.root / ".workstream" / "worktrees" / "t1"
+        self.finish(where, "T1", files={"a.txt": "x\n",
+                                        "workstreams/beta/tasks_list.json":
+                                        queue.read_text() + "\n"})
+        (self.root / "other.txt").write_text("main's own\n")
+        self.commit_all("main moves on")
+        self.git("merge", "-q", "--no-ff", "-m", "by hand", "task/t1")
+        merge = self.git("rev-parse", "HEAD").strip()
+        out = self.fails("settle", "T1", "--commit", merge, "-w", "alpha")
+        self.assertIn("FAIL the branch leaves tracking files alone: "
+                      "workstreams/beta/tasks_list.json", out)
+        self.assertEqual(self.by_id("T1")["status"], "in-progress")
+
+    def test_c6_a_hand_merge_outside_the_tasks_files_warns_and_settles(self) -> None:
+        merge = self.merged_by_hand({"a.txt": "x\n", "b.txt": "y\n"}, files=["a.txt"])
+        out = self.ok("settle", "T1", "--commit", merge)
+        self.assertIn("T1: warning: files outside the task's list: b.txt", out)
+        self.assertNotIn("other.txt", out)
+        self.assertEqual(self.by_id("T1")["status"], "done")
+
+    def test_a_merge_counts_only_the_branchs_side(self) -> None:
+        merge = self.merged_by_hand({"a.txt": "x\n"})
+        paths, note = gates.landed_paths(self.project(), merge)
+        self.assertEqual(sorted(paths), ["a.txt", "workstreams/alpha/evidence/T1.md"])
+        self.assertEqual(note, "")
+
+    def test_a_single_commit_counts_its_own_diff_and_says_what_it_cannot_see(self) -> None:
+        self.arrange(self.t("T1", files=["a.txt"]))
+        self.ok("claim", "--commit", "T1")
+        (self.root / "b.txt").write_text("y\n")
+        self.commit_all("an earlier commit of the same fast-forward")
+        (self.root / "a.txt").write_text("x\n")
+        self.commit_all("the last one")
+        paths, note = gates.landed_paths(self.project(), "HEAD")
+        self.assertEqual((paths, note), (["a.txt"], gates.FAST_FORWARD_NOTE))
+
+
 class CaseGateTests(SettleTestCase):
     GATE = "every acceptance case has a passing test"
 

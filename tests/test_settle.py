@@ -16,7 +16,7 @@ from unittest import mock
 from tests.helpers import WsTestCase, evidence_text, task
 from tests.test_schema import load_schema, problems
 import workstream
-from workstream import act, audit, handoff, protocol, registry, settle
+from workstream import act, audit, handoff, protocol, registry, settle, verify
 
 
 class SettleTestCase(WsTestCase):
@@ -570,6 +570,71 @@ class MergeTests(SettleTestCase):
         self.ok("settle", "T1", "--keep")
         self.assertTrue(where.exists())
         self.assertIn("task/t1", self.git("branch", "--list", "task/t1"))
+
+
+class LandedCheckTests(SettleTestCase):
+    """`ws settle --commit` checks work merged by hand on the tree it landed in."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.edit_config('test = "true"', 'test = "test ! -f broken"')
+        self.commit_all("a test a later commit can break")
+        self.arrange(self.t("T1"))
+
+    def main_commit(self, name: str) -> None:
+        (self.root / name).write_text("x\n")
+        self.commit_all(f"{name} on main")
+
+    def merged_by_hand(self, *, main_moves_first: bool) -> str:
+        """T1 verified on its branch and merged by hand. Returns the merge commit."""
+        self.work()
+        if main_moves_first:
+            self.main_commit("other.txt")
+        self.git("merge", "-q", "--no-ff", "-m", "by hand", "task/t1")
+        return self.git("rev-parse", "HEAD").strip()
+
+    def test_c1_a_later_main_commit_that_breaks_it_stops_the_settle(self) -> None:
+        merge = self.merged_by_hand(main_moves_first=True)
+        self.main_commit("broken")
+        out = self.fails("settle", "T1", "--commit", merge)
+        self.assertIn("T1: NOT settled: after merging", out)
+        self.assertEqual(self.by_id("T1")["status"], "in-progress")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_c1_a_record_of_the_landed_tree_covers_it_even_if_main_breaks_later(self) -> None:
+        # T4: with main unchanged at the merge, the landed tree is the verified tree.
+        merge = self.merged_by_hand(main_moves_first=False)
+        self.main_commit("broken")
+        self.ok("settle", "T1", "--commit", merge)
+        self.assertEqual(self.by_id("T1")["verification"]["postMerge"], "same-tree")
+
+    def test_c2_the_verified_tree_landed_unchanged_so_nothing_runs_again(self) -> None:
+        merge = self.merged_by_hand(main_moves_first=False)
+        with mock.patch.object(verify, "verify_task", side_effect=AssertionError("ran")):
+            self.ok("settle", "T1", "--commit", merge)
+        task_ = self.by_id("T1")
+        self.assertEqual((task_["status"], task_["verification"]["postMerge"]),
+                         ("done", "same-tree"))
+
+    def test_c3_merged_after_main_moved_on_runs_again_and_records_it(self) -> None:
+        merge = self.merged_by_hand(main_moves_first=True)
+        self.ok("settle", "T1", "--commit", merge)
+        task_ = self.by_id("T1")
+        self.assertEqual((task_["status"], task_["verification"]["postMerge"]), ("done", "ran"))
+        # The record that counts is the one taken on the merged tree, not the branch's.
+        kept = task_["verification"]
+        self.assertEqual(kept["tree"], verify.code_tree(self.project(), merge))
+        self.assertNotEqual(kept["tree"], verify.code_tree(self.project(), "task/t1"))
+        self.assertEqual([r["verdict"] for r in kept["results"]], ["pass"])
+
+    def test_c4_the_breaking_case_can_be_skipped_and_says_so(self) -> None:
+        merge = self.merged_by_hand(main_moves_first=True)
+        self.main_commit("broken")
+        with mock.patch.object(verify, "verify_task", side_effect=AssertionError("ran")):
+            self.ok("settle", "T1", "--commit", merge, "--skip-post-merge-verify")
+        task_ = self.by_id("T1")
+        self.assertEqual((task_["status"], task_["verification"]["postMerge"]),
+                         ("done", "skipped"))
 
 
 class CaseSettleTests(SettleTestCase):

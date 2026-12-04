@@ -29,6 +29,27 @@ def changed_paths(project: Project, rev: str) -> list[str]:
     return proc.stdout.splitlines() if proc.returncode == 0 else []
 
 
+FAST_FORWARD_NOTE = "only its last commit is checked if it landed as a fast-forward of several"
+
+
+def landed_paths(project: Project, rev: str) -> tuple[list[str], str]:
+    """(paths, note) for a commit already on the integration branch, where `changed_paths` sees
+    nothing. A merge brings what its second parent added since the two last shared a commit, so
+    only the branch's own change counts. Any other commit brings its diff from its parent: if it
+    was one of several fast-forwarded at once, only the last is seen, and the note says so rather
+    than guess a base."""
+    root = project.root
+    parents = gitutil.run(root, "rev-list", "--parents", "-n", "1", rev).stdout.split()[1:]
+    if len(parents) >= 2:
+        argv, note = ["diff", f"{parents[0]}...{parents[1]}"], ""
+    elif parents:
+        argv, note = ["diff", parents[0], rev], FAST_FORWARD_NOTE
+    else:
+        argv, note = ["diff-tree", "-r", "--root", "--no-commit-id", rev], FAST_FORWARD_NOTE
+    proc = gitutil.run(root, *argv[:1], "--name-only", "--no-renames", *argv[1:], "--")
+    return (proc.stdout.splitlines() if proc.returncode == 0 else []), note
+
+
 def tracking_violations(paths: list[str], registry_rel: str, folders: list[str],
                         own_evidence: str) -> list[str]:
     """Paths a worker may not write: the registry and any workstream's tracking files. Its own
@@ -54,9 +75,14 @@ def out_of_scope(paths: list[str], files: list[str], docs: list[str],
     return [p for p in paths if p != own_evidence and not named(p)]
 
 
-def _scope_gate(extra: list[str]) -> dict:
+def _scope_gate(extra: list[str], note: str = "") -> dict:
     detail = f"files outside the task's list: {', '.join(extra[:8])}" if extra else ""
-    return gate("the diff stays within the task's files", not extra, detail, blocking=False)
+    return gate("the diff stays within the task's files", not extra, _noted(detail, note),
+                blocking=False)
+
+
+def _noted(detail: str, note: str) -> str:
+    return f"{detail} ({note})" if detail and note else detail or note
 
 
 def _kind_gate(task: dict, config: Config) -> dict:
@@ -92,7 +118,8 @@ def verification_gates(project: Project, ws: dict, task: dict, trees: set[str],
 def settle_gates(project: Project, ws: dict, task: dict, rev: str, *, text: str | None,
                  merged: bool, folders: list[str]) -> list[dict]:
     """The gates for landing this done task from rev. `merged` means rev is already on the
-    integration branch, so there is no diff left to inspect."""
+    integration branch: the diff gates then read what that commit brought (`landed_paths`), and
+    "the branch has commits" is left out, since a landed commit holds work by definition."""
     config = project.config
     root = project.root
     out = []
@@ -113,16 +140,18 @@ def settle_gates(project: Project, ws: dict, task: dict, rev: str, *, text: str 
     trees.discard("")
     out += verification_gates(project, ws, task, trees, text)
     if merged:
-        return out
-    base = gitutil.run(root, "merge-base", config.integration, rev).stdout.strip()
-    ahead = bool(base) and gitutil.rev_parse(root, f"{rev}^{{commit}}") != base
-    out.append(gate("the branch has commits", ahead, f"{rev} adds nothing"))
-    paths = changed_paths(project, rev)
+        paths, note = landed_paths(project, rev)
+    else:
+        base = gitutil.run(root, "merge-base", config.integration, rev).stdout.strip()
+        ahead = bool(base) and gitutil.rev_parse(root, f"{rev}^{{commit}}") != base
+        out.append(gate("the branch has commits", ahead, f"{rev} adds nothing"))
+        paths, note = changed_paths(project, rev), ""
     own = project.rel(evidence.path_for(project, ws, task["id"]))
     bad = tracking_violations(paths, project.rel(project.registry_path), folders, own)
-    out.append(gate("the branch leaves tracking files alone", not bad, ", ".join(bad[:8])))
+    out.append(gate("the branch leaves tracking files alone", not bad,
+                    _noted(", ".join(bad[:8]), note)))
     extra = out_of_scope(paths, task.get("files", []), task.get("docs", []), own)
-    out.append(_scope_gate(extra))
+    out.append(_scope_gate(extra, note))
     return out
 
 
