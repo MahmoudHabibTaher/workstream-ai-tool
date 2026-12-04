@@ -6,6 +6,10 @@ Created 2026-12-04 from `main` at `d83bfa4`.
 
 ---
 
+## 2026-12-04: GB-05: Protocol, skills, rule map and README
+
+Merged as `0541ffb916`. Verified: test pass, audit pass, ws adapt claude-code --check pass. [Evidence](evidence/GB-05.md).
+
 ## 2026-12-04: GB-04: [gates] scope and verify can block
 
 Merged as `e37eac3188`. Verified: test pass. [Evidence](evidence/GB-04.md).

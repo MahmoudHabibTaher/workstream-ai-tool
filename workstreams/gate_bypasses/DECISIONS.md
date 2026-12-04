@@ -75,3 +75,11 @@ D-GATES and T10 say an empty `files` fails the gate; `docs` alone doesn't descri
 ## D015 (2026-12-04, GB-04): `validate_tasks` checks only open tasks for the new errors, and only a well-typed empty `verify`
 
 Done and deferred tasks with no `files` or `verify` stay valid, so turning `block` on doesn't break a finished queue; a malformed `verify` (not a list of strings) is already reported by the field checks, so the no-verify error isn't added on top. Rejected: checking every task. **Closed.**
+
+## D016 (2026-12-04, GB-05): The rule map's `new` rows are now checked like the others
+
+`tests/test_rule_map.py` matched only `subsonic`, `kotlin` and `both` rows, so the nine existing `new` rows, and the eight this task adds, were never checked against the code, skills or protocol they quote. Its pattern now takes `new` too, and all rows pass. The count checks per harness are unchanged. Rejected: labelling the new rules `both`, which would misstate where they came from. **Closed.**
+
+## D017 (2026-12-04, GB-05): The [gates] and `ws add` rules go in the task-schema rows and a note under the table, not a new protocol section
+
+The `files` and `verify` rows say what `[gates]` block does to each, and one paragraph under the table covers `ws add` and `ws seed <json>` (plan checks, todo only, `--because` on an approved queue, no cases or `expect` from `ws add`) and `ws update`'s allowed statuses. Rejected: a new section, which would grow every role that reads the protocol. **Closed.**

@@ -1,11 +1,13 @@
 # Session handoff
 
-**State:** 5/7 done on `main` at `e37eac3`, as of 2026-12-04.
+**State:** 6/7 done on `main` at `0541ffb`, as of 2026-12-04.
 
-**Just landed:** GB-04 (`e37eac3188`)
+**Just landed:** GB-05 (`0541ffb916`)
 
-**Next:** `ws claim --commit GB-05` (phase 4).
+**Next:** `ws claim --commit GB-07` (phase 5).
 
 **Gotchas:**
-- GB-04: - The installed `ws` is an editable install of the main checkout's `src`, which doesn't know `[gates]`. This branch's `.workstream/config.toml` sets it, so every `ws` command run against this worktree with the installed code fails with `unknown key(s): gates`. I ran `ws evidence new`, `ws verify`, `ws commit` and `ws evidence check` with `PYTHONPATH=<worktree>/src` so the branch's own code reads its config. Once this lands on main the main checkout's code reads it too; until then, any other worktree that merges main before GB-04 lands is unaffected, but anything reading this branch's config with older code fails.
-- `docs/` and `PROTOCOL.md` don't describe `[gates]` yet; that belongs to the docs work (GB-07 names the decision record).
+- GB-05: - The installed `ws` is an editable install of the main checkout, so `ws adapt claude-code --check` run by `ws verify` compared the generated copies with main's skill assets and failed with "stale". The first verify run recorded that failure. The rerun with `PYTHONPATH=<worktree>/src`, so the branch's own code reads its own assets, passed. Once this lands, main's assets match. GB-04 hit the same thing with `[gates]`.
+- `.github` holds only CI workflows here; no Copilot copies exist to refresh.
+- Left for GB-07, as earlier tasks noted: agent_adapters D007 and `docs/decisions/0008-agent-adapters.md:40` still describe the removed ancestry check, and the D-LANDED record should state the fast-forward limit (D005).
+- The rule map's kotlin row "Touching files a task didn't name warns, without blocking" stays as the default; the new row beside it says `[gates]` can make it block.
