@@ -592,13 +592,63 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-04T11:06:44Z",
       "baseCommit": "662e4a7701a77abecb873e120080e624e2dd138c",
       "claimedBy": "claude-run",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-04T11:23:53Z",
+      "commit": "e37eac31888154ff5638b0f1b42a69da0b2707ec",
+      "verification": {
+        "tree": "1f3ed08d55d2ed0fedd74ac1c380d46712ab9195",
+        "at": "2026-12-04T11:23:34Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_settle.BlockingGatesTests.test_c1_with_no_gates_section_a_file_outside_files_warns_and_lands"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_settle.BlockingGatesTests.test_c2_scope_block_stops_a_file_outside_files_and_names_it",
+              "tests.test_gates.ScopeGateTests.test_under_scope_block_both_gates_stop_a_path_outside_files"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_tasks.GatesValidateTests.test_c3_scope_block_reports_an_open_task_with_no_files"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_settle.BlockingGatesTests.test_c4_verify_block_stops_a_task_with_no_verify_and_validate_reports_it",
+              "tests.test_tasks.GatesValidateTests.test_c4_verify_block_reports_an_open_task_with_no_verify"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_config.FileTests.test_c5_a_gate_value_other_than_warn_or_block_fails_every_command"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

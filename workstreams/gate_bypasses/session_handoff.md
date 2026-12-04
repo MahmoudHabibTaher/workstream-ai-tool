@@ -1,15 +1,11 @@
 # Session handoff
 
-**State:** 4/7 done on `main` at `9096af5`, as of 2026-12-04.
+**State:** 5/7 done on `main` at `e37eac3`, as of 2026-12-04.
 
-**Just landed:** GB-03 (`21fca4d7ef`), GB-06 (`9096af5ba1`)
+**Just landed:** GB-04 (`e37eac3188`)
 
-**Open decisions:**
-- D004: C1 is proven with main moved on before the hand merge, because T4 accepts a record of the landed tree (waiting: GB-04, GB-05, GB-07)
-
-**Next:** `ws claim --commit GB-04` (phase 3).
+**Next:** `ws claim --commit GB-05` (phase 4).
 
 **Gotchas:**
-- GB-03: - `ws seed <json>` now refuses a task whose `verify` names a key not in `[commands]`, which it used to accept. Any skill or doc that seeds before setting `[commands]` would now fail. I did not check the skills for this.
-- `src/workstream/assets/skills/ws-coordinate/SKILL.md` (outside the expected files) said "`ws add`, then `ws decide`", which now fails on an approved queue. I reversed it to decide first, then `ws add --because <Dnnn>`. `PROTOCOL.md` and the docs don't yet mention `--because` or todo-only seeds; that belongs to the docs work.
-- GB-06: - `python3 -m unittest tests.test_evals` needs `PYTHONPATH=src` outside `make test`.
+- GB-04: - The installed `ws` is an editable install of the main checkout's `src`, which doesn't know `[gates]`. This branch's `.workstream/config.toml` sets it, so every `ws` command run against this worktree with the installed code fails with `unknown key(s): gates`. I ran `ws evidence new`, `ws verify`, `ws commit` and `ws evidence check` with `PYTHONPATH=<worktree>/src` so the branch's own code reads its config. Once this lands on main the main checkout's code reads it too; until then, any other worktree that merges main before GB-04 lands is unaffected, but anything reading this branch's config with older code fails.
+- `docs/` and `PROTOCOL.md` don't describe `[gates]` yet; that belongs to the docs work (GB-07 names the decision record).

@@ -63,3 +63,15 @@ The plan says the stub "gains a behaving stub and two misbehaving ones". `good` 
 Closes: D004.
 
 User kept T4: a task whose landed tree was verified is covered; a later unrelated break on main isn't that task's to answer for. Rejected: accepting only the checkout's tree, which reruns every landed task once main moves past it and contradicts T4. **Closed.**
+
+## D013 (2026-12-04, GB-04): `[gates]` rejects an unknown key, unlike `[verify]` or `[parallel]`
+
+`gates: unknown key(s): scop` is a config error, as `[baseline.<key>]` already does. A typo in the one section whose only job is turning a rule on would otherwise leave it silently at warn, which is what the module docstring says a typo must not do. Rejected: ignoring unknown keys as the older sections do. **Closed.**
+
+## D014 (2026-12-04, GB-04): Under `scope = "block"` the gate fails on empty `files` even when `docs` is set
+
+D-GATES and T10 say an empty `files` fails the gate; `docs` alone doesn't describe the expected diff (the `out_of_scope` docstring), so a task with only `docs` fails too. The detail reads `the task lists no files, which [gates] scope = "block" needs`. Rejected: accepting `docs` as a stand-in for `files`. **Closed.**
+
+## D015 (2026-12-04, GB-04): `validate_tasks` checks only open tasks for the new errors, and only a well-typed empty `verify`
+
+Done and deferred tasks with no `files` or `verify` stay valid, so turning `block` on doesn't break a finished queue; a malformed `verify` (not a list of strings) is already reported by the field checks, so the no-verify error isn't added on top. Rejected: checking every task. **Closed.**

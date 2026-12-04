@@ -6,6 +6,10 @@ Created 2026-12-04 from `main` at `d83bfa4`.
 
 ---
 
+## 2026-12-04: GB-04: [gates] scope and verify can block
+
+Merged as `e37eac3188`. Verified: test pass. [Evidence](evidence/GB-04.md).
+
 ## 2026-12-04: GB-03: ws add and JSON seed make the plan's task checks
 
 Merged as `21fca4d7ef`. Verified: test pass. [Evidence](evidence/GB-03.md).
