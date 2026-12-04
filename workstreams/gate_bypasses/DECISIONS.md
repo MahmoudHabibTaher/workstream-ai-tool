@@ -83,3 +83,11 @@ Done and deferred tasks with no `files` or `verify` stay valid, so turning `bloc
 ## D017 (2026-12-04, GB-05): The [gates] and `ws add` rules go in the task-schema rows and a note under the table, not a new protocol section
 
 The `files` and `verify` rows say what `[gates]` block does to each, and one paragraph under the table covers `ws add` and `ws seed <json>` (plan checks, todo only, `--because` on an approved queue, no cases or `expect` from `ws add`) and `ws update`'s allowed statuses. Rejected: a new section, which would grow every role that reads the protocol. **Closed.**
+
+## D018 (2026-12-04, GB-07): Step 3's unknown-`blockedBy` refusal is shown with `--because D001`
+
+On the approved queue the `--because` check comes first, so `ws add --blocked-by D-9` without it is refused for the missing decision. The blockedBy refusal appears once `--because D001` is given. Both refusals are quoted. Rejected: running that step on an unapproved queue, which isn't the plan's sample. **Closed.**
+
+## D019 (2026-12-04, GB-07): The before-and-after `ws validate` compare runs each version on its own tree
+
+e260d82's code can't read this repo's `[gates]` section ("unknown key(s): gates"), so it ran on e260d82's tree, and this branch's code on this branch's tree. Rejected: the old code on today's tree, which fails on config rather than on the queues. **Closed.**

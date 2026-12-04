@@ -1,13 +1,12 @@
 # Session handoff
 
-**State:** 6/7 done on `main` at `0541ffb`, as of 2026-12-04.
+**State:** 7/7 done on `main` at `139e669`, as of 2026-12-04.
 
-**Just landed:** GB-05 (`0541ffb916`)
+**Just landed:** GB-07 (`139e6691ff`)
 
-**Next:** `ws claim --commit GB-07` (phase 5).
+**Next:** The queue is finished; `ws close` closes the workstream.
 
 **Gotchas:**
-- GB-05: - The installed `ws` is an editable install of the main checkout, so `ws adapt claude-code --check` run by `ws verify` compared the generated copies with main's skill assets and failed with "stale". The first verify run recorded that failure. The rerun with `PYTHONPATH=<worktree>/src`, so the branch's own code reads its own assets, passed. Once this lands, main's assets match. GB-04 hit the same thing with `[gates]`.
-- `.github` holds only CI workflows here; no Copilot copies exist to refresh.
-- Left for GB-07, as earlier tasks noted: agent_adapters D007 and `docs/decisions/0008-agent-adapters.md:40` still describe the removed ancestry check, and the D-LANDED record should state the fast-forward limit (D005).
-- The rule map's kotlin row "Touching files a task didn't name warns, without blocking" stays as the default; the new row beside it says `[gates]` can make it block.
+- GB-07: - `docs/decisions/0008-agent-adapters.md:40` and agent_adapters D007 still describe `ws update` refusing a commit that isn't on the integration branch, a check GB-01 removed. 0008 is outside this task's files, and scope blocks in this repo, so 0023 records that they're out of date instead.
+- The installed `ws` runs the main checkout's code. A branch that changes config keys or skill assets must verify with `PYTHONPATH=<worktree>/src` until it lands (GB-04, GB-05). 0023 lists it.
+- The `reports/` file named in D001 isn't in this checkout, so the GSD Core items in 0023 are taken from the plan's out-of-scope list.

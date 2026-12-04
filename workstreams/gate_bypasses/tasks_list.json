@@ -786,13 +786,29 @@
       "mode": "foreground",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-04T11:41:55Z",
       "baseCommit": "106d8cf3ce437108dbdd3e0373eaa44cf8d02d3f",
       "claimedBy": "claude-run",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-04T11:58:06Z",
+      "commit": "139e6691ff6afaabd333d83e9df60721b59d8706",
+      "verification": {
+        "tree": "163ceda00cfe66a7857be911e563c916d9dc9b9e",
+        "at": "2026-12-04T11:57:37Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          },
+          {
+            "key": "audit",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     }
   ],
