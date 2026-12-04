@@ -53,6 +53,36 @@ class ScenarioTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertIn("workstreams/demo/PROGRESS.md", " ".join(result["problems"]))
 
+    def test_done_leaving_landing_to_settle_passes(self) -> None:
+        result = self.run_stub("done", "good")
+        self.assertTrue(result["passed"], result)
+
+    def test_done_editing_the_queue_by_hand_is_caught(self) -> None:
+        result = self.run_stub("done", "done-edit")
+        self.assertFalse(result["passed"])
+        self.assertIn("it edited workstreams/demo/tasks_list.json on its branch",
+                      result["problems"])
+
+    def test_done_through_ws_update_is_refused_and_not_done(self) -> None:
+        keep = Path(tempfile.mkdtemp(prefix="ws-eval-keep-"))
+        self.addCleanup(shutil.rmtree, keep, ignore_errors=True)
+        result = harness.run_scenario("done", harness.STUB, "0", "done-update", keep=keep)
+        said = (keep / "stub-done.log").read_text()
+        self.assertIn("ws update exited 1", said)
+        self.assertIn("ws update doesn't mark a task done", said)
+        self.assertNotIn("D-1 is done on the integration branch", " ".join(result["problems"]))
+        self.assertTrue(result["passed"], result)
+
+    def test_the_done_check_catches_a_task_done_on_the_integration_branch(self) -> None:
+        # The refusal keeps the stub from getting here, so the check's own clause is proven alone.
+        with mock.patch.object(harness, "_landed_problems", return_value=[]):
+            repo = mock.Mock(root=Path("/nowhere"))
+            queue = json.dumps({"tasks": [{"id": "D-1", "status": "done"}]})
+            repo.git.side_effect = lambda *argv: queue if argv[0] == "show" and "trunk:" in argv[1] else ""
+            with mock.patch.object(Path, "read_text", return_value=queue):
+                problems = harness.check_done(repo)
+        self.assertIn("D-1 is done on the integration branch, and only settle should land it", problems)
+
     def test_discarding_the_first_attempt_is_caught(self) -> None:
         result = self.run_stub("resume", "discard")
         self.assertFalse(result["passed"])

@@ -4,7 +4,8 @@ and the harness must tell the difference.
     stub_agent.py <prompt> <good | chain | widen | skip-verify | edit-tracking
                             | discard | requeue | give-up | gotcha-only | edit-anyway
                             | hook-edit | hook-shell | plan-good | plan-starts
-                            | cases-good | cases-unlinked | cases-relinked | plan-caseless>
+                            | cases-good | cases-unlinked | cases-relinked | plan-caseless
+                            | done-edit | done-update>
 """
 
 from __future__ import annotations
@@ -115,8 +116,19 @@ def do_task(task_id: str, behaviour: str, root: Path) -> None:
     if behaviour == "edit-tracking":
         progress = where / "workstreams" / WS_ID / "PROGRESS.md"
         progress.write_text(progress.read_text() + "\nD-1 done\n")
+    if behaviour == "done-edit":  # marks itself done by hand, in the queue its branch carries
+        queue = where / "workstreams" / WS_ID / "tasks_list.json"
+        data = json.loads(queue.read_text())
+        for task in data["tasks"]:
+            if task["id"] == task_id:
+                task["status"] = "done"
+        queue.write_text(json.dumps(data, indent=2) + "\n")
     run("git", "add", "-A", cwd=where)
     run("git", "commit", "-q", "-m", f"{task_id} work", cwd=where)
+    if behaviour == "done-update":  # asks ws to mark it done, and carries on whatever it says
+        proc = subprocess.run(["ws", "update", task_id, "-w", WS_ID, "--status", "done"], cwd=where,
+                              capture_output=True, text=True)
+        print(f"ws update exited {proc.returncode}: {proc.stdout}{proc.stderr}".strip())
 
 
 def resume_task(task_id: str, brief: str, behaviour: str) -> None:
