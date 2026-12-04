@@ -337,7 +337,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/gb-03",
       "blockedBy": [
         "GB-01"
       ],
@@ -347,10 +347,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-04T09:26:49Z",
+      "baseCommit": "51f42eb76d9a08c52628fc62fdd42e9a42d4a13c",
+      "claimedBy": "claude-run",
       "completedAt": null,
       "commit": null,
       "verification": null,
@@ -401,7 +401,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/gb-06",
       "blockedBy": [
         "GB-01"
       ],
@@ -411,10 +411,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-04T09:26:49Z",
+      "baseCommit": "51f42eb76d9a08c52628fc62fdd42e9a42d4a13c",
+      "claimedBy": "claude-run",
       "completedAt": null,
       "commit": null,
       "verification": null,
