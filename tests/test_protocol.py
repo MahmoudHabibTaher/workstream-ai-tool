@@ -241,7 +241,7 @@ class NewGateTests(WsTestCase):
         self.commit_all("config")
 
     def arrange(self, *tasks_: dict) -> None:
-        self.seed_ok(list(tasks_))
+        self.place(list(tasks_))  # some start blocked or in progress, which ws seed refuses
         self.commit_all("seeded")
 
     def test_a_batch_is_one_phase(self) -> None:

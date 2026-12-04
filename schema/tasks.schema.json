@@ -184,6 +184,13 @@
           "$ref": "#/$defs/strings",
           "description": "The open decisions (D ids) this task waits on; needsUserDecision is true while any is open."
         },
+        "addedBy": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The decision (a D id) that added this task to a queue seeded from an approved plan; `ws add` and `ws seed` record it from --because."
+        },
         "notes": {
           "type": "string"
         },

@@ -326,6 +326,8 @@ def render(project: Project, ws: dict, task: dict, rows: list[dict],
         parts += _resume_lines(project, ws, task, existing_evidence)
     if task.get("summary"):
         parts += ["", task["summary"]]
+    if task.get("addedBy"):
+        parts += ["", f"Added by {task['addedBy']}, after the plan was approved."]
     parts += ["", *_start_lines(project, ws, task), *_scope_lines(scope)]
     for label, field in (("Files you are expected to touch", "files"), ("Docs that bear on this (search them, as they may be long)", "docs"),
                          ("Needs", "requires")):

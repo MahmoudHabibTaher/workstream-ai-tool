@@ -61,6 +61,7 @@ TASK_FIELD_DEFAULTS = {
     "blockedBy": [],
     "needsUserDecision": False,
     "awaits": [],  # the open decisions this task waits on; seed derives needsUserDecision
+    "addedBy": None,  # the decision that added it to an approved queue (`ws add --because`)
     "notes": "",
     "mode": "background",
     "requires": [],
@@ -84,7 +85,8 @@ FIELD_TYPES = {
     "id": STR, "phase": INT, "priority": INT, "title": STR, "kind": STR,
     "findings": STR_LIST, "summary": STR, "files": STR_LIST, "docs": STR_LIST,
     "acceptance": ACCEPTANCE, "verify": STR_LIST, "branch": OPT_STR, "blockedBy": STR_LIST,
-    "needsUserDecision": BOOL, "awaits": STR_LIST, "notes": STR, "mode": STR, "requires": STR_LIST,
+    "needsUserDecision": BOOL, "awaits": STR_LIST, "addedBy": OPT_STR, "notes": STR, "mode": STR,
+    "requires": STR_LIST,
     "releaseImpact": OPT_STR, "status": STR, "startedAt": OPT_STR, "baseCommit": OPT_STR,
     "claimedBy": OPT_STR, "completedAt": OPT_STR, "commit": OPT_STR, "verification": OPT_OBJECT,
     "blockedReason": OPT_STR,
@@ -497,7 +499,8 @@ def validate_tasks(tasks: list[dict], repo_root: Path, config: Config,
     """Every integrity problem in a queue, as (errors, warnings).
 
     Errors: a missing or ill-typed field, a bad enum value, duplicate ids or priorities, an
-    unknown, self or cyclic blockedBy, a done task without a commit, and, on open tasks
+    unknown, self or cyclic blockedBy, a done task without a commit, addedBy naming a decision
+    not in `decision_ids`, and, on open tasks
     only, a missing releaseImpact (on a full workstream), a docs path that doesn't
     exist, a mode that requires contradicts, an unknown verify key, a verify that falls
     short of the task's kind, cases with no [cases] command, or awaits naming a decision not in `decision_ids` (the log's
@@ -521,6 +524,9 @@ def validate_tasks(tasks: list[dict], repo_root: Path, config: Config,
                 errors.append(f"{label}: blockedBy references unknown id {b!r}")
         if t.get("status") == "done" and not t.get("commit"):
             errors.append(f"{label}: done without a commit")
+        added_by = t.get("addedBy")
+        if decision_ids is not None and isinstance(added_by, str) and added_by not in decision_ids:
+            errors.append(f"{label}: addedBy {added_by}, which DECISIONS.md doesn't have")
         if t.get("status") not in OPEN_STATUSES:
             continue
         if tier == RELEASING_TIER and t.get("releaseImpact") is None:
@@ -577,11 +583,49 @@ def _entry_errors(tasks: list[dict], config: Config) -> list[str]:
 # --- writes -------------------------------------------------------------------------------
 
 
-def seed(path: Path, new_tasks: object, config: Config) -> int:
-    """Bulk-load task objects; all-or-nothing. Returns how many the queue now holds."""
+ADD_CASES_HINT = "ws add can't state cases: give the task as JSON to `ws seed <json>`"
+
+
+def logged_decisions(project, ws: dict) -> set[str]:
+    """The ids in the workstream's DECISIONS.md; none when it has no log."""
+    from workstream import decisions  # decisions imports this module
+    log = project.folder(ws) / "DECISIONS.md"
+    return {e["id"] for e in decisions.parse(log.read_text())} if log.exists() else set()
+
+
+def check_new(existing: list[dict], added: list[dict], project, ws: dict) -> list[str]:
+    """What adding `added` (normalized) to `existing` introduces, as errors: validate_tasks
+    errors the queue didn't have before, a new id without the workstream's prefix, a new task
+    missing_cases names on a tier in REQUIREMENT_TIERS, and a new task that isn't todo. An
+    error the queue already had is left alone, so an old problem doesn't block an addition."""
+    tier = ws.get("tier", "standard")
+    known = logged_decisions(project, ws)
+    before, _ = validate_tasks(existing, project.root, project.config, tier, known)
+    after, _ = validate_tasks(existing + added, project.root, project.config, tier, known)
+    old = set(before)
+    errors = [e for e in after if e not in old]
+    prefix = ws.get("taskPrefix")
+    for n, t in enumerate(added, len(existing)):
+        label = _label(t, n)
+        if prefix and not str(t.get("id", "")).startswith(prefix):
+            errors.append(f"{label}: lacks the prefix {prefix!r}")
+        if tier in REQUIREMENT_TIERS and missing_cases(t, project.config):
+            errors.append(missing_cases_message(t, label))
+        if t.get("status") != "todo":
+            errors.append(f"{label}: a new task must be todo, not {t.get('status')!r} "
+                          "(`ws claim` starts one, `ws settle` lands one)")
+    return errors
+
+
+def seed(path: Path, new_tasks: object, config: Config, *, project=None,
+         ws: dict | None = None, added_by: str | None = None) -> int:
+    """Bulk-load task objects; all-or-nothing. Returns how many the queue now holds. Given the
+    project and workstream, the tasks must also pass check_new and each records `added_by`."""
     data = load(path, config)
     if not isinstance(new_tasks, list) or not all(isinstance(t, dict) for t in new_tasks):
         raise WsError("seed must be a JSON array of task objects")
+    if added_by:
+        new_tasks = [{**t, "addedBy": added_by} for t in new_tasks]
     new_tasks = [normalize_task(t, config) for t in new_tasks]
     problems = _entry_errors(new_tasks, config)
     if problems:
@@ -590,6 +634,10 @@ def seed(path: Path, new_tasks: object, config: Config) -> int:
     for t in new_tasks:
         if t["id"] in existing:
             raise WsError(f"task id {t['id']!r} already present in {path}")
+    if project is not None:
+        problems = check_new(data["tasks"], new_tasks, project, ws or {})
+        if problems:
+            raise WsError("seed has task problems:\n" + "\n".join(f"  - {p}" for p in problems))
     data["tasks"].extend(new_tasks)
     problems = _duplicates(data["tasks"])
     if problems:
@@ -599,14 +647,21 @@ def seed(path: Path, new_tasks: object, config: Config) -> int:
     return len(data["tasks"])
 
 
-def add(path: Path, fields: dict, config: Config) -> dict:
+def add(path: Path, fields: dict, project, ws: dict, added_by: str | None = None) -> dict:
+    """Append one task, refused if check_new finds a problem it introduces."""
+    config = project.config
     data = load(path, config)
     if any(t["id"] == fields["id"] for t in data["tasks"]):
         raise WsError(f"task id {fields['id']!r} already exists")
     if any(t["priority"] == fields["priority"] for t in data["tasks"]):
         raise WsError(f"priority {fields['priority']} already used by another task")
-    task = normalize_task(fields, config)
+    task = normalize_task({**fields, "addedBy": added_by} if added_by else fields, config)
     problems = _entry_errors([task], config)
+    if problems:
+        raise WsError("\n".join(problems))
+    problems = check_new(data["tasks"], [task], project, ws)
+    if any(p.endswith(MISSING_CASES_SUFFIX) for p in problems):
+        problems.append(ADD_CASES_HINT)
     if problems:
         raise WsError("\n".join(problems))
     data["tasks"].append(task)

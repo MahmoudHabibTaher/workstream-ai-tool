@@ -301,7 +301,8 @@ def cmd_seed(args: argparse.Namespace) -> int:
             new_tasks = json.load(f)
     except (OSError, json.JSONDecodeError) as e:
         raise WsError(f"cannot read {args.seed_file}: {e}") from None
-    total = tasks.seed(path, new_tasks, project.config)
+    added_by = _added_by(project, ws, path, args.because, "ws seed <json>")
+    total = tasks.seed(path, new_tasks, project.config, project=project, ws=ws, added_by=added_by)
     print(f"seeded {len(new_tasks)} task(s) into {ws['id']} ({total} total)")
     for t in new_tasks:  # as written: a task that leaves out its status is a todo
         _print_tracking_warnings(tasks.normalize_task(t, project.config))
@@ -309,9 +310,31 @@ def cmd_seed(args: argparse.Namespace) -> int:
     return 0
 
 
+def _check_decision(project: Project, ws: dict, because: str) -> None:
+    """Refuse a --because naming a decision the workstream's DECISIONS.md doesn't have."""
+    if because not in tasks.logged_decisions(project, ws):
+        log = project.folder(ws) / "DECISIONS.md"
+        raise Refused(f"no decision {because} in {project.rel(log)}")
+
+
+def _added_by(project: Project, ws: dict, path: Path, because: str | None,
+              command: str) -> str | None:
+    """The decision new tasks record as addedBy. A standard or full queue seeded from an
+    approved plan needs one, since the plan no longer covers them; a lite workstream may have
+    no log, and a queue with no plan record has nothing approved to depart from."""
+    if because:
+        _check_decision(project, ws, because)
+        return because
+    approved = "plan" in tasks.read_raw(path)
+    if approved and ws.get("tier", "standard") in tasks.REQUIREMENT_TIERS:
+        raise Refused(f"{command} on a queue with an approved plan needs --because <Dnnn>, "
+                      "the decision that added the task; record it first")
+    return None
+
+
 def cmd_add(args: argparse.Namespace) -> int:
     project = _project(args)
-    _, path = _queue(project, args)
+    ws, path = _queue(project, args)
     fields = {
         "id": args.id, "phase": args.phase, "priority": args.priority, "title": args.title,
         "kind": args.kind or "", "findings": _split(args.findings), "summary": args.summary or "",
@@ -323,7 +346,8 @@ def cmd_add(args: argparse.Namespace) -> int:
     }
     if args.mode:
         fields["mode"] = args.mode
-    task = tasks.add(path, fields, project.config)
+    added_by = _added_by(project, ws, path, args.because, "ws add")
+    task = tasks.add(path, fields, project, ws, added_by)
     registry.sync(project)
     print(f"added {task['id']}")
     _print_tracking_warnings(task)
@@ -361,10 +385,7 @@ def _correct(project: Project, ws: dict, path: Path, args: argparse.Namespace, f
         raise Refused(f"--commit takes no hash with {flag}: it commits the queue")
     if not args.because:
         raise Refused(f"{flag} needs --because <Dnnn>, the decision that changed it")
-    log = project.folder(ws) / "DECISIONS.md"
-    known = {e["id"] for e in decisions.parse(log.read_text())} if log.exists() else set()
-    if args.because not in known:
-        raise Refused(f"no decision {args.because} in {project.rel(log)}")
+    _check_decision(project, ws, args.because)
     if not args.commit:
         change()
         print(f"updated {args.id}: {what}, {args.because}; commit it")
@@ -524,6 +545,8 @@ def _print_task(task: dict, all_tasks: list[dict], config) -> None:
                   else f"  {label}: {command or '(not in [commands])'}")
     if task.get("notes"):
         print(f"notes: {task['notes']}")
+    if task.get("addedBy"):
+        print(f"Added by {task['addedBy']}")
     claim = [f"{k}={task[k]}" for k in ("claimedBy", "baseCommit", "commit") if task.get(k)]
     if claim:
         print(" ".join(claim))
@@ -1247,6 +1270,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--approved-by", metavar="WHO",
                    help="who approved the plan; --from-plan needs it")
     p.add_argument("--force", action="store_true", help="overwrite a PLAN.md already written")
+    p.add_argument("--because", metavar="DNNN",
+                   help="the decision that added these tasks; needed on a standard or full "
+                        "queue seeded from an approved plan")
 
     p = command("add", cmd_add, "append a single task")
     p.add_argument("--id", required=True)
@@ -1264,6 +1290,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--blocked-by", help="comma-separated task ids")
     p.add_argument("--needs-user-decision", action="store_true")
     p.add_argument("--notes")
+    p.add_argument("--because", metavar="DNNN",
+                   help="the decision that added the task; needed on a standard or full queue "
+                        "seeded from an approved plan")
     _add_typed_arguments(p)
 
     p = command("update", cmd_update, "transition or annotate one task")

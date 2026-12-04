@@ -275,7 +275,7 @@ class ChangesTests(WsTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.new_ws()
-        self.seed_ok([task("T1", 10), task("T1.2", 20), task("T2", 30, status="done", commit="abc1234"),
+        self.place([task("T1", 10), task("T1.2", 20), task("T2", 30, status="done", commit="abc1234"),
                       task("T3", 40, status="deferred")])
         self.log = self.ws_dir / "alpha" / "DECISIONS.md"
 

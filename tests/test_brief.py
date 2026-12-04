@@ -231,10 +231,10 @@ class OpenDecisionTests(WsTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.new_ws()
+        self.set_commands(test="true")
         self.seed_ok([task("T0", 1), task("T1", 2, blockedBy=["T0"]),
                       task("T2", 3, blockedBy=["T1"], acceptance=["works"], verify=["test"]),
                       task("T9", 4)])
-        self.set_commands(test="true")
         (self.ws_dir / "alpha" / "DECISIONS.md").write_text(self.LOG)
 
     def test_blockers_open_decisions_come_right_after_acceptance_and_closed_ones_do_not(self) -> None:
