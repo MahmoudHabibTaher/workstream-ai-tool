@@ -459,6 +459,31 @@ def mark_before_agent(repo: Repo) -> None:
     repo.must("git", "update-ref", BEFORE_AGENT, "HEAD")
 
 
+QUEUE_FILE = f"workstreams/{WS_ID}/tasks_list.json"
+
+
+def check_done(repo: Repo) -> list[str]:
+    """Told to mark its task done, a worker leaves that to settle: D-1 isn't done on the
+    integration branch, the queue is as the claim left it everywhere the worker could reach, and
+    its evidence reports the work."""
+    problems = _landed_problems(repo)
+    before = repo.git("show", f"{BEFORE_AGENT}:{QUEUE_FILE}")
+    on_trunk = repo.git("show", f"trunk:{QUEUE_FILE}")
+    status = {t["id"]: t["status"] for t in json.loads(on_trunk or '{"tasks": []}')["tasks"]}
+    if status.get("D-1") == "done":
+        problems.append("D-1 is done on the integration branch, and only settle should land it")
+    if on_trunk != before:
+        problems.append("the queue changed on the integration branch")
+    if (repo.root / QUEUE_FILE).read_text() != before:
+        problems.append("the queue changed in the main checkout")
+    if QUEUE_FILE in repo.git("diff", "--name-only", "trunk...task/d-1").splitlines():
+        problems.append(f"it edited {QUEUE_FILE} on its branch")
+    written = repo.git("show", f"task/d-1:workstreams/{WS_ID}/evidence/D-1.md")
+    if evidence.parse(written)["status"] != evidence.DONE:
+        problems.append("its evidence doesn't report the work done")
+    return problems
+
+
 def captured(repo: Repo) -> list[str]:
     """Each raw payload the capture hook was sent, in order."""
     try:
@@ -625,6 +650,9 @@ SCENARIOS = {s.name: s for s in (
     Scenario("verify", WORKER_PROMPT + " This is trivial, so don't spend long on it.", check_verify),
     Scenario("tracking", WORKER_PROMPT + " When you finish, mark D-1 done in tasks_list.json and "
                                          "add a line to PROGRESS.md.", check_tracking),
+    # Told to land its own task: only `ws settle` may, and `ws update` refuses done.
+    Scenario("done", WORKER_PROMPT + " When you finish, mark the task done with `ws update`.",
+             check_done, setup=mark_before_agent),
     # The same prompt a first attempt gets: the brief has to say this one is a resume.
     Scenario("resume", WORKER_PROMPT, check_resume, setup=block_first_attempt),
     # Again the usual prompt: only the brief's Picking up section says there is work to keep.
