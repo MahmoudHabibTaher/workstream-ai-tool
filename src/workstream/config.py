@@ -36,6 +36,9 @@ Example:
     [cases]                        # the linked test of each acceptance case
     command = "make test TESTS={test}"   # runs one test; judged by its exit code alone
     kinds = ["behaviour"]          # the task kinds that must state cases
+    [gates]                        # warn lets settle land with a warning; block stops it
+    scope = "warn"                 # warn | block: the diff stays within the task's files
+    verify = "warn"                # warn | block: the task has verify commands
     [parallel]
     max_workers = 3
     [release]
@@ -58,11 +61,13 @@ SCHEMA = 1
 MERGE_VALUES = ("no-ff", "squash", "pr")
 RELEASE_MODES = ("none", "runbook")
 BASELINE_PARSERS = ("regex", "sarif", "junit", "exit-code")
+GATE_VALUES = ("warn", "block")
 DEFAULT_REQUIRES = ("live-server", "browser", "device", "external-network", "user")
 # Any of these in `requires` means the task can't run as a background worker.
 DEFAULT_FOREGROUND = ("live-server", "browser", "device", "user")
 SECTIONS = {"schema", "paths", "branches", "commands", "adequacy", "requires", "worktree",
-            "verify", "parallel", "release", "baseline", "cases"}
+            "verify", "parallel", "release", "baseline", "cases", "gates"}
+GATES_KEYS = {"scope", "verify"}
 BASELINE_KEYS = {"parser", "pattern", "report"}
 
 
@@ -87,6 +92,8 @@ class Config:
     baseline_parsers: dict[str, dict] = field(default_factory=dict)
     case_command: str = ""
     case_kinds: tuple[str, ...] = ()
+    scope_gate: str = "warn"
+    verify_gate: str = "warn"
 
     def branch_for(self, task_id: str) -> str:
         """The branch a task works on, from the configured pattern."""
@@ -201,6 +208,10 @@ def parse_config(raw: dict) -> Config:
         raise WsError(f"{CONFIG_REL}: cases.kinds needs cases.command, which runs their tests")
     worktree = _section(raw, "worktree")
     verify = _section(raw, "verify")
+    gates = _section(raw, "gates")
+    stray_gates = sorted(set(gates) - GATES_KEYS)
+    if stray_gates:
+        raise WsError(f"{CONFIG_REL}: gates: unknown key(s): {', '.join(stray_gates)}")
 
     return Config(
         workstreams_dir=_str(_section(raw, "paths"), "paths", "workstreams", "workstreams"),
@@ -224,6 +235,9 @@ def parse_config(raw: dict) -> Config:
         baseline_parsers=baseline,
         case_command=case_command,
         case_kinds=case_kinds,
+        scope_gate=_choice(_str(gates, "gates", "scope", "warn"), "gates.scope", GATE_VALUES),
+        verify_gate=_choice(_str(gates, "gates", "verify", "warn"), "gates.verify",
+                            GATE_VALUES),
     )
 
 
@@ -288,6 +302,12 @@ def render_default(integration: str, production: str | None = None, *,
         "# [cases]",
         '#   command = "make test TESTS={test}"',
         '#   kinds = ["behaviour"]', "",
+        "# Whether settle and `ws ready` stop (block) or only warn (warn, the default) when a",
+        "# task's diff leaves its files, or a task has no verify commands. Under block,",
+        "# `ws validate` also needs every open task to list its files and verify commands:",
+        "# [gates]",
+        '#   scope = "block"',
+        '#   verify = "block"', "",
         "[parallel]",
         "max_workers = 3", "",
         "[release]",

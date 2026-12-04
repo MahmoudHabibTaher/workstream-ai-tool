@@ -114,6 +114,16 @@ class ActiveKeyTests(AdoptCase):
         self.assertEqual(len(self.known()["lint"]["findings"]), 1)
 
 
+class GatesSectionTests(AdoptCase):
+    def test_init_writes_gates_commented_out_so_both_warn(self) -> None:
+        self.cargo()
+        self.init()
+        text = self.config_text()
+        self.assertIn('# [gates]\n#   scope = "block"\n#   verify = "block"\n', text)
+        self.assertNotIn("\n[gates]", text)
+        self.assertEqual((self.config().scope_gate, self.config().verify_gate), ("warn", "warn"))
+
+
 class InactiveKeyTests(AdoptCase):
     def test_a_failing_test_is_a_comment_with_the_reason(self) -> None:
         self.cargo(test=101)

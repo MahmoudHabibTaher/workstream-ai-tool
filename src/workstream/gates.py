@@ -75,10 +75,16 @@ def out_of_scope(paths: list[str], files: list[str], docs: list[str],
     return [p for p in paths if p != own_evidence and not named(p)]
 
 
-def _scope_gate(extra: list[str], note: str = "") -> dict:
+def _scope_gate(task: dict, extra: list[str], config: Config, note: str = "") -> dict:
+    """Warns by default. Under `[gates] scope = "block"` it stops the landing, and a task with
+    no `files` fails it, since `out_of_scope` can't check a list that isn't there."""
+    block = config.scope_gate == "block"
+    if block and not task.get("files"):
+        return gate("the diff stays within the task's files", False,
+                    "the task lists no files, which [gates] scope = \"block\" needs")
     detail = f"files outside the task's list: {', '.join(extra[:8])}" if extra else ""
     return gate("the diff stays within the task's files", not extra, _noted(detail, note),
-                blocking=False)
+                blocking=block)
 
 
 def _noted(detail: str, note: str) -> str:
@@ -99,6 +105,9 @@ def verification_gates(project: Project, ws: dict, task: dict, trees: set[str],
     case passed with the tests this evidence text links."""
     labels = [label for label, _ in tasks.verify_commands(task, project.config)]
     if not labels:
+        if project.config.verify_gate == "block":
+            return [gate("verify commands passed", False,
+                         "this task has none, which [gates] verify = \"block\" needs")]
         return [gate("verify commands passed", True, "this task has none", blocking=False)]
     run = verify.load_run(project, ws["id"], task["id"])
     if run is None:
@@ -151,7 +160,7 @@ def settle_gates(project: Project, ws: dict, task: dict, rev: str, *, text: str 
     out.append(gate("the branch leaves tracking files alone", not bad,
                     _noted(", ".join(bad[:8]), note)))
     extra = out_of_scope(paths, task.get("files", []), task.get("docs", []), own)
-    out.append(_scope_gate(extra, note))
+    out.append(_scope_gate(task, extra, config, note))
     return out
 
 
@@ -175,5 +184,5 @@ def ready_gates(project: Project, ws: dict, task: dict, folders: list[str]) -> l
     bad = tracking_violations(paths, project.rel(project.registry_path), folders, own)
     out.append(gate("tracking files are untouched", not bad, ", ".join(sorted(set(bad))[:8])))
     extra = out_of_scope(sorted(set(paths)), task.get("files", []), task.get("docs", []), own)
-    out.append(_scope_gate(extra))
+    out.append(_scope_gate(task, extra, project.config))
     return out

@@ -1674,6 +1674,62 @@ class ValidateTests(WsTestCase):
         )
 
 
+class GatesValidateTests(WsTestCase):
+    """[gates] set to block makes validate report, on open tasks, what settle would stop on."""
+
+    NO_FILES = 'X-01: lists no files, which [gates] scope = "block" needs'
+    NO_VERIFY = 'X-01: has no verify commands, which [gates] verify = "block" needs'
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.new_ws()
+        self.set_commands(test="true")
+
+    def validate(self, row: dict) -> tuple[int, str]:
+        self.write_queue([row])
+        code, out, err = self.ws("validate", "-w", "alpha")
+        return code, out + err
+
+    def test_c3_scope_block_reports_an_open_task_with_no_files(self) -> None:
+        self.append_config('[gates]\nscope = "block"\n')
+        row = task("X-01", 10, status="todo", verify=["test"])
+        code, out = self.validate(row)
+        self.assertEqual(code, 1, out)
+        self.assertIn(self.NO_FILES, out)
+        self.assertNotIn("verify commands", out)
+        code, out = self.validate({**row, "files": ["a.txt"]})
+        self.assertNotIn(self.NO_FILES, out)
+
+    def test_c4_verify_block_reports_an_open_task_with_no_verify(self) -> None:
+        self.append_config('[gates]\nverify = "block"\n')
+        code, out = self.validate(task("X-01", 10, status="todo"))
+        self.assertEqual(code, 1, out)
+        self.assertIn(self.NO_VERIFY, out)
+        self.assertNotIn("lists no files", out)
+        code, out = self.validate(task("X-01", 10, status="todo", verify=["test"]))
+        self.assertEqual(code, 0, out)
+
+    def test_warn_is_the_default_and_says_nothing(self) -> None:
+        for gates in ("", '[gates]\nscope = "warn"\nverify = "warn"\n'):
+            with self.subTest(gates=gates):
+                self.append_config(gates)
+                code, out = self.validate(task("X-01", 10, status="todo"))
+                self.assertEqual(code, 0, out)
+                self.assertNotIn("[gates]", out)
+
+    def test_a_finished_task_is_left_alone(self) -> None:
+        self.append_config('[gates]\nscope = "block"\nverify = "block"\n')
+        code, out = self.validate(task("X-01", 10, status="deferred"))
+        self.assertEqual(code, 0, out)
+
+    def test_seed_refuses_what_validate_would_report(self) -> None:
+        self.append_config('[gates]\nscope = "block"\nverify = "block"\n')
+        code, out, err = self.seed([task("X-01", 10)])
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("lists no files", out + err)
+        self.assertIn("has no verify commands", out + err)
+
+
 class TrackingFileWarningTests(WsTestCase):
     NAMING = "the handoff in session_handoff.md says so"
     PLAN = ("# Thing: plan\n\n### R1: it says so\n\n```json ws-tasks\n"

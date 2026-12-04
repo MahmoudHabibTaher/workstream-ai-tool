@@ -443,6 +443,18 @@ def _verify_errors(task: dict, label: str, config: Config) -> list[str]:
     return errors
 
 
+def _gate_errors(task: dict, label: str, config: Config) -> list[str]:
+    """What a blocking [gates] setting would stop at settle, reported early: an open task with
+    no `files` under scope = "block", or no verify commands under verify = "block"."""
+    errors = []
+    if config.scope_gate == "block" and not task.get("files"):
+        errors.append(f'{label}: lists no files, which [gates] scope = "block" needs')
+    verify = task.get("verify", [])
+    if config.verify_gate == "block" and is_type(verify, STR_LIST) and not verify:
+        errors.append(f'{label}: has no verify commands, which [gates] verify = "block" needs')
+    return errors
+
+
 def _short_env_prefix(command: str) -> list[str]:
     """The variables a command sets for its first step only: `A=1 a && b` leaves b without A."""
     unquoted = SHELL_QUOTED_RE.sub("Q", command)
@@ -503,7 +515,8 @@ def validate_tasks(tasks: list[dict], repo_root: Path, config: Config,
     not in `decision_ids`, and, on open tasks
     only, a missing releaseImpact (on a full workstream), a docs path that doesn't
     exist, a mode that requires contradicts, an unknown verify key, a verify that falls
-    short of the task's kind, cases with no [cases] command, or awaits naming a decision not in `decision_ids` (the log's
+    short of the task's kind, no files or no verify commands where [gates] makes that gate
+    block, cases with no [cases] command, or awaits naming a decision not in `decision_ids` (the log's
     ids; None skips the check). Warnings: an open task's needsUserDecision with nothing in
     awaits, a files path missing on an open task (it may be one the task creates), an open task's verify command whose leading VAR=x stops at its first
     step, an open task's acceptance item naming a tracking file, an open task
@@ -539,6 +552,7 @@ def validate_tasks(tasks: list[dict], repo_root: Path, config: Config,
             errors.append(f"{label}: requires {forcing} but mode is "
                           f"{t.get('mode', 'background')!r}; it must be 'foreground'")
         errors += _verify_errors(t, label, config)
+        errors += _gate_errors(t, label, config)
         if is_type(t.get("acceptance", []), ACCEPTANCE) and cases(t) and not config.case_command:
             errors.append(f"{label}: has cases but the project has no [cases] command")
         if tier in REQUIREMENT_TIERS and missing_cases(t, config):

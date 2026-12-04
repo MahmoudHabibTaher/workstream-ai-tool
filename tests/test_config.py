@@ -75,12 +75,32 @@ class ParseTests(unittest.TestCase):
             ({"cases": {"command": "run {test}", "kinds": "behaviour"}},
              "cases.kinds must be a list of strings"),
             ({"baseline": {"lint": "regex"}}, "baseline.lint must be a table"),
+            ({"gates": {"verify": "strict"}}, "gates.verify must be one of warn, block"),
+            ({"gates": {"scope": True}}, "gates.scope must be a string"),
+            ({"gates": {"scop": "block"}}, "gates: unknown key(s): scop"),
+            ({"gates": "block"}, "[gates] must be a table"),
         ]
         for raw, message in cases:
             with self.subTest(raw=raw):
                 with self.assertRaises(WsError) as caught:
                     parse_config(raw)
                 self.assertIn(message, str(caught.exception))
+
+    def test_gates_warn_unless_the_project_says_block(self) -> None:
+        self.assertEqual((Config().scope_gate, Config().verify_gate), ("warn", "warn"))
+        config = parse_config({"gates": {"scope": "block"}})
+        self.assertEqual((config.scope_gate, config.verify_gate), ("block", "warn"))
+        config = parse_config({"gates": {"scope": "warn", "verify": "block"}})
+        self.assertEqual((config.scope_gate, config.verify_gate), ("warn", "block"))
+
+    def test_the_default_files_gates_example_is_commented_and_valid(self) -> None:
+        text = render_default("trunk")
+        config = parse_config(tomllib.loads(text))
+        self.assertEqual((config.scope_gate, config.verify_gate), ("warn", "warn"))
+        example = text[text.index("# [gates]"):].split("\n\n", 1)[0]
+        raw = tomllib.loads(example.replace("# ", "").replace("#", ""))
+        config = parse_config(raw)
+        self.assertEqual((config.scope_gate, config.verify_gate), ("block", "block"))
 
     def test_the_default_file_parses(self) -> None:
         config = parse_config(tomllib.loads(render_default("trunk")))
@@ -100,6 +120,16 @@ class FileTests(WsTestCase):
     def test_a_syntax_error_is_an_error_not_a_traceback(self) -> None:
         (self.root / ".workstream/config.toml").write_text("not = = toml")
         self.assertIn(".workstream/config.toml", self.fails("list"))
+
+    def test_c5_a_gate_value_other_than_warn_or_block_fails_every_command(self) -> None:
+        self.new_ws()
+        self.append_config('\n[gates]\nscope = "strict"\n')
+        for argv in (["list"], ["validate"], ["status"], ["next", "-w", "alpha"],
+                     ["settle", "T1", "-w", "alpha"], ["doctor"]):
+            with self.subTest(argv=argv):
+                out = self.fails(*argv)
+                self.assertIn(".workstream/config.toml: gates.scope must be one of warn, block, "
+                              "got 'strict'", out)
 
 
 if __name__ == "__main__":

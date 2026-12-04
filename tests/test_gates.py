@@ -63,6 +63,36 @@ class ScopeGateTests(SettleTestCase):
             with self.subTest(name):
                 self.assertTrue(found["ok"], found["detail"])
 
+    def blocking(self) -> None:
+        self.append_config('[gates]\nscope = "block"\n')
+        self.commit_all("scope blocks")
+
+    def test_under_scope_block_both_gates_stop_a_path_outside_files(self) -> None:
+        self.blocking()
+        where = self.worked({"a.txt": "x\n", "b.txt": "y\n"}, files=["a.txt"])
+        for name, found in self.scope_gates(where).items():
+            with self.subTest(name):
+                self.assertFalse(found["ok"])
+                self.assertTrue(found["blocking"])
+                self.assertEqual(found["detail"], "files outside the task's list: b.txt")
+
+    def test_under_scope_block_empty_files_fails_both_gates(self) -> None:
+        where = self.worked({"b.txt": "y\n"}, docs=["guide.md"])
+        self.blocking()
+        self.git_at(where, "merge", "-q", "main")
+        for name, found in self.scope_gates(where).items():
+            with self.subTest(name):
+                self.assertFalse(found["ok"])
+                self.assertTrue(found["blocking"])
+                self.assertIn("lists no files", found["detail"])
+
+    def test_under_scope_block_a_diff_within_files_passes(self) -> None:
+        self.blocking()
+        where = self.worked({"a.txt": "x\n"}, files=["a.txt"])
+        for name, found in self.scope_gates(where).items():
+            with self.subTest(name):
+                self.assertTrue(found["ok"], found["detail"])
+
     def test_the_settle_output_stays_quiet_about_a_named_doc(self) -> None:
         self.worked({"a.txt": "x\n", "guide.md": EDITED}, files=["a.txt"], docs=["guide.md"])
         self.assertNotIn("the diff stays within", self.ok("settle", "T1"))
