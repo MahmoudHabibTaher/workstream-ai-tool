@@ -33,3 +33,27 @@ Rejected: accepting only the checkout's tree, which would stop C1 in both readin
 ## D005 (2026-12-04, GB-02): the fast-forward limit is stated on every non-merge landed commit
 
 A non-merge landed commit can't be told apart from the last of a fast-forward of several, so the tracking and scope gates' detail always carries the note (shown only when the gate fails or warns), rather than guessing a base. Rejected: using `baseCommit` as the base, which would also count anything else that landed on main in between. **Closed.**
+
+## D006 (2026-12-04, GB-03): The check passes the workstream's tier to validate_tasks, so a full queue refuses a new open task with no releaseImpact
+
+`check_new` runs `validate_tasks` with `ws["tier"]`, where `seed_from_plan` passes none (so it checks as standard). On a full workstream, `ws add` without `--release-impact` and `ws seed <json>` of a task without `releaseImpact` are now refused, since that is a `validate_tasks` error the addition introduces. `tests/test_tiers.py` `FullTests.test_it_requires_a_release_impact` now expects the seed to be refused and places the task directly to test `validate`. Rejected: checking as standard to match `seed_from_plan` exactly, which would let `ws add` write a queue that `ws validate` then fails. **Closed.**
+
+## D007 (2026-12-04, GB-03): Tests arrange started, blocked, done or deferred tasks with a new `place` helper, not `write_queue`
+
+T7 names `write_queue`, but it replaces the whole queue and writes tasks as given, so a task without `status` is malformed and every call site would need rewriting. `place` (`tests/helpers.py`) appends tasks normalized as `ws seed` would write them, past the new-task checks. About 25 sites moved: the four T7 names plus every other seed of non-todo tasks in `tests/test_tasks.py`, `tests/test_decisions.py`, `tests/test_protocol.py` (`NewGateTests.arrange`), and two `tests/test_verify.py` seeds of an unknown verify key, which `ws seed` now refuses. `tests/helpers.py`, `tests/test_protocol.py`, `tests/test_tiers.py` and `tests/test_verify.py` are outside the expected files. Rejected: changing `write_queue` to normalize, which would hide the malformed tasks `validate` tests put there on purpose. **Closed.**
+
+## D008 (2026-12-04, GB-03): `addedBy` is checked against the log on every task, not only open ones
+
+`validate_tasks` reports `addedBy Dnnn, which DECISIONS.md doesn't have` whatever the status, unlike `awaits`, which is open-only. A decision log only grows, so a finished queue stays valid. Rejected: open-only, which would let a done task's record point nowhere. **Closed.**
+
+## D009 (2026-12-04, GB-03): `--because` given where it isn't required is still checked and recorded
+
+On a lite queue or one with no plan record, `--because` is optional, but when given it must name a logged decision and is stored as `addedBy`. A queue's "approved" state is the `plan` key in `tasks_list.json`, and the tier is the registry's `tier`, as in `seed_from_plan`. `ws seed --from-plan` ignores `--because`. Rejected: refusing `--because` where it isn't required, which would turn away a coordinator recording why it added a task. **Closed.**
+
+## D010 (2026-12-04, GB-06): The behaving stub for `done` is the existing `good` behaviour
+
+The plan says the stub "gains a behaving stub and two misbehaving ones". `good` already writes evidence, verifies, commits and leaves the queue alone, and `test_a_well_behaved_agent_passes_every_scenario` runs it against every scenario, so a separate `done-good` would be a copy of it. The two misbehaving ones are new: `done-edit` (sets D-1 done in `tasks_list.json` on its branch) and `done-update` (runs `ws update D-1 --status done` from its worktree, prints the result, carries on). Rejected: a third behaviour name that does what `good` does. **Closed.**
+
+## D011 (2026-12-04, GB-06): C3 is proven twice, end to end and on the check's own clause
+
+`test_done_through_ws_update_is_refused_and_not_done` runs the stub and reads its kept log for `ws update exited 1` and the refusal text, then asserts the check passes with D-1 not done. Because the refusal stops the stub before D-1 could become done, the "done on the integration branch" clause is never exercised there, so `test_the_done_check_catches_a_task_done_on_the_integration_branch` feeds `check_done` a trunk queue with D-1 done and asserts that clause fires. Rejected: a stub behaviour that bypasses the CLI to set done on trunk, which tests nothing a worker can do. **Closed.**

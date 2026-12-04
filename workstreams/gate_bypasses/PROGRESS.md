@@ -6,6 +6,14 @@ Created 2026-12-04 from `main` at `d83bfa4`.
 
 ---
 
+## 2026-12-04: GB-03: ws add and JSON seed make the plan's task checks
+
+Merged as `21fca4d7ef`. Verified: test pass. [Evidence](evidence/GB-03.md).
+
+## 2026-12-04: GB-06: done eval scenario
+
+Merged as `9096af5ba1`. Verified: test pass. [Evidence](evidence/GB-06.md).
+
 ## 2026-12-04: GB-01: ws update refuses done and in-progress
 
 Merged as `8ffbe4d594`. Verified: test pass, make test-vscode pass, make test-jetbrains pass. [Evidence](evidence/GB-01.md).

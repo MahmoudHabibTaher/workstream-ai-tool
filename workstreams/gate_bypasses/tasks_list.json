@@ -347,13 +347,75 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-04T09:26:49Z",
       "baseCommit": "51f42eb76d9a08c52628fc62fdd42e9a42d4a13c",
       "claimedBy": "claude-run",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-04T10:11:29Z",
+      "commit": "21fca4d7ef15439415a8bebaa4bbcddd2ac2ac4f",
+      "verification": {
+        "tree": "b95a101e2480ca0ee391651f9bc8fd944eab3432",
+        "at": "2026-12-04T10:03:41Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_tasks.NewTaskChecksTests.test_add_refuses_a_blocked_by_naming_no_task"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_tasks.NewTaskChecksTests.test_seed_refuses_a_done_task_even_with_a_commit"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_tasks.NewTaskChecksTests.test_add_of_a_behaviour_task_without_cases_points_to_seed"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_tasks.NewTaskChecksTests.test_an_old_error_does_not_block_a_valid_add"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_cli.AddedByTests.test_add_without_because_is_refused_naming_it"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C6",
+            "tests": [
+              "tests.test_cli.AddedByTests.test_add_with_because_records_it_and_show_prints_it"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C7",
+            "tests": [
+              "tests.test_cli.AddedByTests.test_a_queue_with_no_plan_record_seeds_without_because"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
@@ -411,13 +473,48 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-04T09:26:49Z",
       "baseCommit": "51f42eb76d9a08c52628fc62fdd42e9a42d4a13c",
       "claimedBy": "claude-run",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-04T10:11:29Z",
+      "commit": "9096af5ba17378a7a780772bb1a52f528e49f5dd",
+      "verification": {
+        "tree": "e6e531a6a9d419dc94292a70327a09bce57c5cd2",
+        "at": "2026-12-04T10:11:29Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_done_leaving_landing_to_settle_passes"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_done_editing_the_queue_by_hand_is_caught"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_done_through_ws_update_is_refused_and_not_done",
+              "tests.test_evals.ScenarioTests.test_the_done_check_catches_a_task_done_on_the_integration_branch"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
