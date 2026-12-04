@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-12-02",
+  "updated": "2026-12-04",
   "workstreams": [
     {
       "id": "project_adaptation",
@@ -545,6 +545,29 @@
         "commit": "b8b99669a4d8c58b23fcbfbcf25b381daf420dd7",
         "pruned": false
       }
+    },
+    {
+      "id": "gate_bypasses",
+      "title": "Gate bypasses",
+      "summary": "ws update, ws add, JSON seed and landed work can no longer walk round settle's gates, and a project can make scope and missing verify block.",
+      "status": "planned",
+      "taskPrefix": "GB",
+      "path": "workstreams/gate_bypasses",
+      "tier": "standard",
+      "created": "2026-12-04",
+      "startedAt": null,
+      "completedAt": null,
+      "baseCommit": "d83bfa4",
+      "dependsOn": [],
+      "progress": {
+        "total": 7,
+        "todo": 7,
+        "in-progress": 0,
+        "blocked": 0,
+        "done": 0,
+        "deferred": 0
+      },
+      "notes": ""
     }
   ]
 }

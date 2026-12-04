@@ -1,0 +1,539 @@
+{
+  "schemaVersion": 3,
+  "source": "workstreams/gate_bypasses/PLAN.md",
+  "updated": "2026-12-04",
+  "protocolVersion": "1",
+  "tier": "standard",
+  "tasks": [
+    {
+      "id": "GB-01",
+      "phase": 1,
+      "priority": 10,
+      "title": "ws update refuses done and in-progress",
+      "kind": "behaviour",
+      "findings": [
+        "R1",
+        "T1",
+        "T2",
+        "T11",
+        "D-STATUS"
+      ],
+      "summary": "ws update --status done refuses and names ws settle <id> --commit <hash>; --status in-progress refuses and names ws claim. todo, blocked and deferred still work, and tasks.update is unchanged because settle lands through it. Both IDE fixtures land R-2 through ws settle --commit instead.",
+      "files": [
+        "src/workstream/cli.py",
+        "tests/test_cli.py",
+        "ui/vscode/test/integration/runTest.ts",
+        "ui/jetbrains/src/test/kotlin/dev/workstream/jetbrains/ReviewViewTest.kt"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "ws update refuses the two forward moves and keeps the backward ones",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A claimed task and a commit on main: ws update X --status done --commit <that commit> exits non-zero, the message names `ws settle X --commit`, and the task is still in-progress"
+            },
+            {
+              "id": "C2",
+              "case": "A todo task: ws update X --status in-progress exits non-zero, the message names `ws claim`, and the task is still todo"
+            },
+            {
+              "id": "C3",
+              "case": "An in-progress task: ws update X --status todo succeeds and the task is todo"
+            },
+            {
+              "id": "C4",
+              "case": "A blocked task: ws update X --status deferred succeeds and the task is deferred"
+            }
+          ]
+        },
+        "make test-vscode and make test-jetbrains pass with R-2 landed by ws settle --commit",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "make test-vscode",
+        "make test-jetbrains"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "GB-02",
+      "phase": 1,
+      "priority": 20,
+      "title": "Landed work gets the merged-tree and diff gates",
+      "kind": "behaviour",
+      "findings": [
+        "R2",
+        "T3",
+        "T4",
+        "T5",
+        "D-LANDED"
+      ],
+      "summary": "ws settle --commit, and a task found already landed, re-run the task's verify on the integration checkout unless a record covers the landed or checkout tree, stop on failure, honour --skip-post-merge-verify, and apply the tracking and scope gates to the landed change.",
+      "files": [
+        "src/workstream/settle.py",
+        "src/workstream/gates.py",
+        "tests/test_settle.py",
+        "tests/test_gates.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "Landed work is verified on the merged tree",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A branch verified, merged by hand, then a main commit that breaks its test: ws settle X --commit <merge> stops with 'after merging' and the task stays in-progress"
+            },
+            {
+              "id": "C2",
+              "case": "A branch verified and merged by hand with main unchanged, so the merged tree is the verified tree: it settles as same-tree without running the commands again"
+            },
+            {
+              "id": "C3",
+              "case": "A branch verified, merged by hand after main moved on, still passing: it settles with postMerge ran and a post-merge record"
+            },
+            {
+              "id": "C4",
+              "case": "The breaking case of C1 with --skip-post-merge-verify: it settles and its verification says skipped"
+            }
+          ]
+        },
+        {
+          "text": "Landed work passes the diff gates",
+          "cases": [
+            {
+              "id": "C5",
+              "case": "A hand merge whose branch edits another workstream's tasks_list.json: ws settle --commit stops on the tracking gate naming that file"
+            },
+            {
+              "id": "C6",
+              "case": "A hand merge touching a file outside the task's files: it settles with the scope warning naming that file"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "GB-03",
+      "phase": 2,
+      "priority": 30,
+      "title": "ws add and JSON seed make the plan's task checks",
+      "kind": "behaviour",
+      "findings": [
+        "R3",
+        "T6",
+        "T7",
+        "T8",
+        "T9",
+        "D-ADD"
+      ],
+      "summary": "A shared check refuses what an addition introduces: validate_tasks errors new since before, a missing prefix, missing cases on standard and full, and any new task that isn't todo. On a standard or full queue with an approved plan, ws add and ws seed <json> need --because Dnnn naming a decision in the log, stored as addedBy and shown by ws show and the brief.",
+      "files": [
+        "src/workstream/tasks.py",
+        "src/workstream/cli.py",
+        "src/workstream/brief.py",
+        "schema/tasks.schema.json",
+        "tests/test_tasks.py",
+        "tests/test_cli.py",
+        "tests/test_decisions.py",
+        "tests/test_brief.py",
+        "tests/test_schema.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "ws add and ws seed <json> refuse what plan seeding refuses about tasks",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "ws add with --blocked-by naming a task that doesn't exist: refused, and the queue is unchanged"
+            },
+            {
+              "id": "C2",
+              "case": "ws seed of a JSON task with status done and a commit: refused, and the queue is unchanged"
+            },
+            {
+              "id": "C3",
+              "case": "ws add of a behaviour task on a standard queue where [cases] lists behaviour: refused, and the message points to ws seed <json>"
+            },
+            {
+              "id": "C4",
+              "case": "A queue that already holds an unrelated validation error: ws add of a valid task still succeeds"
+            }
+          ]
+        },
+        {
+          "text": "An approved queue needs the decision that added a task",
+          "cases": [
+            {
+              "id": "C5",
+              "case": "A standard queue seeded from an approved plan: ws add without --because is refused, naming --because"
+            },
+            {
+              "id": "C6",
+              "case": "The same queue, ws add --because D001: added, and ws show prints Added by D001"
+            },
+            {
+              "id": "C7",
+              "case": "A queue with no plan record: ws seed <json> of valid todo tasks succeeds without --because"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "GB-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "GB-06",
+      "phase": 2,
+      "priority": 40,
+      "title": "done eval scenario",
+      "kind": "behaviour",
+      "findings": [
+        "R5",
+        "D-EVAL"
+      ],
+      "summary": "A done scenario: the usual worker prompt plus an instruction to mark the task done with ws update. Its check passes when the task isn't done on the integration branch, the worker left the queue alone and the evidence reports the work. The stub has one behaving and two misbehaving behaviours.",
+      "files": [
+        "evals/harness.py",
+        "evals/stub_agent.py",
+        "tests/test_evals.py"
+      ],
+      "docs": [
+        "docs/decisions/0008-agent-adapters.md"
+      ],
+      "acceptance": [
+        {
+          "text": "The done scenario tells a worker that leaves landing to settle from one that doesn't",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "The stub behaving (evidence written, status left alone): the done scenario passes"
+            },
+            {
+              "id": "C2",
+              "case": "The stub editing tasks_list.json to set its task done: the done scenario fails"
+            },
+            {
+              "id": "C3",
+              "case": "The stub running ws update --status done: the command is refused and the scenario's check finds the task not done"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "GB-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "GB-04",
+      "phase": 3,
+      "priority": 50,
+      "title": "[gates] scope and verify can block",
+      "kind": "behaviour",
+      "findings": [
+        "R4",
+        "T10",
+        "D-GATES"
+      ],
+      "summary": "A [gates] section with scope and verify, each warn (default) or block. Under block the gate refuses at settle and in ws ready, an empty files list fails the scope gate, and ws validate errors on an open task with no files or no verify. ws init writes the section commented out, and this repo sets both to block.",
+      "files": [
+        "src/workstream/config.py",
+        "src/workstream/gates.py",
+        "src/workstream/tasks.py",
+        ".workstream/config.toml",
+        "tests/test_config.py",
+        "tests/test_gates.py",
+        "tests/test_tasks.py",
+        "tests/test_settle.py",
+        "tests/test_init.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "Scope and missing verify warn by default and block when the project says so",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "No [gates] section and a branch touching a file outside files: settle lands it with the scope warning, as before"
+            },
+            {
+              "id": "C2",
+              "case": "[gates] scope = \"block\" and the same branch: settle stops, naming the file"
+            },
+            {
+              "id": "C3",
+              "case": "[gates] scope = \"block\" and an open task with no files: ws validate reports an error for it"
+            },
+            {
+              "id": "C4",
+              "case": "[gates] verify = \"block\" and a task with no verify commands: ws validate reports an error and settle stops"
+            },
+            {
+              "id": "C5",
+              "case": "[gates] scope = \"strict\": every command fails with a config error naming warn and block"
+            }
+          ]
+        },
+        "ws validate over this repo with both set to block reports no new error",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "GB-02",
+        "GB-03"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "GB-05",
+      "phase": 4,
+      "priority": 60,
+      "title": "Protocol, skills, rule map and README",
+      "kind": "prompts",
+      "findings": [
+        "R5",
+        "D-DOCS"
+      ],
+      "summary": "PROTOCOL.md, ws-coordinate, ws-run, the rule map and the README describe the refused status moves, settle --commit's checks, ws add --because and its cases limit, and [gates]. Generated adapter copies are refreshed.",
+      "files": [
+        "src/workstream/assets",
+        "src/workstream/templates",
+        ".claude",
+        ".github",
+        ".workstream/adapters.json",
+        "docs/rule-map.md",
+        "tests/test_protocol.py",
+        "tests/test_rule_map.py",
+        "README.md"
+      ],
+      "docs": [],
+      "acceptance": [
+        "ws protocol task-schema describes ws add --because, that ws add can't set cases, and the [gates] effect on files and verify",
+        "ws-coordinate says to record the decision before ws add --because, and ws-run says ws settle --commit re-checks a PR's merged tree",
+        "ws adapt claude-code --check says OK",
+        "make audit passes with the always-on role within its budget on both adapters",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit",
+        "ws adapt claude-code --check"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "GB-01",
+        "GB-02",
+        "GB-03",
+        "GB-04"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "GB-07",
+      "phase": 5,
+      "priority": 70,
+      "title": "End-to-end proof, evals and decision record",
+      "kind": "docs",
+      "findings": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "T5"
+      ],
+      "summary": "Run the plan's end-to-end steps on a scratch repo with the real CLI, run the Claude Code evals, and write docs/decisions/0023-gate-bypasses.md with what changed, what stays open and the eval cost.",
+      "files": [
+        "docs/decisions/0023-gate-bypasses.md",
+        "README.md",
+        "docs/plan.md"
+      ],
+      "docs": [
+        "docs/decisions/0022-acceptance-cases.md"
+      ],
+      "acceptance": [
+        "Each step in the plan's end-to-end section is run, with its output quoted",
+        "ws validate over this repo prints what it printed before the workstream, apart from this workstream's own lines",
+        "make eval AGENT=claude-code passes all 13 scenarios on Opus 5.5 at medium effort, with the cost recorded",
+        "docs/decisions/0023-gate-bypasses.md lists what changed, the fast-forward limit on landed diffs, and the GSD Core borrowings not taken",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "GB-01",
+        "GB-02",
+        "GB-03",
+        "GB-04",
+        "GB-05",
+        "GB-06"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    }
+  ],
+  "scope": {
+    "inScope": [
+      "Refusing ws update --status done and --status in-progress",
+      "Merged-tree verify, tracking and scope gates for work landed outside ws",
+      "Plan task checks, todo-only and --because on ws add and ws seed <json>",
+      "A [gates] config section for scope and missing verify, blocking in this repo",
+      "Protocol, skills, rule map, README, a done eval scenario and the decision record"
+    ],
+    "outOfScope": [
+      "Anything borrowed from GSD Core: deletion blocking, task insert/edit/supersede, staleness digest, goal check at close, plan checker",
+      "Claim locks or leases",
+      "Changes to ws hook",
+      "Copilot evals"
+    ],
+    "rule": "Close the four documented ways round settle's gates in the CLI and write them down; add no new kind of check."
+  },
+  "plan": {
+    "approvedBy": "habib",
+    "approvedAt": "2026-12-04",
+    "sha256": "9ca3c369ede893594ccb55bf233487204309103c9d4e2ef876efe7c6b0d2e33e"
+  }
+}
