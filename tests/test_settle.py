@@ -431,6 +431,65 @@ class GateTests(SettleTestCase):
         self.assertIn("looks like an option", self.fails("settle", "T1"))
 
 
+class BlockingGatesTests(SettleTestCase):
+    """[gates] turns the scope and no-verify warnings into stops."""
+
+    refused = GateTests.refused
+
+    def gates(self, **values: str) -> None:
+        lines = "".join(f'{k} = "{v}"\n' for k, v in values.items())
+        self.append_config(f"[gates]\n{lines}")
+        self.commit_all("gates")
+
+    def test_c1_with_no_gates_section_a_file_outside_files_warns_and_lands(self) -> None:
+        self.assertNotIn("\n[gates]", (self.root / ".workstream/config.toml").read_text())
+        self.arrange(self.t("T1", files=["a.txt"]))
+        self.work(files={"a.txt": "x", "b.txt": "y"})
+        out = self.ok("settle", "T1")
+        self.assertIn("T1: warning: files outside the task's list: b.txt", out)
+        self.assertEqual(self.by_id("T1")["status"], "done")
+        self.assertTrue((self.root / "b.txt").exists())
+
+    def test_c2_scope_block_stops_a_file_outside_files_and_names_it(self) -> None:
+        self.gates(scope="block")
+        self.arrange(self.t("T1", files=["a.txt"]))
+        self.work(files={"a.txt": "x", "b.txt": "y"})
+        out = self.refused("T1")
+        self.assertIn("FAIL the diff stays within the task's files: "
+                      "files outside the task's list: b.txt", out)
+        self.assertFalse((self.root / "b.txt").exists())
+
+    def test_scope_block_lands_a_diff_within_files(self) -> None:
+        self.gates(scope="block", verify="block")
+        self.arrange(self.t("T1", files=["a.txt"]))
+        self.work(files={"a.txt": "x"})
+        self.ok("settle", "T1")
+        self.assertEqual(self.by_id("T1")["status"], "done")
+
+    def test_scope_block_stops_a_task_with_no_files(self) -> None:
+        self.arrange(self.t("T1"))
+        self.gates(scope="block")
+        self.work(files={"a.txt": "x"})
+        self.assertIn('the task lists no files, which [gates] scope = "block" needs',
+                      self.refused("T1"))
+
+    def test_c4_verify_block_stops_a_task_with_no_verify_and_validate_reports_it(self) -> None:
+        self.arrange(task("T1", 10, acceptance=["works"]))
+        self.gates(verify="block")
+        self.assertIn('T1: has no verify commands, which [gates] verify = "block" needs',
+                      self.fails("validate", "-w", "alpha"))
+        self.work(run_verify=False)
+        self.assertIn('FAIL verify commands passed: this task has none, which [gates] '
+                      'verify = "block" needs', self.refused("T1"))
+
+    def test_with_verify_warn_a_task_with_no_verify_still_lands(self) -> None:
+        self.arrange(task("T1", 10, acceptance=["works"]))
+        self.gates(verify="warn")
+        self.work(run_verify=False)
+        self.ok("settle", "T1")
+        self.assertEqual(self.by_id("T1")["status"], "done")
+
+
 class CheckoutTests(SettleTestCase):
     def test_refused_off_the_integration_branch(self) -> None:
         self.arrange(self.t("T1"))

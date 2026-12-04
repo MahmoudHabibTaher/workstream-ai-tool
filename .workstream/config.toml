@@ -29,6 +29,12 @@ kinds = ["behaviour"]
 [worktree]
 setup = ["cd ui/vscode && npm ci"]
 
+# Settle and `ws ready` stop on a diff outside the task's files, or a task with no verify
+# commands, and `ws validate` needs every open task to list both.
+[gates]
+scope = "block"
+verify = "block"
+
 [parallel]
 max_workers = 3
 
