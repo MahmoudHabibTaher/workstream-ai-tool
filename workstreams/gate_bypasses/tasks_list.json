@@ -689,7 +689,7 @@
         "audit",
         "ws adapt claude-code --check"
       ],
-      "branch": "",
+      "branch": "task/gb-05",
       "blockedBy": [
         "GB-01",
         "GB-02",
@@ -703,10 +703,10 @@
       "mode": "foreground",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-04T11:24:00Z",
+      "baseCommit": "4cf4252324e337927daf6d8b297b4fc60e49daa5",
+      "claimedBy": "claude-run",
       "completedAt": null,
       "commit": null,
       "verification": null,
