@@ -62,7 +62,7 @@ class RunTests(VerifyTestCase):
         self.assertIn("PASS echo hello world", self.ok("verify", "T1"))
 
     def test_a_key_the_config_lacks_fails_without_running(self) -> None:
-        self.seed_ok([task("T1", 10, verify=["nope"])])
+        self.place([task("T1", 10, verify=["nope"])])  # ws seed refuses an unknown key
         self.assertIn("not in [commands]", self.fails("verify", "T1"))
 
     def test_no_commands_is_not_a_failure(self) -> None:
@@ -373,7 +373,7 @@ class ExpectTests(VerifyTestCase):
                          ["lint: not run"])
 
     def test_a_key_missing_from_the_config_has_no_log_to_read(self) -> None:
-        self.seed_ok([task("T1", 10, verify=["nope"], acceptance=[ITEM])])
+        self.place([task("T1", 10, verify=["nope"], acceptance=[ITEM])])
         out = self.fails("verify", "T1")
         self.assertIn("not in [commands]", out)
         self.assertIn("expected output", out)

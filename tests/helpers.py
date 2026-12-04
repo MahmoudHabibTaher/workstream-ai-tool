@@ -133,6 +133,15 @@ class WsTestCase(unittest.TestCase):
         tasks.save(path, data)
         return path
 
+    def place(self, tasks_: list[dict], ws_id: str = "alpha") -> Path:
+        """Append tasks as `ws seed` writes them, but past its new-task checks: for a queue
+        already under way, with tasks started, blocked or done (the CLI only adds todo)."""
+        config = self.project().config
+        path = self.ws_dir / ws_id / "tasks_list.json"
+        existing = json.loads(path.read_text())["tasks"]
+        return self.write_queue(existing + [tasks.normalize_task(t, config) for t in tasks_],
+                                ws_id)
+
     def queue(self, ws_id: str = "alpha") -> dict:
         return json.loads((self.ws_dir / ws_id / "tasks_list.json").read_text())
 

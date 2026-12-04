@@ -98,6 +98,7 @@ class SchemaAgainstCodeTests(unittest.TestCase):
 class CasesSchemaTests(WsTestCase):
     def test_a_queue_with_cases_matches(self) -> None:
         self.new_ws()
+        self.append_config('[cases]\ncommand = "echo {test}"')
         item = {"text": "works", "cases": [{"id": "C1", "case": "no input, prints nothing"}]}
         self.seed_ok([task("X-01", 10, verify=["make test"], acceptance=[item, "plain"])])
         schema = load_schema("tasks")

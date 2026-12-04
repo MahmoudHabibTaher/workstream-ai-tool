@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -156,6 +157,79 @@ class UpdateStatusTests(WsTestCase):
         self.assertEqual(self.by_id("X-01")["status"], "blocked")
         self.ok("update", "-w", "alpha", "X-01", "--status", "deferred")
         self.assertEqual(self.by_id("X-01")["status"], "deferred")
+
+
+class AddedByTests(WsTestCase):
+    """On a standard queue seeded from an approved plan, a new task names the decision that
+    added it (GB-03)."""
+
+    PLAN = ('# Plan\n\n### R1: it works\n\n```json ws-tasks\n[{"id": "BE-01", "phase": 1, '
+            '"priority": 10, "title": "t", "findings": ["R1"]}]\n```\n')
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.queue_path = self.new_ws("beta", "BE")
+        plan_file = self.root.parent / "plan.md"
+        plan_file.write_text(self.PLAN)
+        self.ok("seed", "-w", "beta", "--from-plan", str(plan_file), "--approved-by", "Ann",
+                "--force")
+        self.assertIn("plan", self.queue("beta"))
+
+    def add(self, *extra: str) -> tuple[int, str, str]:
+        return self.ws("add", "-w", "beta", "--id", "BE-02", "--phase", "1", "--priority", "20",
+                       "--title", "later", *extra)
+
+    def decide(self) -> str:
+        self.ok("decide", "Add BE-02", "--why", "found late", "--by", "user", "-w", "beta")
+        log = (self.ws_dir / "beta" / "DECISIONS.md").read_text()
+        return re.findall(r"^## (D\d+) .*Add BE-02", log, re.M)[0]
+
+    def test_add_without_because_is_refused_naming_it(self) -> None:  # C5
+        before = self.queue_path.read_bytes()
+        code, _, err = self.add()
+        self.assertEqual(code, 1, err)
+        self.assertIn("needs --because <Dnnn>", err)
+        self.assertEqual(self.queue_path.read_bytes(), before)
+
+    def test_seed_without_because_is_refused_too(self) -> None:
+        code, _, err = self.seed([task("BE-02", 20)], "beta")
+        self.assertEqual(code, 1, err)
+        self.assertIn("needs --because <Dnnn>", err)
+        self.assertEqual(len(self.queue("beta")["tasks"]), 1)
+
+    def test_add_with_because_records_it_and_show_prints_it(self) -> None:  # C6
+        decision = self.decide()
+        code, out, err = self.add("--because", decision)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.by_id("BE-02", "beta")["addedBy"], decision)
+        self.assertIn(f"Added by {decision}", self.ok("show", "-w", "beta", "BE-02"))
+        self.assertIn(f"Added by {decision}", self.ok("brief", "BE-02", "-w", "beta"))
+        self.assertNotIn("addedBy", self.ok("validate"))
+
+    def test_seed_with_because_records_it(self) -> None:
+        decision = self.decide()
+        seed_file = self.root.parent / "seed.json"
+        seed_file.write_text(json.dumps([task("BE-02", 20)]))
+        self.ok("seed", "-w", "beta", str(seed_file), "--because", decision)
+        self.assertEqual(self.by_id("BE-02", "beta")["addedBy"], decision)
+
+    def test_because_naming_no_logged_decision_is_refused(self) -> None:
+        code, _, err = self.add("--because", "D099")
+        self.assertEqual(code, 1)
+        self.assertIn("no decision D099", err)
+        self.assertNotIn("BE-02", [t["id"] for t in self.queue("beta")["tasks"]])
+
+    def test_validate_reports_an_added_by_the_log_lacks(self) -> None:
+        data = self.queue("beta")
+        data["tasks"][0]["addedBy"] = "D099"
+        self.queue_path.write_text(json.dumps(data))
+        self.assertIn("addedBy D099, which DECISIONS.md doesn't have", self.fails("validate"))
+
+    def test_a_queue_with_no_plan_record_seeds_without_because(self) -> None:  # C7
+        self.new_ws("alpha")
+        self.assertNotIn("plan", self.queue("alpha"))
+        self.seed_ok([task("X-01", 10), task("X-02", 20)])
+        self.assertEqual([t["addedBy"] for t in self.queue("alpha")["tasks"]], [None, None])
 
 
 class InitTests(unittest.TestCase):

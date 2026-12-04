@@ -79,6 +79,8 @@ class AddTests(WsTestCase):
                        "--priority", str(priority), "--title", "t", *extra)
 
     def test_appends_a_task_with_split_lists(self) -> None:
+        self.set_commands(test="true")
+        self.seed_ok([task("X-00", 5)])
         code, out, err = self.add("X-01", 10, "--files", "a.py, b.py", "--blocked-by", "X-00",
                                   "--acceptance", "one", "--acceptance", "two",
                                   "--verify", "test", "--verify", "make it")
@@ -101,6 +103,79 @@ class AddTests(WsTestCase):
         code, _, err = self.add("X-02", 10)
         self.assertEqual(code, 1)
         self.assertIn("priority 10 already used", err)
+
+
+class NewTaskChecksTests(WsTestCase):
+    """ws add and ws seed <json> refuse what plan seeding refuses about tasks (GB-03)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.queue_path = self.new_ws()
+
+    def add(self, task_id: str, priority: int, *extra: str) -> tuple[int, str, str]:
+        return self.ws("add", "-w", "alpha", "--id", task_id, "--phase", "1",
+                       "--priority", str(priority), "--title", "t", *extra)
+
+    def test_add_refuses_a_blocked_by_naming_no_task(self) -> None:  # C1
+        self.seed_ok([task("X-01", 10)])
+        before = self.queue_path.read_bytes()
+        code, _, err = self.add("X-02", 20, "--blocked-by", "X-09")
+        self.assertEqual(code, 1, err)
+        self.assertIn("X-02: blockedBy references unknown id 'X-09'", err)
+        self.assertEqual(self.queue_path.read_bytes(), before)
+
+    def test_seed_refuses_a_done_task_even_with_a_commit(self) -> None:  # C2
+        self.seed_ok([task("X-01", 10)])
+        before = self.queue_path.read_bytes()
+        code, _, err = self.seed([task("X-02", 20, status="done", commit="abc1234")])
+        self.assertEqual(code, 1, err)
+        self.assertIn("X-02: a new task must be todo, not 'done'", err)
+        self.assertEqual(self.queue_path.read_bytes(), before)
+
+    def test_seed_refuses_in_progress_and_blocked_too(self) -> None:
+        for status in ("in-progress", "blocked", "deferred"):
+            code, _, err = self.seed([task("X-01", 10, status=status)])
+            self.assertEqual(code, 1, status)
+            self.assertIn(f"a new task must be todo, not {status!r}", err)
+        self.assertEqual(self.queue()["tasks"], [])
+
+    def test_add_of_a_behaviour_task_without_cases_points_to_seed(self) -> None:  # C3
+        self.append_config('[cases]\ncommand = "echo {test}"\nkinds = ["behaviour"]')
+        before = self.queue_path.read_bytes()
+        code, _, err = self.add("X-01", 10, "--kind", "behaviour", "--acceptance", "it works")
+        self.assertEqual(code, 1, err)
+        self.assertIn(tasks.MISSING_CASES_SUFFIX, err)
+        self.assertIn("`ws seed <json>`", err)
+        self.assertEqual(self.queue_path.read_bytes(), before)
+        self.set_commands(test="true")
+        self.seed_ok([task("X-01", 10, kind="behaviour", verify=["test"],
+                           acceptance=[{"text": "it works", "cases": [
+                               {"id": "C1", "case": "it does"}]}])])
+
+    def test_a_lite_queue_takes_a_behaviour_task_without_cases(self) -> None:
+        self.append_config('[cases]\ncommand = "echo {test}"\nkinds = ["behaviour"]')
+        self.new_ws("lite1", None, "--tier", "lite")
+        code, _, err = self.ws("add", "-w", "lite1", "--id", "L-01", "--phase", "1",
+                               "--priority", "10", "--title", "t", "--kind", "behaviour")
+        self.assertEqual(code, 0, err)
+
+    def test_an_old_error_does_not_block_a_valid_add(self) -> None:  # C4
+        self.write_queue([task("X-01", 10, status="todo", blockedBy=["GONE"])])
+        self.assertIn("unknown id 'GONE'", self.fails("validate"))
+        code, out, err = self.add("X-02", 20)
+        self.assertEqual(code, 0, err)
+        self.assertIn("added X-02", out)
+        self.assertEqual([t["id"] for t in self.queue()["tasks"]], ["X-01", "X-02"])
+
+    def test_add_and_seed_refuse_an_id_without_the_prefix(self) -> None:
+        self.new_ws("beta", "BE")
+        code, _, err = self.ws("add", "-w", "beta", "--id", "X-01", "--phase", "1",
+                               "--priority", "10", "--title", "t")
+        self.assertEqual(code, 1)
+        self.assertIn("lacks the prefix 'BE'", err)
+        code, _, err = self.seed([task("X-01", 10)], "beta")
+        self.assertEqual(code, 1)
+        self.assertIn("lacks the prefix 'BE'", err)
 
 
 class UpdateTests(WsTestCase):
@@ -163,7 +238,7 @@ class CorrectAcceptanceTests(WsTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.new_ws()
-        self.seed_ok([task("X-01", 10, acceptance=["one", {"text": "two", "kind": "manual"}, "three"]),
+        self.place([task("X-01", 10, acceptance=["one", {"text": "two", "kind": "manual"}, "three"]),
                       task("X-02", 20, acceptance=["one"], status="deferred"),
                       task("X-03", 30, acceptance=["one"], status="done", commit="abc1234")])
         self.ok("decide", "Change it", "--why", "the target moved", "--by", "user", "-w", "alpha")
@@ -399,7 +474,7 @@ class CorrectCaseTests(WsTestCase):
                   "cases": [{"id": "C1", "case": "empty input, prints nothing"},
                             {"id": "C2", "case": "bad input, exits 2"}]},
                  {"text": "looks right", "kind": "manual"}]
-        self.seed_ok([task("X-01", 10, verify=["test"], acceptance=items),
+        self.place([task("X-01", 10, verify=["test"], acceptance=items),
                       task("X-02", 20, verify=["test"], acceptance=items, status="deferred"),
                       task("X-03", 30, verify=["test"], acceptance=items, status="done",
                            commit="abc1234"),
@@ -506,7 +581,7 @@ class CorrectSummaryTests(WsTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.new_ws()
-        self.seed_ok([task("X-01", 10, summary="old", acceptance=["one"]),
+        self.place([task("X-01", 10, summary="old", acceptance=["one"]),
                       task("X-02", 20, summary="old", status="deferred"),
                       task("X-03", 30, summary="old", status="done", commit="abc1234")])
         self.ok("decide", "Change it", "--why", "the target moved", "--by", "user", "-w", "alpha")
@@ -833,7 +908,7 @@ class DoneNeedsCommitTests(WsTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.new_ws()
-        self.seed_ok([task("X-01", 10, status="in-progress")])
+        self.place([task("X-01", 10, status="in-progress")])
 
     # tasks.update itself, which settle lands through; `ws update` refuses done outright.
     def done(self, commit: str | None = None) -> dict:
@@ -904,7 +979,7 @@ class NextTests(WsTestCase):
         return None if out.startswith("(no actionable") else json.loads(out)["id"]
 
     def test_picks_the_lowest_priority_actionable_task(self) -> None:
-        self.seed_ok([
+        self.place([
             task("X-01", 10, status="done", commit="abc"),
             task("X-02", 20, needsUserDecision=True),
             task("X-03", 30, blockedBy=["X-04"]),
@@ -915,11 +990,11 @@ class NextTests(WsTestCase):
         self.assertEqual(self.next_id(), "X-05")
 
     def test_reports_when_nothing_is_actionable(self) -> None:
-        self.seed_ok([task("X-01", 10, status="blocked"), task("X-02", 20, blockedBy=["X-01"])])
+        self.place([task("X-01", 10, status="blocked"), task("X-02", 20, blockedBy=["X-01"])])
         self.assertIsNone(self.next_id())
 
     def test_skips_a_task_held_back_by_a_shared_file(self) -> None:
-        self.seed_ok([task("X-01", 10, status="in-progress", files=["a.py"]),
+        self.place([task("X-01", 10, status="in-progress", files=["a.py"]),
                       task("X-02", 20, files=["a.py"]),
                       task("X-03", 30, files=["b.py"])])
         self.assertEqual(self.next_id(), "X-03")
@@ -928,7 +1003,7 @@ class NextTests(WsTestCase):
         rows = [task("X-01", 10, status="blocked", files=["a.py"]),
                 task("X-02", 20, files=["a.py"]),
                 task("X-03", 30)]
-        self.seed_ok(rows)
+        self.place(rows)
         code, out, _ = self.ws("wave", "-w", "alpha")
         self.assertEqual(code, graph.WAVE_READY)
         self.assertIn("held back: 1 sharing files with unfinished work\n"
@@ -939,14 +1014,14 @@ class NextTests(WsTestCase):
         self.assertEqual([t["id"] for t in graph.actionable(full)], ["X-02", "X-03"])
 
     def test_keeps_the_lowest_priority_across_phases_when_skipping(self) -> None:
-        self.seed_ok([task("X-01", 10, status="in-progress", files=["a.py"]),
+        self.place([task("X-01", 10, status="in-progress", files=["a.py"]),
                       task("X-02", 20, phase=1, files=["a.py"]),
                       task("X-03", 30, phase=2),
                       task("X-04", 40, phase=1)])
         self.assertEqual(self.next_id(), "X-03")
 
     def test_with_only_held_tasks_left_says_what_holds_each_and_exits_0(self) -> None:
-        self.seed_ok([task("X-01", 10, status="in-progress", files=["a.py", "b.py"]),
+        self.place([task("X-01", 10, status="in-progress", files=["a.py", "b.py"]),
                       task("X-02", 20, status="blocked", files=["c.py"]),
                       task("X-03", 30, files=["a.py", "b.py"]),
                       task("X-04", 40, files=["c.py"])])
@@ -986,7 +1061,7 @@ class WaveTests(WsTestCase):
         self.assertIn("notes: needs care", out)
 
     def test_finished_when_every_task_is_done_or_deferred(self) -> None:
-        self.seed_ok([task("X-01", 10, status="done", commit="abc"),
+        self.place([task("X-01", 10, status="done", commit="abc"),
                       task("X-02", 20, status="deferred")])
         code, out = self.wave()
         self.assertEqual(code, graph.WAVE_FINISHED)
@@ -994,7 +1069,7 @@ class WaveTests(WsTestCase):
         self.assertIn("queue finished", out)
 
     def test_stuck_when_open_tasks_remain_but_none_is_actionable(self) -> None:
-        self.seed_ok([
+        self.place([
             task("X-01", 10, status="blocked"),
             task("X-02", 20, needsUserDecision=True),
             task("X-03", 30, blockedBy=["X-01"]),
@@ -1041,7 +1116,7 @@ class WaveTests(WsTestCase):
         self.assertNotIn("leftovers", out)
 
     def test_only_in_progress_tasks_open_is_stuck_and_lists_them(self) -> None:
-        self.seed_ok([task("X-01", 10), task("X-02", 20, status="done", commit="abc")])
+        self.place([task("X-01", 10), task("X-02", 20, status="done", commit="abc")])
         self.ok("claim", "-w", "alpha", "--base", "cafe123", "--by", "batch-1", "X-01")
         code, out = self.wave()
         self.assertEqual(code, graph.WAVE_STUCK, out)
@@ -1060,7 +1135,7 @@ class WaveHeldAndBlockedOutputTests(WsTestCase):
         return code, out
 
     def test_a_ready_wave_prints_blocked_tasks_and_held_tasks_with_their_causes(self) -> None:
-        self.seed_ok([task("X-01", 10, status="blocked", blockedReason="the key is missing",
+        self.place([task("X-01", 10, status="blocked", blockedReason="the key is missing",
                            files=["a.py"]),
                       task("X-02", 20, files=["a.py"]),
                       task("X-03", 30)])
@@ -1072,11 +1147,11 @@ class WaveHeldAndBlockedOutputTests(WsTestCase):
         self.assertIn("blocked: 1\n  X-01  phase=1  the key is missing\n", out)
 
     def test_a_block_with_no_reason_falls_back_to_its_notes(self) -> None:
-        self.seed_ok([task("X-01", 10, status="blocked", notes="old reason"), task("X-02", 20)])
+        self.place([task("X-01", 10, status="blocked", notes="old reason"), task("X-02", 20)])
         self.assertIn("  X-01  phase=1  old reason\n", self.wave()[1])
 
     def test_a_wave_of_held_tasks_exits_stuck_and_says_why(self) -> None:
-        self.seed_ok([task("X-01", 10, status="in-progress", files=["a.py"]),
+        self.place([task("X-01", 10, status="in-progress", files=["a.py"]),
                       task("X-02", 20, files=["a.py"])])
         code, out = self.wave()
         self.assertEqual((code, graph.WAVE_STUCK), (3, 3))
@@ -1085,7 +1160,7 @@ class WaveHeldAndBlockedOutputTests(WsTestCase):
         self.assertIn("leftovers: 1 in progress", out)
 
     def test_a_stuck_wave_prints_blocked_reasons(self) -> None:
-        self.seed_ok([task("X-01", 10, status="blocked", blockedReason="the key is missing")])
+        self.place([task("X-01", 10, status="blocked", blockedReason="the key is missing")])
         code, out = self.wave()
         self.assertEqual(code, graph.WAVE_STUCK)
         self.assertIn("blocked: 1\n  X-01  phase=1  the key is missing\n", out)
@@ -1101,7 +1176,7 @@ class ShowBlockedReasonTests(WsTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.new_ws()
-        self.seed_ok([task("X-01", 10, status="blocked", blockedReason="the key is missing"),
+        self.place([task("X-01", 10, status="blocked", blockedReason="the key is missing"),
                       task("X-02", 20, status="blocked", notes="old reason"),
                       task("X-03", 30)])
 
@@ -1199,7 +1274,7 @@ class CasesTests(WsTestCase):
         self.edit_config('command = "echo {test}"',
                          'command = "echo {test}"\nkinds = ["behaviour"]')
         row = task("X-01", 10, kind="behaviour", acceptance=["plain"])
-        self.seed_ok([row])
+        self.place([row])  # ws seed refuses it on a standard queue
         self.assertIn("X-01: kind 'behaviour' must state a case", self.ws("validate")[1])
         self.write_queue([{**row, "status": "done", "commit": "abc"}])
         self.assertNotIn("must state a case", self.ws("validate")[1])
@@ -1649,9 +1724,7 @@ class TrackingFileWarningTests(WsTestCase):
     def test_a_done_or_deferred_tasks_item_does_not_warn(self) -> None:
         rows = [task("X-01", 10, status="done", commit="abc1234", acceptance=[self.NAMING]),
                 task("X-02", 20, status="deferred", acceptance=[self.NAMING])]
-        code, out, err = self.seed(rows)
-        self.assertEqual(code, 0, out + err)
-        self.assertNotIn("names session_handoff.md", out)
+        self.place(rows)  # ws seed only adds todo tasks
         code, out, err = self.ws("validate", "-w", "alpha")
         self.assertEqual(code, 0, out + err)
         self.assertNotIn("names session_handoff.md", out)
@@ -1905,7 +1978,7 @@ class ClaimTests(WsTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.new_ws()
-        self.seed_ok([
+        self.place([
             task("X-01", 10),
             task("X-02", 20),
             task("X-03", 30, blockedBy=["X-01"]),
@@ -2007,7 +2080,7 @@ class ResetTests(WsTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.new_ws()
-        self.seed_ok([task("X-01", 10, status="done", commit="abc", notes="kept"),
+        self.place([task("X-01", 10, status="done", commit="abc", notes="kept"),
                       task("X-02", 20, status="done", commit="def", blockedBy=["X-01"]),
                       task("X-03", 30, status="in-progress", blockedBy=["X-02"]),
                       task("X-04", 40)])

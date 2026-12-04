@@ -85,7 +85,10 @@ class FullTests(TierCase):
     def test_it_requires_a_release_impact(self) -> None:
         self.releasing()
         self.make("full")
-        self.seed_ok([task("F1", 10)], "w")
+        code, _, err = self.seed([task("F1", 10)], "w")
+        self.assertEqual(code, 1)
+        self.assertIn("F1: open task has no releaseImpact", err)
+        self.place([task("F1", 10)], "w")
         self.assertIn("open task has no releaseImpact", self.fails("validate", "-w", "w"))
         self.ok("update", "F1", "-w", "w", "--release-impact", "patch")
         self.ok("validate", "-w", "w")
