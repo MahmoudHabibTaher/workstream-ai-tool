@@ -132,6 +132,31 @@ def _post_merge(project: Project, ws: dict, task: dict, skip: bool) -> tuple[str
     return "ran", after, ""
 
 
+def _check_landed(project: Project, ws: dict, task: dict, landed: str, skip: bool
+                  ) -> tuple[str, dict | None, str]:
+    """`_post_merge` for work already on the integration branch: merged by an earlier run that
+    stopped short, or by hand. (how it went, its record, why it failed).
+
+    The checkout may be ahead of the landed commit, so a record covers it if its tree is either
+    one's. Otherwise the checkout, which `check_checkout` left clean on the integration branch,
+    runs the verify commands as it would after a merge."""
+    trees = {verify.code_tree(project, landed), verify.code_tree(project)} - {""}
+    checked = verify.load_run(project, ws["id"], task["id"], verify.POST_MERGE)
+    if checked and not checked.get("problems") and checked.get("tree") in trees:
+        return "ran", checked, ""
+    run = verify.load_run(project, ws["id"], task["id"])
+    if not tasks.verify_commands(task, project.config):
+        return "not-applicable", run, ""
+    if run and run.get("tree") in trees:
+        return "same-tree", run, ""
+    if skip:
+        return "skipped", run, ""
+    after = verify.verify_task(project, ws, task, record=verify.POST_MERGE)
+    if after["problems"]:
+        return "ran", after, "after merging: " + "; ".join(after["problems"])
+    return "ran", after, ""
+
+
 def _land(project: Project, ws: dict, task: dict, branch: str, skip_post: bool
           ) -> tuple[str | None, dict | None, str, str]:
     """(commit, the record that counts, how the merged tree was checked, why it stopped)."""
@@ -187,16 +212,11 @@ def _settle_one(project: Project, ws: dict, task: dict, folders: list[str], *, c
                 "why": f"branches.merge is pr: open one from {branch}, then "
                        f"`ws settle {tid} --commit <merge hash>`"}
     if landed:
-        # Merged by an earlier run that stopped short, or by hand. If that run checked the
-        # merged tree, its record is the one that counts.
-        checked = verify.load_run(project, ws["id"], tid, verify.POST_MERGE)
-        passed = checked is not None and not checked.get("problems")
-        run = checked if passed else verify.load_run(project, ws["id"], tid)
-        how = "ran" if passed else "not-applicable"
+        how, run, why = _check_landed(project, ws, task, landed, skip_post)
     else:
         landed, run, how, why = _land(project, ws, task, branch, skip_post)
-        if why:
-            return {**outcome, "state": STOPPED, "why": why}
+    if why:
+        return {**outcome, "state": STOPPED, "why": why}
     return {**outcome, "state": MERGED, "commit": landed, "run": run, "postMerge": how,
             "text": text, "parsed": parsed}
 
