@@ -70,11 +70,11 @@ Required: `id` (`<PREFIX>-01`), `phase`, `priority` (10, 20, 30; the real order)
 | `kind` | What it produces; `[adequacy]` in the config says what that kind must verify with |
 | `summary` | What the task requires |
 | `findings` | Plan sections to read: `T1`, `D-API` |
-| `files` | Expected paths, folders or globs. Touching anything not here or in `docs` warns |
+| `files` | Expected paths, folders or globs. Touching anything not here or in `docs` warns; under `[gates] scope = "block"` it stops settle, and an open task with no `files` is invalid |
 | `docs` | Paths that bear on the task; each must exist, and may be changed |
 | `acceptance` | Observable facts: a named test, a command and its output. `{"text": "...", "kind": "manual"}` for a person's check. `{"text": "...", "expect": "72/5/16"}` fails `ws verify` unless that literal is in the logs of its commands. A name filter that matches nothing can still exit 0, so there `expect` should name the line the runner prints for that test passing: a bare test name can match an echoed command. `ws add --acceptance` can't set `expect`, and `ws seed` can add such a task to an existing queue. `ws update <task> --acceptance <n> "<text>" --expect "<literal>" --because <Dnnn>` sets it on a corrected item; without `--expect` the old literal goes |
 | `cases` | On an acceptance item that isn't `manual`, where the project has a `[cases]` command: `{"text": "...", "cases": [{"id": "C1", "case": "situation, then expected outcome"}]}`. Ids are unique in the task, which needs a `verify`. Each case needs a linked test (`- C1 -> <test id>` in the evidence; no spaces in an id) that exits 0 when `ws verify` runs it. The runner must not exit 0 for a test that doesn't exist. What this can't catch: a skipped test exits 0, and a test can be weaker than its case. `ws add` can't set cases. `ws update <task> --case C1 "<text>" --because <Dnnn>` corrects one |
-| `verify` | Keys from `[commands]`, or a raw command. Must run what the task produces |
+| `verify` | Keys from `[commands]`, or a raw command. Must run what the task produces. None warns at settle; under `[gates] verify = "block"` it stops settle, and an open task with none is invalid |
 | `blockedBy` | Task ids. Tasks sharing files must be chained |
 | `awaits` | Open decisions it waits on; in a plan, `Q` ids from `ws-open`. a decision made with `--closes` releases it |
 | `needsUserDecision` | True only for what planning couldn't settle; seed sets it for a task with `awaits` |
@@ -82,6 +82,8 @@ Required: `id` (`<PREFIX>-01`), `phase`, `priority` (10, 20, 30; the real order)
 | `requires` | The config's values, such as `browser` or `user`; some force foreground |
 | `releaseImpact` | `none`, `patch`, `minor` or `major`, required on a `full` workstream |
 | `notes` | Hints. Nothing branches on free text |
+
+`ws add` and `ws seed <json>` make the same checks as seeding a plan, and a new task must be todo. On an approved standard or full queue each needs `--because <Dnnn>`, a decision already logged. `ws add` can't set cases or `expect`; `ws seed <json>` can. `ws update` sets a status only to todo, blocked or deferred: `ws claim` starts a task and `ws settle` lands one.
 
 ## stop
 

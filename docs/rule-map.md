@@ -175,6 +175,11 @@ Rules are restated in my own words. Neither harness's text is copied here.
 | kotlin | If a round makes no progress, stop whatever the agent said | protocol | stop: "A round lands nothing" |
 | kotlin | Pass on questions unanswered | protocol | stop: "Pass it on unanswered" |
 | kotlin | A `force` flag that downgrades gates | deleted | No gate has one |
+| new | `ws update` doesn't mark a task done or start it; settle and claim do | code | cli.cmd_update |
+| new | Work landed by a PR or by hand still gets the merged-tree and diff gates | code | settle._check_landed |
+| new | Landing by PR goes through `ws settle --commit` | skill | ws-run: "re-checks a PR's merged tree" |
+| new | `[gates]` can make leaving `files`, or having no `verify`, stop settle | code | gates._scope_gate |
+| new | Under those gates, an open task with no `files` or `verify` is invalid | protocol | task-schema: "an open task with no `files` is invalid" |
 
 ## Lifecycle and release
 
@@ -189,6 +194,9 @@ Rules are restated in my own words. Neither harness's text is copied here.
 | kotlin | Clear a queue to re-plan the same folder | deleted | Decision record 0004 |
 | both | Each fact has one home | protocol | files: "Each fact has one home" |
 | subsonic | A task the plan missed needs a decision saying why | skill | ws-coordinate: "`ws decide "..." --why "..."` to say why" |
+| new | That decision is logged before the task, and the task names it | code | cli._added_by |
+| new | An added task gets the plan's checks and starts as todo | code | tasks.check_new |
+| new | `ws add` can't set cases | protocol | task-schema: "`ws add` can't set cases or `expect`" |
 | subsonic | Correct a `verify` after reading the proposal | skill | ws-coordinate: "A `verify` a worker found wrong" |
 | subsonic | Pausing or abandoning is the user's say-so | skill | ws-coordinate: "only on the user's say-so" |
 | subsonic | Closing walks the plan's end-to-end checks | skill | ws-coordinate: "Walk the end-to-end section" |
