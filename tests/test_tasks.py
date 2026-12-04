@@ -15,6 +15,7 @@ from tests.test_schema import load_schema, problems
 from workstream import fsutil, graph, hook, protocol, tasks
 from workstream.cli import build_parser
 from workstream.config import Config
+from workstream.errors import WsError
 
 
 class SeedTests(WsTestCase):
@@ -111,21 +112,25 @@ class UpdateTests(WsTestCase):
     def update(self, *extra: str) -> tuple[int, str, str]:
         return self.ws("update", "-w", "alpha", "X-01", *extra)
 
+    def set_status(self, status: str, **fields) -> dict:
+        """tasks.update itself: `ws update` refuses done and in-progress, claim and settle don't."""
+        return tasks.update(self.ws_dir / "alpha" / "tasks_list.json", "X-01",
+                            self.project().config, status=status, **fields)
+
     def test_in_progress_stamps_started_at_once(self) -> None:
-        self.update("--status", "in-progress")
+        self.set_status("in-progress")
         first = self.by_id("X-01")["startedAt"]
         data = self.queue()
         data["tasks"][0]["startedAt"] = "2026-01-01T00:00:00Z"
         tasks.save(self.ws_dir / "alpha" / "tasks_list.json", data)
         self.update("--status", "blocked")
-        self.update("--status", "in-progress")
+        self.set_status("in-progress")
         self.assertRegex(first, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         self.assertEqual(self.by_id("X-01")["startedAt"], "2026-01-01T00:00:00Z")
 
     def test_done_stamps_completed_at_and_records_commit_and_notes(self) -> None:
         head = self.git("rev-parse", "HEAD").strip()
-        code, _, err = self.update("--status", "done", "--commit", head, "--notes", "landed")
-        self.assertEqual(code, 0, err)
+        self.set_status("done", commit=head, notes="landed")
         t = self.by_id("X-01")
         self.assertEqual((t["status"], t["commit"], t["notes"]), ("done", head, "landed"))
         self.assertRegex(t["completedAt"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
@@ -138,7 +143,7 @@ class UpdateTests(WsTestCase):
 
     def test_rejects_an_unknown_id(self) -> None:
         self.assertIn("no task with id 'X-99'",
-                      self.fails("update", "-w", "alpha", "X-99", "--status", "done"))
+                      self.fails("update", "-w", "alpha", "X-99", "--status", "blocked"))
 
     def test_refreshes_the_envelope_updated_date(self) -> None:
         path = self.ws_dir / "alpha" / "tasks_list.json"
@@ -780,8 +785,8 @@ class UpdateSaysWhatChangedTests(WsTestCase):
     def test_several_given_together_are_all_named(self) -> None:
         out = self.says("--notes", "new", "--verify", "make one", "--mode", "foreground",
                         "--requires", "browser", "--release-impact", "minor",
-                        "--commit", "abc1234", "--status", "in-progress")
-        self.assertIn("updated X-01: status=in-progress, commit=abc1234, verify, notes, mode, "
+                        "--commit", "abc1234", "--status", "blocked")
+        self.assertIn("updated X-01: status=blocked, commit=abc1234, verify, notes, mode, "
                       "requires, release-impact\n", out)
 
     def test_an_emptied_field_is_still_named(self) -> None:
@@ -830,21 +835,26 @@ class DoneNeedsCommitTests(WsTestCase):
         self.new_ws()
         self.seed_ok([task("X-01", 10, status="in-progress")])
 
+    # tasks.update itself, which settle lands through; `ws update` refuses done outright.
+    def done(self, commit: str | None = None) -> dict:
+        return tasks.update(self.ws_dir / "alpha" / "tasks_list.json", "X-01",
+                            self.project().config, status="done", commit=commit)
+
     def test_done_without_a_commit_is_refused(self) -> None:
         before = (self.ws_dir / "alpha" / "tasks_list.json").read_text()
-        self.assertIn("X-01 has no commit",
-                      self.fails("update", "-w", "alpha", "X-01", "--status", "done"))
+        with self.assertRaisesRegex(WsError, "X-01 has no commit"):
+            self.done()
         self.assertEqual((self.ws_dir / "alpha" / "tasks_list.json").read_text(), before)
 
     def test_done_with_a_commit_succeeds(self) -> None:
         head = self.git("rev-parse", "HEAD").strip()
-        self.ok("update", "-w", "alpha", "X-01", "--status", "done", "--commit", head)
+        self.done(head)
         t = self.by_id("X-01")
         self.assertEqual((t["status"], t["commit"]), ("done", head))
 
     def test_a_task_that_already_has_a_commit_needs_no_flag(self) -> None:
         self.ok("update", "-w", "alpha", "X-01", "--commit", self.git("rev-parse", "HEAD").strip())
-        self.ok("update", "-w", "alpha", "X-01", "--status", "done")
+        self.done()
         self.assertEqual(self.by_id("X-01")["status"], "done")
 
 
@@ -1013,14 +1023,16 @@ class WaveTests(WsTestCase):
     def test_ready_wave_lists_in_progress_tasks_as_leftovers(self) -> None:
         self.seed_ok([task("X-01", 10), task("X-02", 20), task("X-03", 30)])
         self.ok("claim", "-w", "alpha", "--base", "cafe123", "--by", "batch-1", "X-01")
-        self.ok("update", "-w", "alpha", "X-02", "--status", "in-progress")
+        # In progress with no claim: an older queue, or a hand edit.
+        tasks.update(self.ws_dir / "alpha" / "tasks_list.json", "X-02", self.project().config,
+                     status="in-progress")
         code, out = self.wave()
         self.assertEqual(code, graph.WAVE_READY, out)
         wave, leftovers = out.split("leftovers:")
         self.assertIn("X-03", wave)
         self.assertIn("2 in progress", leftovers)
         self.assertRegex(leftovers, r"X-01  phase=1  claimedBy=batch-1  baseCommit=cafe123  ")
-        # Started with `update --status in-progress`: no claim to show.
+        # Started without `ws claim`: no claim to show.
         self.assertRegex(leftovers, r"X-02  phase=1  claimedBy=-  baseCommit=-  ")
 
     def test_no_leftovers_heading_when_nothing_is_in_progress(self) -> None:

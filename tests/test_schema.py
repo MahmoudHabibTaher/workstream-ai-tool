@@ -304,8 +304,10 @@ class WrittenFilesTests(WsTestCase):
         self.assert_valid("review", json.loads(self.ok("review", "-w", "alpha", "AL-01")))
         self.assert_valid("review", json.loads(self.ok("review", "-w", "alpha", "AL-01", "--checks")))
         self.assert_valid("review-queue", json.loads(self.ok("review", "--queue")))
+        # Marked done the way settle records it; its gates aren't what this test is about.
         for tid in ("AL-01", "AL-02", "AL-03"):
-            self.ok("update", "-w", "alpha", tid, "--status", "done", "--commit", merge)
+            tasks.update(self.ws_dir / "alpha" / "tasks_list.json", tid, self.project().config,
+                         status="done", commit=merge)
         self.ok("sync")
         self.assert_all_valid()
         self.assert_valid("review", json.loads(

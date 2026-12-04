@@ -86,8 +86,8 @@ class ReviewViewTest : SampleTestCase() {
         write("$rel/evidence/R-2.md", evidence("R-2", listOf("1. it landed -> `git log` shows it")))
         sh(root, "git", "add", "-A")
         sh(root, "git", "commit", "-qm", "R-2 work")
-        ws(root, "update", "R-2", "-w", "alpha", "--status", "done", "--commit", sh(root, "git", "rev-parse", "HEAD").trim())
-        sh(root, "git", "commit", "-qam", "R-2 done")
+        // Settle makes its own tracking commit.
+        ws(root, "settle", "R-2", "-w", "alpha", "--commit", sh(root, "git", "rev-parse", "HEAD").trim())
         return root
     }
 

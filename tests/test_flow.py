@@ -75,7 +75,7 @@ class ProtocolFlowTests(WsTestCase):
         self.assertEqual(self.git("status", "--porcelain"), "")
 
         for n, merge in zip((1, 2), merges):
-            self.ok("update", "-w", WS_ID, f"FL-0{n}", "--status", "done", "--commit", merge)
+            self.ok("settle", "-w", WS_ID, f"FL-0{n}", "--commit", merge)
         self.ok("sync")
         self.ok("validate")
         self.assertEqual(self.entry(WS_ID)["progress"]["done"], 2)

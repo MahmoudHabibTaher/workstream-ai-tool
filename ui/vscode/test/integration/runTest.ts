@@ -105,8 +105,8 @@ function reviewProject(under: string): string {
   write('workstreams/alpha/evidence/R-2.md', evidence('R-2', ['1. it landed -> `git log` shows it']))
   sh(['git', 'add', '-A'], root)
   sh(['git', 'commit', '-qm', 'R-2 work'], root)
-  sh([...BRANCH_CLI, 'update', 'R-2', '-w', 'alpha', '--status', 'done', '--commit', sh(['git', 'rev-parse', 'HEAD'], root).trim()], root)
-  sh(['git', 'commit', '-qam', 'R-2 done'], root)
+  // Settle makes its own tracking commit.
+  sh([...BRANCH_CLI, 'settle', 'R-2', '-w', 'alpha', '--commit', sh(['git', 'rev-parse', 'HEAD'], root).trim()], root)
   return root
 }
 
