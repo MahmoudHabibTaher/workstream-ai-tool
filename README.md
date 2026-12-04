@@ -90,6 +90,8 @@ ws settle MW-01 MW-02
 
 That checks each task's evidence and verification, merges it, re-runs its checks if other work landed first, and numbers proposed decisions. It then updates the queue, progress log, handoff and registry, and cleans up. Close the workstream with `ws close`.
 
+Settle is the only way a task becomes done. `ws update` won't mark one done or in progress. Work merged by a PR or by hand lands with `ws settle MW-01 --commit <hash>`, which still checks the merged tree and the task's diff. A task the plan didn't foresee needs a decision first: `ws decide`, then `ws add --because <Dnnn>`. It gets the same checks as the plan's tasks. Leaving a task's `files`, or having no `verify`, only warns by default. Set `scope = "block"` and `verify = "block"` under `[gates]` to make them stop settle.
+
 The rules agents follow are in the skills and in `ws protocol`, and `ws audit context` fails if any role grows past its limit. A project's commands, branches and merge style live in `.workstream/config.toml`; [config.py](src/workstream/config.py) documents every key.
 
 ## Layout

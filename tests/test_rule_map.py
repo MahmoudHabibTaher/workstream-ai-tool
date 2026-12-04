@@ -11,7 +11,7 @@ from pathlib import Path
 from workstream import protocol
 
 MAP = Path(__file__).resolve().parent.parent / "docs" / "rule-map.md"
-ROW_RE = re.compile(r"^\| (subsonic|kotlin|both) \| (.+?) \| (\w+) \| (.+) \|$")
+ROW_RE = re.compile(r"^\| (subsonic|kotlin|both|new) \| (.+?) \| (\w+) \| (.+) \|$")
 WHERE_RE = re.compile(r'^([\w-]+): "(.*)"$')
 KINDS = {"code", "skill", "protocol", "project", "deleted"}
 
@@ -33,7 +33,7 @@ class RuleMapTests(unittest.TestCase):
     def test_every_table_row_parses(self) -> None:
         """A row the pattern misses would never be checked."""
         lines = [line for line in MAP.read_text().splitlines()
-                 if re.match(r"^\| (subsonic|kotlin|both) \|", line)]
+                 if re.match(r"^\| (subsonic|kotlin|both|new) \|", line)]
         self.assertEqual(len(lines), len(rows()))
 
     def test_code_rows_name_something_that_exists(self) -> None:
