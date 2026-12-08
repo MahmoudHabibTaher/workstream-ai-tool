@@ -34,7 +34,7 @@
           "id": "specs",
           "title": "Epics and features",
           "summary": "Project-level specs that workstreams link to; closing records which features a workstream built.",
-          "status": "proposed",
+          "status": "done",
           "created": "2026-12-08"
         }
       ]

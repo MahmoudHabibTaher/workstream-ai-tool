@@ -789,13 +789,13 @@
       "id": "epics",
       "title": "Epics and features",
       "summary": "Epics and features are specs in the repo that workstreams link to, and closing a workstream records which features it implemented.",
-      "status": "active",
+      "status": "done",
       "taskPrefix": "EP",
       "path": "workstreams/epics",
       "tier": "standard",
       "created": "2026-12-08",
       "startedAt": "2026-12-08",
-      "completedAt": null,
+      "completedAt": "2026-12-08",
       "baseCommit": "59c9db5",
       "dependsOn": [],
       "progress": {
@@ -812,7 +812,17 @@
       ],
       "features": [
         "core/specs"
-      ]
+      ],
+      "closed": {
+        "commit": "b9a0b79fbe3daaacab8e2ffee0f28db597034d5b",
+        "pruned": false,
+        "features": {
+          "done": [
+            "core/specs"
+          ],
+          "leftOpen": []
+        }
+      }
     }
   ]
 }
