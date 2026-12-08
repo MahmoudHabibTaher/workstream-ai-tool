@@ -133,3 +133,11 @@ Rejected: refusing close until stale links are removed with `ws link --remove`. 
 
 D-CLOSE says "Implemented by <ws> (<closed.commit>)"; the stored value is the full sha, printed as is.
 Rejected: shortening it, which would need an abbreviation length nothing else here sets. **Closed.**
+
+## D025 (2026-12-08, user): The edit hook refuses only epics.json; spec .md files under the epics folder can be edited with file tools on any checkout
+
+Closes: D017.
+
+Changes: EP-07.
+
+Spec prose has to be written by someone, and refusing file-tool edits pushed agents to the shell, which the hook can't see. epics.json carries ids and status that only ws epic and ws close write, so it stays refused. The settle and ready gates still stop a task branch that changes anything in the epics folder (D-GUARD, the plan's rule). Rejected: refusing every file in the folder, and allowing spec files only on the integration branch. **Closed.**
