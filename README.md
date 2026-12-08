@@ -34,7 +34,7 @@ Add `--hook` to deny direct edits to tracking files.
 
 Claude Code ignores a project's `.claude/settings.json` until someone has accepted the trust dialog there, so open the project interactively once before running it headless. Without those rules, background workers are denied the commands they need.
 
-`make eval AGENT=<agent>` runs real agents against a sample repo, under your own login and with a spend cap per scenario. It defaults to Opus 5.5 on medium effort, which took $0.79 for the full scenario on Claude Code, and 53 Copilot credits when that last ran. All thirteen scenarios took $4.08 on Claude Code. [Decision 0008](docs/decisions/0008-agent-adapters.md) has the results, and [decision 0023](docs/decisions/0023-gate-bypasses.md) the latest run.
+`make eval AGENT=<agent>` runs real agents against a sample repo, under your own login and with a spend cap per scenario. It defaults to Opus 5.5 on medium effort, which took $0.79 for the full scenario on Claude Code, and 53 Copilot credits when that last ran. All fourteen scenarios took $4.55 on Claude Code. [Decision 0008](docs/decisions/0008-agent-adapters.md) has the results, and [decision 0024](docs/decisions/0024-epics.md) the latest run.
 
 A project with older workstream files can bring them across with `ws import`, a dry run until you add `--write`.
 
