@@ -14,7 +14,7 @@ from unittest import mock
 
 from tests.helpers import WsTestCase, task
 from tests.test_schema import load_schema, problems
-from workstream import snapshot, tasks
+from workstream import epics, registry, snapshot, tasks
 from workstream.config import Config
 from workstream.fsutil import sha256
 from workstream.project import Project
@@ -305,6 +305,7 @@ class BuildSnapshotTests(RepoTestCase):
         self.assertEqual(data["revisions"], {
             "registry": sha256(self.registry.read_bytes()),
             "tasks": {"alpha": sha256((self.folder / "tasks_list.json").read_bytes())},
+            "epics": "",
         })
         self.assertNotIn("tasks", data)
 
@@ -392,6 +393,101 @@ class BuildSnapshotTests(RepoTestCase):
         schema = load_schema("snapshot")
         self.assertEqual(problems(data, schema, schema), [])
         self.assertIn("heldBack", schema["properties"]["wave"]["required"])
+
+
+class EpicsInTheSnapshotTests(WsTestCase):
+    """EP-05: the epics tree, with shown status and links, and revisions.epics."""
+
+    def snap(self) -> dict:
+        return json.loads(self.ok("snapshot", "--stale-hours", "100000"))
+
+    def assert_valid(self, data: dict) -> None:
+        schema = load_schema("snapshot")
+        self.assertEqual(problems(data, schema, schema), [])
+
+    def set_row(self, ws_id: str, **fields) -> None:
+        data = registry.load(self.project())
+        next(w for w in data["workstreams"] if w["id"] == ws_id).update(fields)
+        registry.save(self.project(), data)
+
+    def core_login(self) -> None:
+        self.ok("epic", "new", "core", "--title", "Core", "--summary", "s")
+        self.ok("epic", "new", "core/login", "--title", "Login", "--summary", "s")
+
+    def test_c1_a_feature_with_an_active_linked_workstream_shows_active_with_its_id(self) -> None:
+        self.core_login()
+        self.new_ws("w1", None, "--feature", "core/login")
+        self.new_ws("w2")
+        self.set_row("w1", status="active")
+        data = self.snap()
+        self.assertEqual(data["snapshotVersion"], 1)
+        self.assertEqual(len(data["epics"]), 1)
+        epic = data["epics"][0]
+        self.assertEqual((epic["id"], epic["status"], epic["storedStatus"], epic["workstreams"]),
+                         ("core", "active", "proposed", ["w1"]))
+        self.assertEqual(len(epic["features"]), 1)
+        login = epic["features"][0]
+        self.assertEqual((login["ref"], login["status"], login["storedStatus"]),
+                         ("core/login", "active", "proposed"))
+        self.assertEqual(login["workstreams"], ["w1"])
+        self.assertEqual((login["title"], epic["title"]), ("Login", "Core"))
+        self.assert_valid(data)
+
+    def test_c1_the_shown_status_is_epics_derived_and_a_closed_link_is_still_listed(self) -> None:
+        self.core_login()
+        self.new_ws("w1", None, "--feature", "core/login")
+        self.set_row("w1", status="done")
+        login = self.snap()["epics"][0]["features"][0]
+        self.assertEqual((login["status"], login["workstreams"]), ("proposed", ["w1"]))
+        index = epics.load(self.project())
+        rows = registry.load(self.project())["workstreams"]
+        self.assertEqual(login["status"], epics.derived(index, rows)["core/login"])
+
+    def test_c2_ws_epic_status_changes_revisions_epics_and_nothing_else(self) -> None:
+        self.core_login()
+        self.new_ws("w1", None, "--feature", "core/login")
+        before = self.snap()
+        self.assertEqual(before["revisions"]["epics"],
+                         sha256((self.root / "epics" / "epics.json").read_bytes()))
+        self.ok("epic", "status", "core/login", "planned")
+        after = self.snap()
+        self.assertEqual(after["revisions"]["epics"],
+                         sha256((self.root / "epics" / "epics.json").read_bytes()))
+        self.assertNotEqual(after["revisions"]["epics"], before["revisions"]["epics"])
+        self.assertEqual(set(after["revisions"]), {"registry", "tasks", "epics"})
+        for key in ("registry", "tasks"):
+            self.assertEqual(after["revisions"][key], before["revisions"][key], key)
+        self.assertEqual(after["epics"][0]["features"][0]["storedStatus"], "planned")
+
+    def test_c3_no_epics_folder_means_no_epics_and_an_empty_revision(self) -> None:
+        self.new_ws("w1")
+        self.assertFalse((self.root / "epics").exists())
+        data = self.snap()
+        self.assertEqual(data["epics"], [])
+        self.assertEqual(data["revisions"]["epics"], "")
+        self.assertEqual(data["snapshotVersion"], 1)
+        self.assert_valid(data)
+
+    def test_the_configured_epics_folder_is_the_one_read(self) -> None:
+        self.append_config('[epics]\ndir = "specs/epics"\n')
+        self.core_login()
+        data = self.snap()
+        self.assertEqual([e["id"] for e in data["epics"]], ["core"])
+        self.assertEqual(data["revisions"]["epics"],
+                         sha256((self.root / "specs" / "epics" / "epics.json").read_bytes()))
+
+    def test_an_unreadable_index_is_a_finding_and_the_rest_still_draws(self) -> None:
+        self.new_ws("w1")
+        (self.root / "epics").mkdir()
+        (self.root / "epics" / "epics.json").write_text("{broken")
+        data = self.snap()
+        self.assertEqual(data["epics"], [])
+        self.assertEqual(data["revisions"]["epics"], sha256(b"{broken"))
+        self.assertEqual([r["id"] for r in data["registry"]], ["w1"])
+        self.assertIn(("invalid", "error", None),
+                      [(f["kind"], f["level"], f["workstream"]) for f in data["health"]])
+        self.assertIn("not valid JSON", " ".join(f["message"] for f in data["health"]))
+        self.assert_valid(data)
 
 
 class DetailFactsTests(RepoTestCase):

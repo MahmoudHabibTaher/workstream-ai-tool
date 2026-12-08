@@ -471,6 +471,39 @@ def refresh_paths(project: Project, rows: list[dict], git: list[dict]) -> list[d
     return found + git
 
 
+def _epic_row(stored: dict, shown: str | None, workstreams: list[str]) -> dict:
+    """A stored index row as the snapshot carries it: its stored keys, the shown status in
+    `status`, the stored one in `storedStatus`, and the ids of the rows linked to it."""
+    out = {k: stored[k] for k in epics.ROW_KEYS if k in stored and k != "status"}
+    return {**out, "status": shown, "storedStatus": stored.get("status"),
+            "workstreams": workstreams}
+
+
+def epics_facts(project: Project, rows: list[dict]) -> tuple[list[dict], str, str | None]:
+    """The epics index for the read model, its file's sha256 ("" with no index), and an error
+    when the index can't be read (then the list is empty). Status is `epics.derived`'s shown
+    status; each epic and feature lists the workstream ids whose rows link to it."""
+    path = epics.index_path(project)
+    if not path.exists():
+        return [], "", None
+    revision = sha256(path.read_bytes())
+    try:
+        index = epics.load(project)
+    except WsError as e:
+        return [], revision, str(e)
+    shown = epics.derived(index, rows)
+    out = []
+    for epic in index["epics"]:
+        features = []
+        for f in epic["features"]:
+            ref = f"{epic['id']}/{f['id']}"
+            features.append({**_epic_row(f, shown[ref], epics.linked(rows, epic["id"], f["id"])),
+                             "ref": ref})
+        out.append({**_epic_row(epic, shown[epic["id"]], epics.linked(rows, epic["id"])),
+                    "features": features})
+    return out, revision, None
+
+
 def build_snapshot(project: Project, ws_id: str | None = None,
                    stale_hours: float = DEFAULT_STALE_HOURS,
                    now: datetime | None = None) -> dict:
@@ -506,12 +539,15 @@ def build_snapshot(project: Project, ws_id: str | None = None,
                 "launches": row_launches(ws.get("id"), ws.get("status"))}
 
     facts = git_facts(project, rows)
+    epic_rows, epics_revision, epics_error = epics_facts(project, rows)
     snapshot = {
         "snapshotVersion": SNAPSHOT_VERSION,
         "repoRoot": str(project.root),
         "integrationBranch": project.config.integration,
         "registry": [row(ws) for ws in rows],
-        "revisions": {"registry": sha256(registry_raw), "tasks": task_revisions},
+        "epics": epic_rows,
+        "revisions": {"registry": sha256(registry_raw), "tasks": task_revisions,
+                      "epics": epics_revision},
         "watch": watch_paths(project, None),
         "refresh": refresh_paths(project, rows, git_refresh(project.root)),
     }
@@ -526,6 +562,10 @@ def build_snapshot(project: Project, ws_id: str | None = None,
                         baseline=baseline_facts(project, project.folder(ws)),
                         paths=_paths(project.folder(ws), project.tasks_path(ws), task_list), watch=watch_paths(project, ws))
     now = now or datetime.now(timezone.utc)
-    snapshot["health"] = health_findings(project, reg, queues, facts, now, stale_hours)
+    health = health_findings(project, reg, queues, facts, now, stale_hours)
+    if epics_error:
+        # An unreadable index is a finding, as a broken queue is; the rest still draws.
+        health.insert(0, finding("invalid", "error", None, None, epics_error))
+    snapshot["health"] = health
     snapshot["git"] = facts
     return snapshot
