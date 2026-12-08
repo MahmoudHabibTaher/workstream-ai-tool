@@ -241,11 +241,26 @@ def cmd_validate(args: argparse.Namespace) -> int:
         ws = registry.find(registry.load(project), args.workstream)
         ids = {w.get("id") for w in registry.load(project)["workstreams"]}
         errors, warnings = registry.validate_entry(project, ws, ids)
+        warnings += _spec_ref_warnings(project, [ws])
         return _print_report(errors, registry.collapse_missing_files(warnings),
                              f"OK: {ws['id']}, no integrity problems")
     errors, warnings, count = registry.validate_all(project)
+    warnings += _spec_ref_warnings(project, registry.load(project)["workstreams"])
     return _print_report(errors, registry.collapse_missing_files(warnings),
                          f"OK: {count} workstream(s), no integrity problems")
+
+
+def _spec_ref_warnings(project: Project, rows: list[dict]) -> list[str]:
+    """Each workstream's PLAN.md spec refs that don't resolve or that it isn't linked to."""
+    warnings = []
+    for ws in rows:
+        if not isinstance(ws.get("id"), str):
+            continue
+        path = project.folder(ws) / "PLAN.md"
+        if path.is_file():
+            warnings += [f"{ws['id']}: {w}"
+                         for w in plan.spec_ref_warnings(project, ws, path.read_text())]
+    return warnings
 
 
 def _epic_line(row: dict, ref: str, width: int, linked: list[str], shown: str) -> str:
