@@ -6,6 +6,10 @@ Created 2026-12-08 from `main` at `59c9db5`.
 
 ---
 
+## 2026-12-08: EP-12: Install the Copilot adapter
+
+Merged as `6fc2b08fb7`. Verified: test pass, audit pass. [Evidence](evidence/EP-12.md).
+
 ## 2026-12-08: EP-07: Protocol, skills, rule map and README
 
 Merged as `e65dd7d009`. Verified: test pass, audit pass. [Evidence](evidence/EP-07.md).
