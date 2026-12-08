@@ -27,7 +27,7 @@ import re
 import shutil
 from pathlib import Path
 
-from workstream import decisions, gitutil, plan, tasks
+from workstream import decisions, epics, gitutil, plan, tasks
 from workstream.errors import Refused, WsError
 from workstream.fsutil import today, write_json
 from workstream.project import TASKS_NAME, TEMPLATES_DIR, Project
@@ -348,7 +348,8 @@ def _queue_problems(project: Project, ws: dict, path: Path, problems: list[str],
 
 
 def validate_all(project: Project) -> tuple[list[str], list[str], int]:
-    """(errors, warnings, row count) across the whole registry."""
+    """(errors, warnings, row count) across the whole registry, and the epics index against
+    its specs when the project has one."""
     data = load(project)
     rows = data["workstreams"]
     ids = [w.get("id") for w in rows]
@@ -367,6 +368,7 @@ def validate_all(project: Project) -> tuple[list[str], list[str], int]:
     for path in discover_queues(project):
         if path.parent.resolve() not in registered:
             problems.append(f"unregistered workstream: {project.rel(path.parent)}")
+    problems += epics.validate(project)
     return problems, warnings, len(rows)
 
 

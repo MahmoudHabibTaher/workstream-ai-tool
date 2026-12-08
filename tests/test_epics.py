@@ -1,0 +1,274 @@
+"""Epics and features through the CLI: ws epic new, list, show and status, and ws validate
+checking the index against the spec files."""
+
+from __future__ import annotations
+
+import json
+import unittest
+
+from tests.helpers import WsTestCase
+from workstream import epics, registry
+
+FILLED = """# Login
+
+## Description
+
+Signing in.
+
+## Requirements
+
+### R1: a password signs you in
+
+## Acceptance criteria
+
+### AC1: a right password opens the app
+
+## Rules
+
+### RULE1: never log a password
+"""
+
+
+class EpicCase(WsTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.epics_dir = self.root / "epics"
+        self.index_path = self.epics_dir / "epics.json"
+
+    def new(self, ref: str, title: str = "T") -> str:
+        return self.ok("epic", "new", ref, "--title", title, "--summary", "s")
+
+    def index(self) -> dict:
+        return json.loads(self.index_path.read_text())
+
+    def tree(self) -> list[str]:
+        return sorted(str(p.relative_to(self.root)) for p in self.root.rglob("*")
+                      if ".git" not in p.parts)
+
+
+class NewTests(EpicCase):
+    def test_c1_an_epic_gets_a_spec_with_the_four_sections_and_lists_as_proposed(self) -> None:
+        self.new("core", "Core")
+        text = (self.epics_dir / "core" / "EPIC.md").read_text()
+        for heading in ("## Description", "## Requirements", "## Acceptance criteria",
+                        "## Rules"):
+            self.assertIn(f"\n{heading}\n", text)
+        for item in ("### R1", "### AC1", "### RULE1"):
+            self.assertIn(item, text)
+        self.assertIn("# Core\n", text)
+        self.assertNotIn("{{TITLE}}", text)
+        row = self.index()["epics"][0]
+        self.assertEqual((row["id"], row["title"], row["summary"], row["status"], row["features"]),
+                         ("core", "Core", "s", "proposed", []))
+        out = self.ok("epic", "list")
+        self.assertRegex(out, r"(?m)^core\s+proposed\s+Core$")
+
+    def test_c2_a_feature_gets_its_spec_and_shows_under_its_epic(self) -> None:
+        self.new("core", "Core")
+        self.new("core/login", "Login")
+        text = (self.epics_dir / "core" / "login.md").read_text()
+        for heading in ("## Description", "## Requirements", "## Acceptance criteria",
+                        "## Rules"):
+            self.assertIn(f"\n{heading}\n", text)
+        self.assertIn("Feature `core/login` of epic `core`", text)
+        self.assertEqual(self.index()["epics"][0]["features"][0]["id"], "login")
+        out = self.ok("epic", "show", "core")
+        self.assertIn("core: Core (proposed)", out)
+        self.assertRegex(out, r"(?m)^  features:\n    login\s+proposed\s+Login$")
+        self.assertRegex(self.ok("epic", "list"), r"(?m)^  core/login\s+proposed\s+Login$")
+        out = self.ok("epic", "show", "core/login")
+        self.assertIn("core/login: Login (proposed)", out)
+        self.assertIn("spec: epics/core/login.md", out)
+
+    def test_c3_a_feature_of_an_unknown_epic_names_it_and_writes_nothing(self) -> None:
+        before = self.tree()
+        out = self.fails("epic", "new", "nope/login", "--title", "L", "--summary", "s")
+        self.assertIn("'nope'", out)
+        self.assertEqual(self.tree(), before)
+        self.new("core")
+        before = self.tree()
+        index = self.index_path.read_text()
+        out = self.fails("epic", "new", "nope/login", "--title", "L", "--summary", "s")
+        self.assertIn("'nope'", out)
+        self.assertEqual((self.tree(), self.index_path.read_text()), (before, index))
+
+    def test_a_second_epic_or_feature_with_the_same_id_is_refused(self) -> None:
+        self.new("core")
+        self.new("core/login")
+        self.assertIn("already exists", self.fails("epic", "new", "core", "--title", "T",
+                                                   "--summary", "s"))
+        self.assertIn("already exists", self.fails("epic", "new", "core/login", "--title", "T",
+                                                   "--summary", "s"))
+        self.assertEqual(len(self.index()["epics"][0]["features"]), 1)
+
+    def test_a_bad_ref_is_refused(self) -> None:
+        for ref in ("Core", "core/login/x", "core/", "/login", "1core"):
+            with self.subTest(ref=ref):
+                self.assertIn("is not an epic or epic/feature ref",
+                              self.fails("epic", "new", ref, "--title", "T", "--summary", "s"))
+        self.assertFalse(self.epics_dir.exists())
+
+    def test_a_feature_named_like_the_epic_spec_is_refused(self) -> None:
+        self.new("core")
+        self.assertIn("EPIC.md", self.fails("epic", "new", "core/epic", "--title", "T",
+                                            "--summary", "s"))
+
+    def test_the_index_matches_the_code_and_the_dir_follows_the_config(self) -> None:
+        self.append_config('[epics]\ndir = "specs/epics"\n')
+        self.new("core")
+        self.assertTrue((self.root / "specs/epics/core/EPIC.md").exists())
+        self.assertEqual(self.index_path.exists(), False)
+        data = json.loads((self.root / "specs/epics/epics.json").read_text())
+        self.assertEqual(data["schemaVersion"], epics.SCHEMA_VERSION)
+        self.ok("validate")
+
+
+class ListShowTests(EpicCase):
+    def test_list_hides_done_and_dropped_unless_all(self) -> None:
+        self.new("core")
+        self.new("core/login", "Login")
+        self.new("core/logout", "Logout")
+        self.new("old", "Old")
+        self.ok("epic", "status", "core/logout", "dropped")
+        self.ok("epic", "status", "old", "done")
+        out = self.ok("epic", "list")
+        self.assertIn("core/login", out)
+        self.assertNotIn("core/logout", out)
+        self.assertNotIn("Old", out)
+        out = self.ok("epic", "list", "--all")
+        self.assertIn("core/logout", out)
+        self.assertRegex(out, r"(?m)^old\s+done\s+Old$")
+
+    def test_an_empty_list_says_how_to_make_one(self) -> None:
+        self.assertIn("ws epic new", self.ok("epic", "list"))
+
+    def test_show_names_linked_workstreams(self) -> None:
+        self.new("core")
+        self.new("core/login")
+        self.new_ws("alpha")
+        data = registry.load(self.project())
+        data["workstreams"][0].update(epics=["core"], features=["core/login"])
+        registry.save(self.project(), data)
+        self.assertIn("workstreams: alpha", self.ok("epic", "show", "core"))
+        self.assertIn("workstreams: alpha", self.ok("epic", "show", "core/login"))
+        self.assertRegex(self.ok("epic", "list"), r"(?m)^  core/login .*\[alpha\]$")
+
+    def test_show_of_an_unknown_ref_fails(self) -> None:
+        self.new("core")
+        self.assertIn("no epic 'nope'", self.fails("epic", "show", "nope"))
+        self.assertIn("no feature 'x'", self.fails("epic", "show", "core/x"))
+
+
+class StatusTests(EpicCase):
+    def test_c4_a_feature_takes_planned_but_not_done(self) -> None:
+        self.new("core")
+        self.new("core/login")
+        self.ok("epic", "status", "core/login", "planned")
+        self.assertEqual(self.index()["epics"][0]["features"][0]["status"], "planned")
+        out = self.fails("epic", "status", "core/login", "done")
+        self.assertIn("only ws close marks a feature done", out)
+        self.assertEqual(self.index()["epics"][0]["features"][0]["status"], "planned")
+
+    def test_an_epic_takes_done_only_with_no_features(self) -> None:
+        self.new("solo")
+        self.ok("epic", "status", "solo", "done")
+        self.assertEqual(self.index()["epics"][0]["status"], "done")
+        self.new("core")
+        self.new("core/login")
+        self.assertIn("an epic with features", self.fails("epic", "status", "core", "done"))
+        self.assertEqual(self.index()["epics"][1]["status"], "proposed")
+
+    def test_planned_with_placeholders_left_warns(self) -> None:
+        self.new("core")
+        self.assertIn("placeholder", self.ok("epic", "status", "core", "planned"))
+        (self.epics_dir / "core" / "EPIC.md").write_text(FILLED)
+        self.assertNotIn("placeholder", self.ok("epic", "status", "core", "planned"))
+
+    def test_an_unknown_status_is_refused_by_the_parser(self) -> None:
+        self.new("core")
+        code, _, _ = self.ws("epic", "status", "core", "active")
+        self.assertEqual(code, 2)
+
+
+class ValidateTests(EpicCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.new("core")
+        self.new("core/login")
+
+    def test_new_specs_validate(self) -> None:
+        self.ok("validate")
+
+    def test_c5_a_feature_whose_spec_was_deleted_fails_naming_the_file(self) -> None:
+        (self.epics_dir / "core" / "login.md").unlink()
+        out = self.fails("validate")
+        self.assertIn("epics/core/login.md: missing", out)
+
+    def test_c6_a_spec_with_two_r1_headings_fails_naming_the_id(self) -> None:
+        (self.epics_dir / "core" / "login.md").write_text(
+            FILLED.replace("## Acceptance criteria", "### R1: again\n\n## Acceptance criteria"))
+        out = self.fails("validate")
+        self.assertIn("epics/core/login.md: R1 is used by more than one heading", out)
+
+    def test_duplicate_ac_and_rule_ids_fail_too_and_r10_is_not_r1(self) -> None:
+        path = self.epics_dir / "core" / "EPIC.md"
+        path.write_text(FILLED + "\n### AC1: twice\n\n### RULE1: twice\n")
+        out = self.fails("validate")
+        self.assertIn("AC1 is used by more than one heading", out)
+        self.assertIn("RULE1 is used by more than one heading", out)
+        path.write_text(FILLED.replace("## Acceptance", "### R10: ten\n\n## Acceptance"))
+        self.ok("validate")
+
+    def test_a_missing_section_fails(self) -> None:
+        (self.epics_dir / "core" / "login.md").write_text(FILLED.replace("## Rules", "## Notes"))
+        self.assertIn("epics/core/login.md: no `## Rules` section", self.fails("validate"))
+
+    def test_a_spec_with_no_row_fails(self) -> None:
+        (self.epics_dir / "core" / "logout.md").write_text(FILLED)
+        (self.epics_dir / "other").mkdir()
+        (self.epics_dir / "other" / "EPIC.md").write_text(FILLED)
+        out = self.fails("validate")
+        self.assertIn("epics/core/logout.md: a spec with no row", out)
+        self.assertIn("epics/other/EPIC.md: a spec with no row", out)
+
+    def test_placeholders_fail_only_past_proposed(self) -> None:
+        self.ok("epic", "status", "core/login", "dropped")
+        self.ok("validate")
+        self.ok("epic", "status", "core/login", "planned")
+        self.assertIn("epics/core/login.md: planned but still has the {{DESCRIPTION}} "
+                      "placeholder", self.fails("validate"))
+        (self.epics_dir / "core" / "login.md").write_text(FILLED)
+        self.ok("validate")
+
+    def test_a_bad_row_fails(self) -> None:
+        data = self.index()
+        data["epics"][0]["features"][0]["status"] = "active"
+        data["epics"].append(dict(data["epics"][0]))
+        self.index_path.write_text(json.dumps(data))
+        out = self.fails("validate")
+        self.assertIn("epics/epics.json: core/login: status 'active' not in", out)
+        self.assertIn("epics/epics.json: duplicate epic id: core", out)
+
+    def test_a_broken_index_is_an_error_not_a_traceback(self) -> None:
+        self.index_path.write_text("{")
+        self.assertIn("epics/epics.json: not valid JSON", self.fails("validate"))
+        self.index_path.write_text('{"epics": [{"title": "x"}]}')
+        self.assertIn("epic row 1 has no id", self.fails("validate"))
+
+
+class NoEpicsTests(WsTestCase):
+    def test_c7_without_the_section_or_folder_validate_prints_what_it_did(self) -> None:
+        self.new_ws("alpha")
+        config = (self.root / ".workstream/config.toml").read_text()
+        self.assertNotIn("\n[epics]", config)
+        self.assertFalse((self.root / "epics").exists())
+        out = self.ok("validate")
+        self.assertEqual(out, "OK: 1 workstream(s), no integrity problems\n")
+        # The same report the registry alone gives: epics add nothing to it.
+        errors, warnings, count = registry.validate_all(self.project())
+        self.assertEqual((errors, warnings, count), ([], [], 1))
+        self.assertEqual(epics.validate(self.project()), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -79,6 +79,13 @@ class ParseTests(unittest.TestCase):
             ({"gates": {"scope": True}}, "gates.scope must be a string"),
             ({"gates": {"scop": "block"}}, "gates: unknown key(s): scop"),
             ({"gates": "block"}, "[gates] must be a table"),
+            ({"epics": {"requird": True}}, "epics: unknown key(s): requird"),
+            ({"epics": {"required": "yes"}}, "epics.required must be true or false"),
+            ({"epics": {"dir": 1}}, "epics.dir must be a string"),
+            ({"epics": {"dir": "../specs"}}, "epics.dir must be a folder inside the project"),
+            ({"epics": {"dir": "/specs"}}, "epics.dir must be a folder inside the project"),
+            ({"epics": {"dir": ""}}, "epics.dir must be a folder inside the project"),
+            ({"epics": "epics"}, "[epics] must be a table"),
         ]
         for raw, message in cases:
             with self.subTest(raw=raw):
@@ -101,6 +108,19 @@ class ParseTests(unittest.TestCase):
         raw = tomllib.loads(example.replace("# ", "").replace("#", ""))
         config = parse_config(raw)
         self.assertEqual((config.scope_gate, config.verify_gate), ("block", "block"))
+
+    def test_epics_default_to_an_epics_folder_not_required(self) -> None:
+        self.assertEqual((Config().epics_dir, Config().epics_required), ("epics", False))
+        config = parse_config({"epics": {"dir": "specs/epics/", "required": True}})
+        self.assertEqual((config.epics_dir, config.epics_required), ("specs/epics", True))
+
+    def test_the_default_files_epics_example_is_commented_and_valid(self) -> None:
+        text = render_default("trunk")
+        self.assertNotIn("\n[epics]", text)
+        self.assertEqual(parse_config(tomllib.loads(text)).epics_required, False)
+        example = text[text.index("# [epics]"):].split("\n\n", 1)[0]
+        config = parse_config(tomllib.loads(example.replace("# ", "").replace("#", "")))
+        self.assertEqual((config.epics_dir, config.epics_required), ("epics", True))
 
     def test_the_default_file_parses(self) -> None:
         config = parse_config(tomllib.loads(render_default("trunk")))
@@ -130,6 +150,15 @@ class FileTests(WsTestCase):
                 out = self.fails(*argv)
                 self.assertIn(".workstream/config.toml: gates.scope must be one of warn, block, "
                               "got 'strict'", out)
+
+    def test_c8_an_unknown_epics_key_fails_every_command(self) -> None:
+        self.new_ws()
+        self.append_config("[epics]\nrequird = true\n")
+        for argv in (["list"], ["validate"], ["status"], ["epic", "list"],
+                     ["next", "-w", "alpha"], ["doctor"]):
+            with self.subTest(argv=argv):
+                out = self.fails(*argv)
+                self.assertIn(".workstream/config.toml: epics: unknown key(s): requird", out)
 
 
 if __name__ == "__main__":

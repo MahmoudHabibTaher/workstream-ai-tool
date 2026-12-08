@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 from tests.helpers import WsTestCase, task
-from workstream import graph, registry, snapshot, tasks
+from workstream import epics, graph, registry, snapshot, tasks
 
 SCHEMA_DIR = Path(__file__).resolve().parent.parent / "schema"
 JSON_TYPES = {"string": str, "integer": int, "boolean": bool, "array": list, "object": dict,
@@ -227,6 +227,42 @@ class DetailFactsSchemaTests(unittest.TestCase):
         key = snapshot._baseline_key("lint", {}, "project", {})
         self.assertEqual(set(snap["baseline"]["properties"]["keys"]["items"]["required"]),
                          set(key))
+
+
+class EpicsSchemaTests(WsTestCase):
+    def assert_index_valid(self) -> None:
+        schema = load_schema("epics")
+        index = json.loads((self.root / "epics" / "epics.json").read_text())
+        self.assertEqual(problems(index, schema, schema), [], json.dumps(index, indent=1)[:600])
+
+    def test_the_index_ws_epic_writes_matches_at_every_step(self) -> None:
+        self.ok("epic", "new", "core", "--title", "Core", "--summary", "s")
+        self.assert_index_valid()
+        self.ok("epic", "new", "core/login", "--title", "Login", "--summary", "s")
+        self.ok("epic", "status", "core/login", "planned")
+        self.ok("epic", "new", "solo", "--title", "Solo", "--summary", "s")
+        self.ok("epic", "status", "solo", "done")
+        self.assert_index_valid()
+
+    def test_the_schema_matches_the_code(self) -> None:
+        schema = load_schema("epics")
+        self.assertEqual(schema["properties"]["schemaVersion"]["const"], epics.SCHEMA_VERSION)
+        self.assertEqual(schema["$defs"]["status"]["enum"], list(epics.STATUS_VALUES))
+        self.assertEqual(schema["$defs"]["id"]["pattern"], registry.ID_RE.pattern)
+        self.assertEqual(set(schema["$defs"]["feature"]["required"]), set(epics.ROW_KEYS))
+        self.assertEqual(set(schema["$defs"]["epic"]["required"]),
+                         set(epics.ROW_KEYS) | {"features"})
+
+    def test_bad_rows_do_not_match(self) -> None:
+        schema = load_schema("epics")
+        row = {"id": "core", "title": "t", "summary": "s", "status": "proposed",
+               "created": "2026-01-01", "features": []}
+        for bad in ({**row, "status": "active"}, {**row, "extra": 1},
+                    {k: v for k, v in row.items() if k != "features"},
+                    {**row, "features": [{"id": "x"}]}):
+            with self.subTest(bad=bad):
+                index = {"schemaVersion": 1, "epics": [bad]}
+                self.assertTrue(problems(index, schema, schema))
 
 
 class ChecksTheCheckerTests(unittest.TestCase):

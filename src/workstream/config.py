@@ -39,6 +39,9 @@ Example:
     [gates]                        # warn lets settle land with a warning; block stops it
     scope = "warn"                 # warn | block: the diff stays within the task's files
     verify = "warn"                # warn | block: the task has verify commands
+    [epics]                        # project-level specs that workstreams link to
+    dir = "epics"                  # the index and specs, relative to the project root
+    required = false               # true: every workstream must link to an epic
     [parallel]
     max_workers = 3
     [release]
@@ -66,8 +69,9 @@ DEFAULT_REQUIRES = ("live-server", "browser", "device", "external-network", "use
 # Any of these in `requires` means the task can't run as a background worker.
 DEFAULT_FOREGROUND = ("live-server", "browser", "device", "user")
 SECTIONS = {"schema", "paths", "branches", "commands", "adequacy", "requires", "worktree",
-            "verify", "parallel", "release", "baseline", "cases", "gates"}
+            "verify", "parallel", "release", "baseline", "cases", "gates", "epics"}
 GATES_KEYS = {"scope", "verify"}
+EPICS_KEYS = {"dir", "required"}
 BASELINE_KEYS = {"parser", "pattern", "report"}
 
 
@@ -94,6 +98,8 @@ class Config:
     case_kinds: tuple[str, ...] = ()
     scope_gate: str = "warn"
     verify_gate: str = "warn"
+    epics_dir: str = "epics"
+    epics_required: bool = False
 
     def branch_for(self, task_id: str) -> str:
         """The branch a task works on, from the configured pattern."""
@@ -135,6 +141,15 @@ def _positive_int(section: dict, name: str, key: str, default: int) -> int:
     value = section.get(key, default)
     if not isinstance(value, int) or isinstance(value, bool) or value < 1:
         raise WsError(f"{CONFIG_REL}: {name}.{key} must be a positive integer")
+    return value
+
+
+def _epics_dir(section: dict) -> str:
+    """The epics folder, inside the project: `ws validate` walks it and `ws epic` writes it."""
+    value = _str(section, "epics", "dir", "epics").strip().rstrip("/")
+    if not value or value.startswith("/") or ".." in value.split("/") or value == ".":
+        raise WsError(f"{CONFIG_REL}: epics.dir must be a folder inside the project, "
+                      f"got {section.get('dir')!r}")
     return value
 
 
@@ -212,6 +227,14 @@ def parse_config(raw: dict) -> Config:
     stray_gates = sorted(set(gates) - GATES_KEYS)
     if stray_gates:
         raise WsError(f"{CONFIG_REL}: gates: unknown key(s): {', '.join(stray_gates)}")
+    epics = _section(raw, "epics")
+    stray_epics = sorted(set(epics) - EPICS_KEYS)
+    if stray_epics:
+        raise WsError(f"{CONFIG_REL}: epics: unknown key(s): {', '.join(stray_epics)}")
+    epics_required = epics.get("required", False)
+    if not isinstance(epics_required, bool):
+        raise WsError(f"{CONFIG_REL}: epics.required must be true or false, "
+                      f"got {epics_required!r}")
 
     return Config(
         workstreams_dir=_str(_section(raw, "paths"), "paths", "workstreams", "workstreams"),
@@ -238,6 +261,8 @@ def parse_config(raw: dict) -> Config:
         scope_gate=_choice(_str(gates, "gates", "scope", "warn"), "gates.scope", GATE_VALUES),
         verify_gate=_choice(_str(gates, "gates", "verify", "warn"), "gates.verify",
                             GATE_VALUES),
+        epics_dir=_epics_dir(epics),
+        epics_required=epics_required,
     )
 
 
@@ -308,6 +333,11 @@ def render_default(integration: str, production: str | None = None, *,
         "# [gates]",
         '#   scope = "block"',
         '#   verify = "block"', "",
+        "# Epics and features: project-level specs that workstreams link to, kept by `ws epic`",
+        "# in this folder. With required = true, every workstream must link to an epic:",
+        "# [epics]",
+        '#   dir = "epics"',
+        "#   required = true", "",
         "[parallel]",
         "max_workers = 3", "",
         "[release]",
