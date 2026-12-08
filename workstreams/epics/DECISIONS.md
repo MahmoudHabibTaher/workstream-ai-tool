@@ -51,3 +51,11 @@ Rejected: leaving links out of list and show until EP-02, which would mean EP-02
 
 `ws epic status` refuses only setting done. Moving a feature away from done is allowed, which can leave a close record (EP-03's `closed.features`) naming a feature that is no longer done.
 Rejected: refusing every change to a done feature, since EP-03 owns what close records and may want to decide this with it. **Open.**
+
+## D009 (2026-12-08, user): A done feature's status can't be changed by hand: ws epic status refuses any change to a done feature, and only ws close changes it
+
+Closes: D008.
+
+Changes: EP-03.
+
+Only ws close can mark a feature done, so only it can move one away from done; otherwise a close record (closed.features) could name a feature that is no longer done. Rejected: allowing it with a warning, and leaving it open for EP-03 to decide. **Closed.**
