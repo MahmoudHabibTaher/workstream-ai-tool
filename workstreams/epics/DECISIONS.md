@@ -109,3 +109,27 @@ Rejected: making the argument required, which breaks `cmd_commit` until `cli.py`
 
 `verify.code_tree` drops `snapshot.tracking_paths` from the tree it hashes, so with the epics folder added there, a commit that changes only specs leaves a recorded verification current. Specs aren't code, so this reads as intended.
 Rejected: keeping the epics folder in the code tree, which would need a second list just for verify. **Closed.**
+
+## D020 (2026-12-08, EP-03): `ws epic list` hides by shown status, so an epic derived done needs `--all`
+
+Default `ws epic list` hides done and dropped rows, and now judges that by the shown (derived) status, the same one it prints. C2's epic (one feature done, one dropped) is shown as `done` by `ws epic list --all` and `ws epic show core`, and is hidden by plain `ws epic list`. The C2 test checks `--all`, and also that plain `list` hides it.
+Rejected: filtering on stored status, which would list an epic whose features have all settled for ever (its stored status never becomes done), printed as `done` in a list that claims to hide done ones. **Open.** (C2 says "ws epic list shows it as done"; if that means the plain list, the filter has to change.) **Closed.**
+
+## D021 (2026-12-08, EP-03): Show prints the stored status beside the shown one when they differ
+
+`ws epic show` prints `(active; stored planned)`, so a reader sees both without opening `epics.json`. The list lines print only the shown status, to keep their columns.
+Rejected: printing only the shown status, which hides why `ws epic status` might refuse a change. **Closed.**
+
+## D022 (2026-12-08, EP-03): A link added after close doesn't change the close record (D014's question)
+
+`closed.features` is written once, by `ws close`. A feature linked to a closed row later (the backfill) shows that row under `workstreams:` but not as "Implemented by", and its stored status stays where it is. So a backfilled feature that a closed workstream really built has no way to become done: only close marks done (D001, D009), and the row is already closed. EP-09's backfill needs an answer for this, such as a coordinator-only `ws close --record` for a closed row. **Open.**
+
+## D023 (2026-12-08, EP-03): `ws close` checks a `--done` feature still exists in the index; `--leave-open` doesn't
+
+Marking done needs the feature's row; leaving open writes nothing to the index, so a link to a feature since deleted can still be settled with `--leave-open` (same reasoning as D011). Named refs must be ones the row links, a ref named both ways is refused, and a row with no feature links closes as before and refuses any `--done`/`--leave-open`.
+Rejected: refusing close until stale links are removed with `ws link --remove`. **Closed.**
+
+## D024 (2026-12-08, EP-03): `closed.commit` is printed in full in "Implemented by"
+
+D-CLOSE says "Implemented by <ws> (<closed.commit>)"; the stored value is the full sha, printed as is.
+Rejected: shortening it, which would need an abbreviation length nothing else here sets. **Closed.**

@@ -427,13 +427,82 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-08T08:50:15Z",
       "baseCommit": "0b1e71af64e0ca8a2c4d8ba91932d85353be9dd8",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-08T09:13:47Z",
+      "commit": "c870f0db6d4dbcab8fbd3cb98ca0990735a9de5f",
+      "verification": {
+        "tree": "95545fbcdee2071802588f084ec42bb79dc1ddc9",
+        "at": "2026-12-08T09:13:47Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_epics.DerivedTests.test_c1_a_planned_feature_linked_to_an_active_workstream_shows_active"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_epics.DerivedTests.test_c2_an_epic_with_one_done_and_one_dropped_feature_lists_as_done"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_epics.DerivedTests.test_c3_an_epic_with_no_features_cant_be_done_while_a_linked_workstream_is_open"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_registry.SettleTests.test_c4_an_unsettled_linked_feature_refuses_close_and_the_dry_run"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_registry.SettleTests.test_c5_done_closes_marks_the_feature_and_show_names_the_implementer"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C6",
+            "tests": [
+              "tests.test_registry.SettleTests.test_c6_leave_open_closes_and_the_feature_keeps_its_status"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C7",
+            "tests": [
+              "tests.test_registry.SettleTests.test_c7_done_on_a_feature_the_row_isnt_linked_to_is_refused"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C8",
+            "tests": [
+              "tests.test_registry.SettleTests.test_c8_after_close_marks_it_done_a_hand_status_change_is_refused"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

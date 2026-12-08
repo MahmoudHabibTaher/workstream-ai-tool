@@ -6,6 +6,10 @@ Created 2026-12-08 from `main` at `59c9db5`.
 
 ---
 
+## 2026-12-08: EP-03: Derived status and close settlement
+
+Merged as `c870f0db6d`. Verified: test pass. [Evidence](evidence/EP-03.md).
+
 ## 2026-12-08: EP-04: Epics folder is tracking state
 
 Merged as `621254a4c0`. Verified: test pass. [Evidence](evidence/EP-04.md).
