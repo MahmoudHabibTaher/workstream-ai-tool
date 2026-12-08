@@ -7,6 +7,7 @@
     "repoRoot",
     "integrationBranch",
     "registry",
+    "epics",
     "revisions",
     "health",
     "git",
@@ -98,7 +99,8 @@
       "type": "object",
       "required": [
         "registry",
-        "tasks"
+        "tasks",
+        "epics"
       ],
       "additionalProperties": false,
       "properties": {
@@ -107,8 +109,19 @@
         },
         "tasks": {
           "type": "object"
+        },
+        "epics": {
+          "type": "string",
+          "description": "sha256 of the epics index file, or the empty string when there is none."
         }
       }
+    },
+    "epics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/epic"
+      },
+      "description": "The epics index in its stored order, each epic with its features. Empty when the project has no index, or when it can't be read (then an invalid finding says why)."
     },
     "tasks": {
       "type": "array",
@@ -509,5 +522,106 @@
       "description": "Every absolute path whose change alters a view; a recursive one covers everything under it. ws serve watches the same list."
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "$defs": {
+    "shownStatus": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The shown (derived) status: proposed, planned, active, done or dropped. A feature is active while a linked workstream is open; an epic is derived from its features and links."
+    },
+    "storedStatus": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The status stored in the epics index: proposed, planned, done or dropped."
+    },
+    "workstreams": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The ids of the registry rows that link to this epic or feature, open or closed, in registry order."
+    },
+    "epic": {
+      "type": "object",
+      "required": [
+        "id",
+        "status",
+        "storedStatus",
+        "workstreams",
+        "features"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "created": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/shownStatus"
+        },
+        "storedStatus": {
+          "$ref": "#/$defs/storedStatus"
+        },
+        "workstreams": {
+          "$ref": "#/$defs/workstreams"
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/feature"
+          }
+        }
+      }
+    },
+    "feature": {
+      "type": "object",
+      "required": [
+        "id",
+        "ref",
+        "status",
+        "storedStatus",
+        "workstreams"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string",
+          "description": "<epic>/<feature>."
+        },
+        "title": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "created": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/shownStatus"
+        },
+        "storedStatus": {
+          "$ref": "#/$defs/storedStatus"
+        },
+        "workstreams": {
+          "$ref": "#/$defs/workstreams"
+        }
+      }
+    }
+  }
 }

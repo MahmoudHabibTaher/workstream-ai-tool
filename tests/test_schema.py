@@ -141,7 +141,8 @@ class LaunchesSchemaTests(unittest.TestCase):
                 "registry": [{"id": "alpha", "status": "active", "progress": {},
                               "progressStale": False, "actions": ["pause"],
                               "launches": launches}],
-                "revisions": {"registry": "x", "tasks": {}}, "watch": [], "refresh": [],
+                "epics": [], "revisions": {"registry": "x", "tasks": {}, "epics": ""},
+                "watch": [], "refresh": [],
                 "health": [], "git": {}}
 
     def test_a_snapshot_with_launches_passes(self) -> None:
@@ -175,8 +176,9 @@ class DetailFactsSchemaTests(unittest.TestCase):
 
     def snapshot_with(self, **extra) -> dict:
         return {"snapshotVersion": snapshot.SNAPSHOT_VERSION, "repoRoot": "/r",
-                "integrationBranch": "main", "registry": [],
-                "revisions": {"registry": "x", "tasks": {}}, "watch": [], "refresh": [],
+                "integrationBranch": "main", "registry": [], "epics": [],
+                "revisions": {"registry": "x", "tasks": {}, "epics": ""},
+                "watch": [], "refresh": [],
                 "health": [], "git": {}, **extra}
 
     @staticmethod
@@ -227,6 +229,60 @@ class DetailFactsSchemaTests(unittest.TestCase):
         key = snapshot._baseline_key("lint", {}, "project", {})
         self.assertEqual(set(snap["baseline"]["properties"]["keys"]["items"]["required"]),
                          set(key))
+
+
+class SnapshotEpicsSchemaTests(unittest.TestCase):
+    """The snapshot's epics key and revisions.epics (EP-05)."""
+
+    @staticmethod
+    def a_feature(**fields) -> dict:
+        return {"id": "login", "ref": "core/login", "title": "Login", "summary": "s",
+                "created": "2026-12-08", "status": "active", "storedStatus": "planned",
+                "workstreams": ["w1"], **fields}
+
+    def an_epic(self, **fields) -> dict:
+        return {"id": "core", "title": "Core", "summary": "s", "created": "2026-12-08",
+                "status": "active", "storedStatus": "proposed", "workstreams": ["w1"],
+                "features": [self.a_feature()], **fields}
+
+    def check(self, epics_: object, revisions: object | None = None) -> list[str]:
+        schema = load_schema("snapshot")
+        data = {"snapshotVersion": snapshot.SNAPSHOT_VERSION, "repoRoot": "/r",
+                "integrationBranch": "main", "registry": [], "epics": epics_,
+                "revisions": revisions or {"registry": "x", "tasks": {}, "epics": ""},
+                "watch": [], "refresh": [], "health": [], "git": {}}
+        return problems(data, schema, schema)
+
+    def test_an_epic_tree_passes_and_both_keys_are_required(self) -> None:
+        self.assertEqual(self.check([self.an_epic()]), [])
+        self.assertEqual(self.check([]), [])
+        snap = load_schema("snapshot")
+        self.assertIn("epics", snap["required"])
+        self.assertEqual(snap["properties"]["revisions"]["required"], ["registry", "tasks", "epics"])
+        self.assertIs(snap["properties"]["revisions"]["additionalProperties"], False)
+        self.assertIs(snap["additionalProperties"], False)
+        self.assertTrue(any("missing epics" in p for p in self.check(
+            [], {"registry": "x", "tasks": {}})))
+
+    def test_epic_and_feature_rows_are_closed_and_typed(self) -> None:
+        for bad in ([self.an_epic(extra=1)], [self.an_epic(workstreams="w1")],
+                    [self.an_epic(features=[self.a_feature(extra=1)])],
+                    [self.an_epic(features=[{k: v for k, v in self.a_feature().items()
+                                             if k != "ref"}])],
+                    [{k: v for k, v in self.an_epic().items() if k != "features"}],
+                    "core"):
+            with self.subTest(bad=bad):
+                self.assertTrue(self.check(bad))
+
+    def test_the_rows_name_the_index_keys_the_code_copies(self) -> None:
+        defs = load_schema("snapshot")["$defs"]
+        added = {"status", "storedStatus", "workstreams"}
+        self.assertEqual(set(defs["feature"]["properties"]), set(epics.ROW_KEYS) | added | {"ref"})
+        self.assertEqual(set(defs["epic"]["properties"]),
+                         set(epics.ROW_KEYS) | added | {"features"})
+        row = snapshot._epic_row({"id": "x", "title": "t", "summary": "s", "status": "planned",
+                                  "created": "2026-12-08", "stray": 1}, "active", ["w1"])
+        self.assertEqual(set(row), set(epics.ROW_KEYS) | added)
 
 
 class EpicsSchemaTests(WsTestCase):
