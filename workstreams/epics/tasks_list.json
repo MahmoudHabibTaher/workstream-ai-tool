@@ -270,13 +270,75 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-08T08:37:23Z",
       "baseCommit": "c9ae1422b6806da8484e31b7a4bc403215423349",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-08T08:50:12Z",
+      "commit": "1d9c7180d371e9c7788e8ec80d6e8ed78407e0bb",
+      "verification": {
+        "tree": "b78799e3be28d3cd91c9b7d9a0c979073b48d176",
+        "at": "2026-12-08T08:49:33Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_registry.LinkTests.test_new_registers_its_epics_and_features"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_registry.LinkTests.test_link_adds_and_remove_takes_away_a_feature"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_registry.LinkTests.test_new_refuses_an_unknown_epic_and_registers_nothing"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_registry.LinkTests.test_required_refuses_new_without_an_epic"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_registry.LinkTests.test_required_reports_an_older_row_with_no_epics"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C6",
+            "tests": [
+              "tests.test_registry.LinkTests.test_required_reconcile_still_registers_then_validate_names_it"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C7",
+            "tests": [
+              "tests.test_registry.LinkTests.test_without_the_section_new_needs_no_epic"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

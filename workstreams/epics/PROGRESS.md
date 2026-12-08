@@ -6,6 +6,10 @@ Created 2026-12-08 from `main` at `59c9db5`.
 
 ---
 
+## 2026-12-08: EP-02: Workstream links and the required rule
+
+Merged as `1d9c7180d3`. Verified: test pass. [Evidence](evidence/EP-02.md).
+
 ## 2026-12-08: EP-01: Epics index, specs and ws epic
 
 Merged as `f76dd80d23`. Verified: test pass. [Evidence](evidence/EP-01.md).

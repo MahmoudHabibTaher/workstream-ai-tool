@@ -59,3 +59,38 @@ Closes: D008.
 Changes: EP-03.
 
 Only ws close can mark a feature done, so only it can move one away from done; otherwise a close record (closed.features) could name a feature that is no longer done. Rejected: allowing it with a warning, and leaving it open for EP-03 to decide. **Closed.**
+
+## D010 (2026-12-08, EP-02): Removing an epic link also removes that epic's feature links
+
+`ws link -w <ws> --epic core --remove` drops `core/*` from `features` too and prints each ref it took away, because a feature link implies its epic and a row with a feature but not its epic is what `ws validate` reports.
+Rejected: refusing until the features are removed first (two commands for one intent), and leaving the features (a row validate then fails). **Closed.**
+
+## D011 (2026-12-08, EP-02): Removing needs the row to hold the link, not the index to know the ref
+
+`ws link --remove` refuses a ref the row doesn't hold (catches typos) but doesn't check it against `epics.json`, so a link to an epic or feature since deleted from the index can still be removed. Adding always checks the index.
+Rejected: checking the index on remove too, which would leave a stale link unremovable except by hand-editing the registry. **Closed.**
+
+## D012 (2026-12-08, EP-02): Under required, `ws link --remove` refuses to take away a row's last epic
+
+Same rule as `ws new`: a row linked to an epic can't be made unlinked. To move a workstream to another epic, link the new one first.
+Rejected: allowing it and letting `ws validate` report the row. **Closed.**
+
+## D013 (2026-12-08, EP-02): Under required, a `--feature` alone satisfies `ws new`
+
+A feature link implies its epic, so `ws new w --feature core/login` records `epics: [core]` and passes. The refusal message names both flags.
+Rejected: insisting on an explicit `--epic`. **Closed.**
+
+## D014 (2026-12-08, EP-02): `ws link` works on a workstream of any status
+
+Closed rows can be linked, since D001 backfills this repo's existing (mostly done) workstreams into epics. Whether a link added after close should interact with `closed.features` is EP-03's call.
+Rejected: refusing links on done or abandoned rows, which would block the backfill. **Closed.**
+
+## D015 (2026-12-08, EP-02): `closed.features` is left out of `registry.schema.json` here
+
+EP-03 writes `closed.features` (with the shape `{done: [...], leftOpen: [...]}` from the plan) and lists `schema/registry.schema.json` in its files, so it adds that property with the code that writes it. This task adds only `epics` and `features` (typed arrays of strings with the id patterns). T9 names all three.
+Rejected: adding `closed.features` now, ahead of the code and tests that define it. **Closed.**
+
+## D016 (2026-12-08, EP-02): `ws validate` checks every row's links, at any status
+
+Unknown refs, a feature without its epic, and a non-list field are errors on any row; under required, so is a row with no epic, including done and abandoned rows ("every workstream row" in R2). `ws validate -w <ws>` checks that row's links too.
+Rejected: skipping closed rows, which would let the backfill leave them unlinked. **Closed.**
