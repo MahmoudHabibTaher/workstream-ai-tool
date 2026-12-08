@@ -224,3 +224,11 @@ Closes: D042.
 Changes: EP-09.
 
 EP-07's acceptance asked for the Copilot copies to check clean, and this repo never installed that adapter. Installing it keeps both agents' copies of the skills current with the epics rules. Rejected: dropping the Copilot half of the item. **Closed.**
+
+## D044 (2026-12-08, EP-09): The backfill uses three epics and ten features, with fix batches linked to the epic only
+
+Features follow what each workstream built for a user (setup, planning, landing, specs, adapters, measurement, and one per view). The five fix-batch workstreams (run_feedback, left_open, loose_ends, mbz_feedback, tidy_up) fixed many small things, so they link to `core` alone and record no feature. Rejected: a feature per workstream, which would make 21 features of one workstream each. **Closed.**
+
+## D045 (2026-12-08, EP-09): Backfilled feature specs are filled before they are marked done, with lasting scope rules as RULEn
+
+`ws close --record --done` marks a feature done, and `ws validate` fails a done spec that keeps a placeholder (D002), so `backfill_specs.py` fills each feature spec first. Its rules are the lasting parts of the builders' scope rules; rules about the workstream itself ("fix only your task's issue") are left out. Epic specs stay scaffolded while their stored status is proposed. Rejected: leaving the specs as templates, which fails `ws validate`. **Closed.**

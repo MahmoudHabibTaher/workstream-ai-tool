@@ -6,6 +6,10 @@ Created 2026-12-08 from `main` at `59c9db5`.
 
 ---
 
+## 2026-12-08: EP-09: End-to-end proof, backfill proposal, evals and decision record
+
+Merged as `2758f93dcc`. Verified: test pass, audit pass. [Evidence](evidence/EP-09.md).
+
 ## 2026-12-08: EP-12: Install the Copilot adapter
 
 Merged as `6fc2b08fb7`. Verified: test pass, audit pass. [Evidence](evidence/EP-12.md).
