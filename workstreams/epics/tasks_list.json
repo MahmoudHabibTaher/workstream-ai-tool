@@ -1159,6 +1159,53 @@
       "blockedReason": null
     },
     {
+      "id": "EP-12",
+      "phase": 4,
+      "priority": 78,
+      "title": "Install the Copilot adapter",
+      "kind": "prompts",
+      "findings": [
+        "T10"
+      ],
+      "summary": "Run the branch's own CLI, `PYTHONPATH=src python3 -B -m workstream adapt copilot-cli`, so the ws on PATH (main's installed assets) isn't used. It writes .github/skills/ws-*/SKILL.md, .github/agents/ws-worker.agent.md and .github/copilot-instructions.md, and adds a copilot-cli entry to .workstream/adapters.json (D043). Commit them; nothing else changes.",
+      "files": [
+        ".github",
+        ".workstream/adapters.json"
+      ],
+      "docs": [],
+      "acceptance": [
+        "PYTHONPATH=src python3 -B -m workstream adapt copilot-cli --check prints OK and exits 0",
+        "PYTHONPATH=src python3 -B -m workstream adapt claude-code --check still prints OK",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EP-07"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": "D043",
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
       "id": "EP-08",
       "phase": 4,
       "priority": 80,
