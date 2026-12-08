@@ -455,6 +455,7 @@ def _queue_problems(project: Project, ws: dict, path: Path, problems: list[str],
     cited = plan.citation_warning(plan_text, queue["tasks"])
     if cited:
         warnings.append(f"{wid}: {cited}")
+    warnings += [f"{wid}: {w}" for w in plan.spec_ref_warnings(project, ws, plan_text)]
     changed = plan.approval_warning(plan_text, queue.get("plan")) if plan_path.exists() else None
     if changed:
         warnings.append(f"{wid}: {changed}")

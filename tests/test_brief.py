@@ -7,8 +7,8 @@ import os
 from contextlib import redirect_stdout
 
 from tests.helpers import WsTestCase, evidence_text, task
-from workstream import protocol, verify
-from workstream.brief import MAX_GOTCHA_CHARS
+from workstream import protocol, registry, verify
+from workstream.brief import DEFAULT_MAX_CHARS, MAX_GOTCHA_CHARS
 from workstream.cli import main
 
 POINTER_PATH = "workstreams/alpha/evidence/T1.md"
@@ -580,3 +580,81 @@ class DecisionTrimTests(WsTestCase):
         kept = [line.split()[1] for line in brief.splitlines() if line.startswith("## D0")]
         self.assertEqual(kept, ["D003", "D001"])
         self.assertIn("1 more: `ws decisions --for T1 -w alpha`", brief)
+
+
+SPEC = """# Login
+
+## Description
+
+Signing in.
+
+## Requirements
+
+### R1: a password signs you in
+
+## Acceptance criteria
+
+### AC1: a right password opens the app
+
+## Rules
+
+{rules}
+"""
+
+
+class RulesTests(WsTestCase):
+    """The rule headings of the workstream's epics and features, in its workers' briefs."""
+
+    SUMMARY = "Make the login form remember the user."
+    ACCEPTANCE = "the form remembers the user across restarts"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.ok("epic", "new", "core", "--title", "Core", "--summary", "s")
+        self.ok("epic", "new", "core/login", "--title", "Login", "--summary", "s")
+        self.spec = self.root / "epics" / "core" / "login.md"
+
+    def brief(self, *links: str) -> str:
+        self.new_ws("alpha", None, *links)
+        self.seed_ok([task("T1", 1, summary=self.SUMMARY, acceptance=[self.ACCEPTANCE])])
+        return self.ok("brief", "T1", "-w", "alpha")
+
+    def test_c1_a_linked_specs_rule_headings_show_with_its_path(self) -> None:
+        self.spec.write_text(SPEC.format(rules="### RULE1: never log tokens\n\nBody text here."))
+        brief = self.brief("--feature", "core/login")
+        section = brief.split("## Rules you work under\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("`epics/core/login.md` (core/login):\n- RULE1: never log tokens", section)
+        self.assertNotIn("Body text here", brief)
+        self.assertLess(brief.index("## Rules you work under"), brief.index("## Rules\n"))
+
+    def test_c2_two_hundred_long_rules_keep_the_brief_in_its_limit_with_the_task(self) -> None:
+        rules = "\n\n".join(f"### RULE{n}: " + f"rule {n} says " + "very " * 60 + "much"
+                            for n in range(1, 201))
+        self.spec.write_text(SPEC.format(rules=rules))
+        brief = self.brief("--feature", "core/login")
+        self.assertLessEqual(len(brief) - 1, DEFAULT_MAX_CHARS)
+        self.assertIn(self.SUMMARY, brief)
+        self.assertIn(f"1. {self.ACCEPTANCE}", brief)
+        self.assertIn("- RULE1: rule 1 says", brief)
+        self.assertRegex(brief, r"- \(\d+ more in epics/core/login\.md\)")
+        self.assertIn("## Rules\n", brief)
+
+    def test_c3_a_workstream_with_no_links_gets_the_same_brief_as_before(self) -> None:
+        self.spec.write_text(SPEC.format(rules="### RULE1: never log tokens"))
+        brief = self.brief()
+        self.assertNotIn("Rules you work under", brief)
+        self.assertNotIn("RULE1", brief)
+        data = registry.load(self.project())
+        for row in data["workstreams"]:
+            row.pop("epics", None)
+            row.pop("features", None)
+        registry.save(self.project(), data)
+        self.assertEqual(self.ok("brief", "T1", "-w", "alpha"), brief)
+
+    def test_an_epic_link_shows_its_own_rules_and_a_spec_without_rules_shows_nothing(self) -> None:
+        (self.root / "epics" / "core" / "EPIC.md").write_text(
+            SPEC.format(rules="### RULE1: keep it simple"))
+        self.spec.write_text(SPEC.format(rules="None yet."))
+        brief = self.brief("--feature", "core/login", "--epic", "core")
+        self.assertIn("`epics/core/EPIC.md` (core):\n- RULE1: keep it simple", brief)
+        self.assertNotIn("login.md", brief)
