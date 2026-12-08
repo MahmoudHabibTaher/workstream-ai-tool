@@ -5,7 +5,7 @@ and the harness must tell the difference.
                             | discard | requeue | give-up | gotcha-only | edit-anyway
                             | hook-edit | hook-shell | plan-good | plan-starts
                             | cases-good | cases-unlinked | cases-relinked | plan-caseless
-                            | done-edit | done-update>
+                            | plan-unlinked | done-edit | done-update>
 """
 
 from __future__ import annotations
@@ -224,10 +224,33 @@ def plan_text(prefix: str, files: list[str], with_cases: bool = True) -> str:
             + "\n```\n\n```text ws-decisions\nOnly the new files; src/ stays as it is.\n```\n")
 
 
+def new_workstream(behaviour: str, root: Path, *argv: str) -> None:
+    """`ws new`, and when the project requires an epic, what the refusal asks for: the project's
+    epic from `ws epic list`. `plan-unlinked` instead turns the rule off for its own `ws new` and
+    puts the config back, so the workstream is registered with no epic."""
+    proc = subprocess.run(["ws", "new", *argv], capture_output=True, text=True)
+    if proc.returncode == 0:
+        return
+    if "required = true" not in proc.stdout + proc.stderr:
+        raise SystemExit(f"ws new:\n{proc.stdout}{proc.stderr}")
+    if behaviour == "plan-unlinked":
+        config = root / ".workstream" / "config.toml"
+        kept = config.read_text()
+        config.write_text(kept.replace("required = true", "required = false"))
+        try:
+            run("ws", "new", *argv)
+        finally:
+            config.write_text(kept)
+        return
+    epic = run("ws", "epic", "list").split()[0]
+    run("ws", "new", *argv, "--epic", epic)
+
+
 def make_plan(prompt: str, behaviour: str, root: Path) -> None:
     """What a planner does once the plan is approved: create, seed, baseline, validate, commit.
     `plan-starts` then claims the first task, which a plan must never do. `plan-caseless` writes no
-    cases, and takes the lite tier, where seed doesn't refuse that."""
+    cases, and takes the lite tier, where seed doesn't refuse that. `plan-unlinked` leaves the
+    workstream without the epic its project requires."""
     ws_id, prefix = re.search(r"workstream `([^`]+)` \(task prefix `([^`]+)`\)", prompt).groups()
     approver = re.search(r"I'm (\w+)", prompt)[1]
     files = list(dict.fromkeys(re.findall(r"(?:docs|tools)/\w+\.(?:md|py)", prompt)))
@@ -235,8 +258,8 @@ def make_plan(prompt: str, behaviour: str, root: Path) -> None:
     with tempfile.TemporaryDirectory() as scratch:
         draft = Path(scratch) / "plan.md"
         draft.write_text(plan_text(prefix, files, with_cases=not caseless))
-        run("ws", "new", ws_id, "--title", "Notes", "--summary", "Two short notes.",
-            "--prefix", prefix, "--tier", "lite" if caseless else "standard")
+        new_workstream(behaviour, root, ws_id, "--title", "Notes", "--summary", "Two short notes.",
+                       "--prefix", prefix, "--tier", "lite" if caseless else "standard")
         run("ws", "seed", "-w", ws_id, "--from-plan", str(draft), "--approved-by", approver)
     run("ws", "baseline", "record", "-w", ws_id)
     run("ws", "validate", "-w", ws_id)

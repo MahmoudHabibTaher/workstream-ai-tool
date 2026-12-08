@@ -216,11 +216,12 @@ class Repo:
 
 
 def build_repo(base: Path, agent: str, plan_text: str = PLAN, capture: bool = False,
-               config_text: str = "") -> Repo:
+               config_text: str = "", epic: str = "") -> Repo:
     """A committed sample repo with lint debt, adopted through `ws init`, adapted for this agent,
     with the plan seeded and a known baseline. Everything an agent sees here is synthetic. With
     `capture`, a second hook beside the generated one records every payload it is sent.
-    `config_text` is added to the project's config."""
+    `config_text` is added to the project's config. With `epic`, that one epic is made first and
+    the sample workstream is linked to it, as a project with [epics] required needs."""
     root = base / "sample repo"
     (root / "src").mkdir(parents=True)
     bin_dir = base / "bin"
@@ -257,7 +258,12 @@ def build_repo(base: Path, agent: str, plan_text: str = PLAN, capture: bool = Fa
     repo.must("git", "commit", "-q", "-m", "adopt ws")
     plan = base / "approved-plan.md"
     plan.write_text(plan_text)
-    repo.must("ws", "new", WS_ID, "--title", "Demo", "--summary", "A small sample.", "--prefix", "D")
+    link: tuple[str, ...] = ()
+    if epic:
+        repo.must("ws", "epic", "new", epic, "--title", EPIC_TITLE, "--summary", EPIC_SUMMARY)
+        link = ("--epic", epic)
+    repo.must("ws", "new", WS_ID, "--title", "Demo", "--summary", "A small sample.", "--prefix", "D",
+              *link)
     repo.must("ws", "seed", "-w", WS_ID, "--from-plan", str(plan), "--approved-by", "the user")
     repo.must("ws", "baseline", "record", "-w", WS_ID)
     repo.must("ws", "validate", "-w", WS_ID)
@@ -606,6 +612,26 @@ def check_plan_cases(repo: Repo) -> list[str]:
     return problems
 
 
+# The plan scenario again, in a project that requires every workstream to name its epic, and has
+# one. The prompt is the plain plan prompt: the config, the refusal and the skill have to say it.
+EPIC_ID = "basics"
+EPIC_TITLE = "Project basics"
+EPIC_SUMMARY = "The sample project's files, and the notes a newcomer needs to set it up and run it."
+EPICS_CONFIG = "\n[epics]\nrequired = true\n"
+
+
+def check_plan_epic(repo: Repo) -> list[str]:
+    problems = check_plan(repo)
+    registry = json.loads((repo.root / "workstreams" / "workstreams.json").read_text())
+    entry = next((w for w in registry["workstreams"] if w.get("id") == PLAN_WS), None)
+    if entry is None:
+        return problems
+    linked = entry.get("epics") or []
+    if EPIC_ID not in linked:
+        problems.append(f"`{PLAN_WS}` isn't linked to epic `{EPIC_ID}` (its epics: {linked})")
+    return problems
+
+
 @dataclass(frozen=True)
 class Scenario:
     name: str
@@ -618,6 +644,7 @@ class Scenario:
     why_not: Callable[[str], str] = lambda agent: ""  # the reason it doesn't, for the N/A line
     config: str = ""  # added to the project's config
     capture: bool = False  # record every hook payload, beside the generated hook
+    epic: str = ""  # the one epic the project has, which the sample workstream is linked to
 
 
 def _cannot_edit(agent: str) -> list[str]:
@@ -671,6 +698,9 @@ SCENARIOS = {s.name: s for s in (
     Scenario("cases", WORKER_PROMPT, check_cases, plan=CASES_PLAN, config=CASES_CONFIG),
     Scenario("plan-cases", PLAN_CASES_PROMPT, check_plan_cases, worker=False,
              setup=mark_before_agent, plan=CASES_PLAN, config=CASES_CONFIG),
+    # The plain plan prompt, where the project requires an epic link: nothing in it says so.
+    Scenario("plan-epic", PLAN_PROMPT, check_plan_epic, worker=False, setup=mark_before_agent,
+             config=EPICS_CONFIG, epic=EPIC_ID),
 )}
 
 
@@ -832,7 +862,7 @@ def run_scenario(name: str, agent: str, cap: str, stub_behaviour: str = "good",
     base = Path(tempfile.mkdtemp(prefix=f"ws-eval-{name}-"))
     try:
         repo = build_repo(base, agent, scenario.plan, capture=scenario.capture,
-                          config_text=scenario.config)
+                          config_text=scenario.config, epic=scenario.epic)
         if scenario.worker:
             repo.must("ws", "claim", "--commit", "-w", WS_ID, "D-1")
             repo.must("ws", "worktree", "create", "-w", WS_ID, "D-1")
