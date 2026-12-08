@@ -587,8 +587,8 @@
       "baseCommit": "59c9db5",
       "dependsOn": [],
       "progress": {
-        "total": 9,
-        "todo": 5,
+        "total": 10,
+        "todo": 6,
         "in-progress": 0,
         "blocked": 0,
         "done": 4,

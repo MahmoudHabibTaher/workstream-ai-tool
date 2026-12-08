@@ -770,6 +770,67 @@
       "blockedReason": null
     },
     {
+      "id": "EP-10",
+      "phase": 3,
+      "priority": 65,
+      "title": "Hook refuses only epics.json",
+      "kind": "behaviour",
+      "findings": [
+        "D-GUARD"
+      ],
+      "summary": "hook._writer_of returns the epics writer only for the configured epics.json path, so spec .md files under the epics folder can be edited with file tools (D025). The deny message for epics.json names ws epic and ws close and no longer mentions spec text. gates.tracking_violations and snapshot.tracking_paths are unchanged, so settle still stops a task branch that changes any file in the epics folder.",
+      "files": [
+        "src/workstream/hook.py",
+        "tests/test_hook.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "The hook refuses only the epics index",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "ws hook pre-edit for an edit to epics/epics.json denies it with a message naming ws epic and ws close"
+            },
+            {
+              "id": "C2",
+              "case": "ws hook pre-edit for an edit to epics/core/EPIC.md or epics/core/login.md is allowed"
+            },
+            {
+              "id": "C3",
+              "case": "A task branch that changes epics/core/login.md: ws settle still stops on 'the branch leaves tracking files alone' naming that path"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EP-04"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": "D025",
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
       "id": "EP-07",
       "phase": 4,
       "priority": 70,
