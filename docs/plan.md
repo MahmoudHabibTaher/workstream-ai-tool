@@ -110,7 +110,7 @@ runbook = "docs/git-workflow.md#releases"
 | Group | Commands |
 |---|---|
 | Setup | `init`, `doctor`, `adapt`, `import` |
-| Planning | `new`, `seed --from-plan`, `validate`, `baseline record` |
+| Planning | `new`, `seed --from-plan`, `validate`, `baseline record`, `epic new\|list\|show\|status`, `link` |
 | Running | `wave`, `next`, `brief`, `claim`, `unclaim`, `worktree create\|remove`, `verify`, `commit`, `evidence check`, `settle`, `handoff` |
 | Reading | `status`, `show`, `graph`, `decisions --for`, `protocol <section>` |
 | UI contract | `snapshot`, `act`, `review`, `serve` |
@@ -122,6 +122,8 @@ runbook = "docs/git-workflow.md#releases"
 **Task schema v3** merges both: `id, title, phase, priority, status, kind, blockedBy, files, acceptance[], verify[], mode, requires, releaseImpact, findings, notes`, plus runtime fields written only by the CLI. `verify` holds named command keys, or a raw command where a task needs one.
 
 **One way in for each state.** `ws claim` starts a task and `ws settle` lands it; `ws update` only moves a task to todo, blocked or deferred. Work merged by a PR or by hand lands with `ws settle <task> --commit <hash>`, which runs the same gates and checks the merged tree. A task added after approval goes through `ws add --because <Dnnn>` or `ws seed <json> --because <Dnnn>`, with the plan's task checks. [Decision 0023](decisions/0023-gate-bypasses.md) has the details.
+
+**Epics and features outlive a workstream.** They are Markdown specs in `epics/` with an index, `epics.json`, that workstreams link to from their registry row. Under `[epics] required` every workstream links an epic. A worker's brief carries its features' `RULEn` headings, and no task branch may change the folder. `ws close` names each linked feature `--done` or `--leave-open`, and only it marks a feature done; `--record` settles features linked after close. [Decision 0024](decisions/0024-epics.md) has the details.
 
 ## Context budgets
 
