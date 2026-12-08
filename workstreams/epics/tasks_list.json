@@ -1055,7 +1055,7 @@
       ],
       "acceptance": [
         "Each step in the plan's end-to-end section is run, with its output quoted",
-        "The evidence lists the proposed epics, the epic of each of the 21 workstreams and the commands, and on a scratch copy of this repo with required = true ws validate prints what it printed before apart from the new epics",
+        "The evidence lists the proposed epics, the epic of each of the 21 workstreams and the commands (ws epic, ws link, and ws close --record for closed workstreams whose features shipped), and on a scratch copy of this repo with required = true ws validate prints what it printed before apart from the new epics, and ws epic show lists the closed workstreams under 'Implemented by' (changed by D026)",
         "make eval AGENT=claude-code passes every scenario, plan-epic included, on Opus 5.5 at medium effort, with the cost recorded",
         "docs/decisions/0024-epics.md records what changed, the backfill mapping and what stays open; docs/spec-driven-gaps.md marks gap 1 with what this closes",
         {
