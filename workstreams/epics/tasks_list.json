@@ -103,13 +103,89 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-08T08:13:48Z",
       "baseCommit": "56e9f1d5c5b198ab34e5b2c92c70b25544dd65fd",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-08T08:29:05Z",
+      "commit": "f76dd80d235a278b78f747ee3e1d84defe833662",
+      "verification": {
+        "tree": "b0df10784cac71387f8e332b3e5d914c0fe3cead",
+        "at": "2026-12-08T08:27:49Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_epics.NewTests.test_c1_an_epic_gets_a_spec_with_the_four_sections_and_lists_as_proposed"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_epics.NewTests.test_c2_a_feature_gets_its_spec_and_shows_under_its_epic"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_epics.NewTests.test_c3_a_feature_of_an_unknown_epic_names_it_and_writes_nothing"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_epics.StatusTests.test_c4_a_feature_takes_planned_but_not_done"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_epics.ValidateTests.test_c5_a_feature_whose_spec_was_deleted_fails_naming_the_file"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C6",
+            "tests": [
+              "tests.test_epics.ValidateTests.test_c6_a_spec_with_two_r1_headings_fails_naming_the_id"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C7",
+            "tests": [
+              "tests.test_epics.NoEpicsTests.test_c7_without_the_section_or_folder_validate_prints_what_it_did"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C8",
+            "tests": [
+              "tests.test_config.FileTests.test_c8_an_unknown_epics_key_fails_every_command"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C9",
+            "tests": [
+              "tests.test_init.EpicsSectionTests.test_c9_init_writes_epics_commented_out_and_validate_passes"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
