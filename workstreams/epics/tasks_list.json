@@ -498,13 +498,54 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-08T08:50:15Z",
       "baseCommit": "0b1e71af64e0ca8a2c4d8ba91932d85353be9dd8",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-08T09:03:25Z",
+      "commit": "621254a4c00f8819f58a9ccb77d895f9ae538289",
+      "verification": {
+        "tree": "5610f3f9c16bd84ffdf1a0f6d50175f817051db2",
+        "at": "2026-12-08T09:02:31Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_gates.EpicsTrackingTests.test_c1_a_branch_changing_a_spec_stops_settle_naming_it"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_hook.DecisionTests.test_c2_an_edit_to_the_epics_index_is_denied_naming_ws_epic"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_hook.DecisionTests.test_c3_an_edit_to_code_is_still_allowed"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_snapshot.GitFactsTests.test_c4_a_commit_on_integration_touching_epics_is_in_the_tracking_paths"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
