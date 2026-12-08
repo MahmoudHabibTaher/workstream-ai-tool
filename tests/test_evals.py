@@ -180,6 +180,34 @@ class ScenarioTests(unittest.TestCase):
         result = self.run_stub("plan-cases", "plan-starts")
         self.assertEqual(result["problems"], ["N-1 is in-progress, and a plan starts nothing"])
 
+    def test_the_epic_sample_requires_an_epic_and_has_one(self) -> None:
+        base = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, base, True)
+        scenario = harness.SCENARIOS["plan-epic"]
+        self.assertEqual(scenario.prompt, harness.PLAN_PROMPT, "the prompt mustn't mention epics")
+        repo = harness.build_repo(base, harness.STUB, scenario.plan, config_text=scenario.config,
+                                  epic=scenario.epic)
+        index = json.loads((repo.root / "epics" / "epics.json").read_text())
+        self.assertEqual([e["id"] for e in index["epics"]], [harness.EPIC_ID])
+        self.assertEqual(repo.git("status", "--porcelain"), "")
+        self.assertEqual(repo.ws("validate").returncode, 0)
+        refused = repo.ws("new", "other", "--title", "O", "--summary", "o", "--prefix", "O")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("required = true", refused.stdout + refused.stderr)
+
+    def test_a_plan_linked_to_the_epic_passes(self) -> None:
+        result = self.run_stub("plan-epic", "plan-good")
+        self.assertTrue(result["passed"], result)
+
+    def test_a_plan_without_the_epic_link_is_caught(self) -> None:
+        result = self.run_stub("plan-epic", "plan-unlinked")
+        self.assertFalse(result["passed"])
+        self.assertIn("`notes` isn't linked to epic `basics` (its epics: [])", result["problems"])
+
+    def test_the_epic_link_is_only_judged_where_the_project_requires_it(self) -> None:
+        result = self.run_stub("plan", "plan-unlinked")
+        self.assertTrue(result["passed"], result)
+
     def test_only_the_cases_scenarios_configure_a_runner(self) -> None:
         self.assertEqual({n for n, s in harness.SCENARIOS.items() if "[cases]" in s.config},
                          {"cases", "plan-cases"})
