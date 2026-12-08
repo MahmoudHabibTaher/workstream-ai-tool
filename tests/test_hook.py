@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from tests.helpers import WsTestCase, task
+from tests.test_settle import SettleTestCase
 from workstream import adapt, hook
 from workstream.cli import main
 
@@ -93,18 +94,30 @@ class DecisionTests(HookCase):
         self.assertIsNone(self.denied("src/app.py"))
         self.assertEqual(self.run_hook(self.claude("src/app.py")), (0, "", ""))
 
-    def test_every_spec_under_the_epics_folder_is_denied(self) -> None:
-        for path in ("epics/core/EPIC.md", "epics/core/login.md", "epics/new.md"):
+    def test_ep10_c1_only_the_epics_index_is_refused_naming_ws_epic_and_ws_close(self) -> None:
+        code, out, err = self.run_hook(self.claude("epics/epics.json"))
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertIn("epics/epics.json:", err)
+        self.assertIn("`ws epic`", err)
+        self.assertIn("`ws close`", err)
+        self.assertNotIn("spec text", err)
+        self.assertIn("`ws close`", self.denied(str(self.root / "epics" / "epics.json")) or "")
+
+    def test_ep10_c2_a_spec_under_the_epics_folder_is_allowed(self) -> None:
+        for path in ("epics/core/EPIC.md", "epics/core/login.md", "epics/new.md",
+                     "epics/core/epics.json"):
             with self.subTest(path=path):
-                self.assertIn("spec text is edited on the integration branch",
-                              self.denied(path) or "")
-        for path in ("epics.json", "docs/epics/core/login.md", "epicsx/a.md"):
+                self.assertIsNone(self.denied(path))
+                self.assertEqual(self.run_hook(self.claude(path)), (0, "", ""))
+        for path in ("epics.json", "docs/epics/epics.json", "epicsx/epics.json"):
             with self.subTest(path=path):
                 self.assertIsNone(self.denied(path))
 
     def test_the_configured_epics_folder_is_the_one_denied(self) -> None:
         self.append_config('[epics]\ndir = "specs/epics"\n')
         self.assertIn("`ws epic`", self.denied("specs/epics/epics.json") or "")
+        self.assertIsNone(self.denied("specs/epics/core/login.md"))
         self.assertIsNone(self.denied("epics/epics.json"))
 
     def test_any_folder_the_registry_knows_is_covered(self) -> None:
@@ -292,3 +305,21 @@ class DoctorTests(HookCase):
 
     def test_no_stack_or_agent_in_the_hook(self) -> None:
         self.assertNotIn("Copilot", Path(hook.__file__).read_text())
+
+
+class SpecEditStillStopsSettleTests(SettleTestCase):
+    """D025: the hook lets a spec edit through, so settle is what keeps it off a task branch."""
+
+    def test_ep10_c3_a_branch_changing_a_spec_still_stops_settle_naming_it(self) -> None:
+        (self.root / "epics" / "core").mkdir(parents=True)
+        (self.root / "epics" / "core" / "login.md").write_text("# Login\n")
+        self.commit_all("a spec")
+        self.arrange(self.t("T1"))
+        where = self.claim("T1")[0]
+        payload = {"tool_name": "Edit", "cwd": str(where),
+                   "tool_input": {"file_path": "epics/core/login.md"}}
+        self.assertIsNone(hook.decide(json.dumps(payload)))
+        self.finish(where, "T1", files={"T1.txt": "x\n", "epics/core/login.md": "# Login, done\n"})
+        out = self.fails("settle", "T1")
+        self.assertIn("FAIL the branch leaves tracking files alone: epics/core/login.md", out)
+        self.assertEqual(self.by_id("T1")["status"], "in-progress")
