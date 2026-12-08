@@ -416,7 +416,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/ep-03",
       "blockedBy": [
         "EP-02"
       ],
@@ -427,10 +427,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-08T08:50:15Z",
+      "baseCommit": "0b1e71af64e0ca8a2c4d8ba91932d85353be9dd8",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
@@ -487,7 +487,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/ep-04",
       "blockedBy": [
         "EP-01"
       ],
@@ -498,10 +498,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-08T08:50:15Z",
+      "baseCommit": "0b1e71af64e0ca8a2c4d8ba91932d85353be9dd8",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
