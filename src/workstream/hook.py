@@ -31,9 +31,9 @@ PLAN_NAME = "PLAN.md"
 PLACEHOLDER = "{{"
 PATCH_FILE_RE = re.compile(r"^\*\*\* (?:Update|Add|Delete) File: (.+?)\s*$", re.MULTILINE)
 PATH_KEYS = ("file_path", "path", "filePath", "notebook_path")
-# Anything under the configured epics folder: the index and every spec.
-EPICS_WRITER = ("epics are written by `ws epic` and `ws close`; "
-                "spec text is edited on the integration branch")
+# Only the epics index: its ids and status are written by ws. Spec files beside it are prose that
+# agents may edit with file tools (D025); settle still stops a task branch that changes any of them.
+EPICS_WRITER = "epics are written by `ws epic` and `ws close`"
 # In a workstream's folder: who writes each file instead. Acceptance naming one of them gets a
 # warning too (`tasks.tracking_file_warnings`), so this is the one list of tracking files.
 WRITERS = {
@@ -86,7 +86,7 @@ def _writer_of(project: Project, rel: str, name: str, resolved: Path) -> str | N
         return "the registry is written by `ws` (`ws new`, `ws sync`, `ws settle`)"
     if rel == f"{PROJECT_DIR}/{BASELINE_NAME}":
         return WRITERS[BASELINE_NAME]
-    if rel.startswith(project.rel(epics.folder(project)) + "/"):
+    if rel == project.rel(epics.index_path(project)):
         return EPICS_WRITER
     for ws in registry.load(project)["workstreams"]:
         folder = project.rel(project.folder(ws))
