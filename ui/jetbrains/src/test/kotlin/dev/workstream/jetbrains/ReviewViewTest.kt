@@ -96,9 +96,26 @@ class ReviewViewTest : SampleTestCase() {
         WsSettings.getInstance().wsCommand = branchCli
         open(root)
         PlatformTestUtil.waitForFuture(panel.model.invalidateAsync())
-        PlatformTestUtil.expandAll(panel.tree)
-        PlatformTestUtil.waitWhileBusy(panel.tree)
+        expandFully()
         return root
+    }
+
+    /**
+     * Expands every row, again until none is left collapsed. `PlatformTestUtil.expandAll` ignores a
+     * rejected expand: AsyncTreeModel cancels a walk whose node it reloads meanwhile, which leaves
+     * rows collapsed and their children undrawn, so one pass is not enough.
+     */
+    private fun expandFully() {
+        val end = System.currentTimeMillis() + 60_000
+        while (true) {
+            PlatformTestUtil.expandAll(panel.tree)
+            PlatformTestUtil.waitWhileBusy(panel.tree)
+            val collapsed = (0 until panel.tree.rowCount).filter { i ->
+                !panel.tree.isExpanded(i) && !panel.tree.model.isLeaf(panel.tree.getPathForRow(i).lastPathComponent)
+            }
+            if (collapsed.isEmpty()) return
+            assertTrue("rows still collapsed: ${collapsed.map { panel.tree.getPathForRow(it).lastPathComponent }}", System.currentTimeMillis() < end)
+        }
     }
 
     private data class Drawn(val depth: Int, val text: String, val tip: String?, val node: ReviewNode)
@@ -113,7 +130,13 @@ class ReviewViewTest : SampleTestCase() {
     private fun show(root: File, path: String, side: String): JsonObject =
         JsonParser.parseString(ws(root, "review", "R-1", "-w", "alpha", "--show", path, "--side", side)).asJsonObject
 
-    private fun file(name: String, task: String = "R-1"): FileNode = drawn().map { it.node }.filterIsInstance<FileNode>().first { it.task == task && it.file.path == name }
+    /** The drawn row for one file; the tree may have reloaded since it was opened, so it expands again first. */
+    private fun file(name: String, task: String = "R-1"): FileNode {
+        expandFully()
+        val rows = drawn()
+        return rows.map { it.node }.filterIsInstance<FileNode>().firstOrNull { it.task == task && it.file.path == name }
+            ?: throw AssertionError("no row for $task's $name in ${rows.map { "  ".repeat(it.depth) + it.text }}")
+    }
 
     private fun <T> done(future: CompletableFuture<T>): T {
         assertTrue("the open finished", waitFor(60_000) { future.isDone })
