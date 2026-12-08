@@ -563,12 +563,13 @@ def reconcile(project: Project) -> tuple[list[str], list[str]]:
     return added, differences
 
 
-def _settlement(project: Project, ws: dict, done: list[str], leave_open: list[str]) -> dict | None:
-    """The close record's `features`, or a WsError: every feature the row links must be named
-    once, with --done or --leave-open, and nothing it doesn't link. None for a row that links
-    no features and names none, which closes as before."""
+def _settlement(project: Project, ws: dict, done: list[str], leave_open: list[str],
+                links: list[str] | None = None) -> dict | None:
+    """The close record's `features`, or a WsError: every feature in `links` (by default the
+    ones the row links) must be named once, with --done or --leave-open, and nothing else.
+    None for a row that links no features and names none, which closes as before."""
     wid = ws.get("id", "?")
-    links = list(ws.get("features") or [])
+    links = list(ws.get("features") or []) if links is None else links
     named = done + leave_open
     for ref in named:
         epics.parse_ref(ref)
@@ -593,11 +594,50 @@ def _settlement(project: Project, ws: dict, done: list[str], leave_open: list[st
     return {"done": list(dict.fromkeys(done)), "leftOpen": list(dict.fromkeys(leave_open))}
 
 
+def _settled(ws: dict) -> list[str]:
+    """The features a done row's close record already lists, done or left open."""
+    record = (ws.get("closed") or {}).get("features") or {}
+    return list(record.get("done") or []) + list(record.get("leftOpen") or [])
+
+
+def _record_plan(project: Project, ws: dict, done: list[str], leave_open: list[str]) -> dict:
+    """What `close --record` would add to a done row's close record (D026), or a WsError.
+
+    Every linked feature the record doesn't list yet must be named once, under the same
+    checks as close (D023); one it already lists can't be named again."""
+    ws_id = ws["id"]
+    status = ws.get("status")
+    if status in OPEN_STATUSES:
+        raise WsError(f"{ws_id} is {status}, not closed: --record settles features of a done "
+                      "workstream; use ws close without --record")
+    if status != "done":
+        raise WsError(f"{ws_id} is {status}: --record settles features of a done workstream "
+                      "only")
+    if not ws.get("closed"):
+        raise WsError(f"{ws_id} is done but has no close record (closed.commit) to add to")
+    settled = _settled(ws)
+    again = [ref for ref in dict.fromkeys(done + leave_open) if ref in settled]
+    if again:
+        raise WsError(f"{ws_id}'s close record already lists {', '.join(again)}: --record "
+                      "settles only features linked after close")
+    pending = [ref for ref in (ws.get("features") or []) if ref not in settled]
+    if not pending and not done and not leave_open:
+        raise WsError(f"{ws_id} has no linked feature its close record doesn't list: "
+                      "nothing to record")
+    features = _settlement(project, ws, done, leave_open, links=pending)
+    return {"id": ws_id, "folder": project.folder(ws), "record": True,
+            "features": features}
+
+
 def close_plan(project: Project, ws_id: str, *, allow_deferred: bool = False,
-               done: list[str] | None = None, leave_open: list[str] | None = None) -> dict:
+               done: list[str] | None = None, leave_open: list[str] | None = None,
+               record: bool = False) -> dict:
     """What closing would do, or a WsError if the queue isn't finished or a linked feature
-    isn't settled. Writes nothing."""
+    isn't settled. With `record`, what `close --record` would add to a done row's close
+    record instead. Writes nothing."""
     ws = find(load(project), ws_id)
+    if record:
+        return _record_plan(project, ws, list(done or []), list(leave_open or []))
     if ws.get("status") not in OPEN_STATUSES:
         raise WsError(f"{ws_id} is {ws.get('status')}, not open")
     path = project.tasks_path(ws)
@@ -648,4 +688,24 @@ def close(project: Project, ws_id: str, *, allow_deferred: bool = False, prune: 
     elif prune:
         for name in (TASKS_NAME, "session_handoff.md"):
             (folder / name).unlink(missing_ok=True)
+    return ws
+
+
+def close_record(project: Project, ws_id: str, *, done: list[str] | None = None,
+                 leave_open: list[str] | None = None) -> dict:
+    """`ws close --record` (D026): settle the features linked to a done row after it closed.
+
+    The done ones get stored status done, and both lists merge into the row's existing
+    `closed.features`. Nothing else on the row changes: status, `closed.commit`, progress and
+    the folder stay as they are. Commits nothing."""
+    plan = close_plan(project, ws_id, done=done, leave_open=leave_open, record=True)
+    data = load(project)
+    ws = find(data, ws_id)
+    closed = ws["closed"]
+    record = closed.get("features") or {"done": [], "leftOpen": []}
+    closed["features"] = {
+        "done": list(record.get("done") or []) + plan["features"]["done"],
+        "leftOpen": list(record.get("leftOpen") or []) + plan["features"]["leftOpen"]}
+    epics.mark_done(project, plan["features"]["done"])
+    save(project, data)
     return ws

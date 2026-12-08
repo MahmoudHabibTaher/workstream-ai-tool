@@ -356,6 +356,8 @@ def cmd_close(args: argparse.Namespace) -> int:
     project = _project(args)
     ws_id = _resolve_ws(project, args)["id"]
     settle_args = {"done": args.done or [], "leave_open": args.leave_open or []}
+    if args.record:
+        return _close_record(project, ws_id, args, settle_args)
     plan = registry.close_plan(project, ws_id, allow_deferred=args.allow_deferred, **settle_args)
     destructive = args.prune or args.purge
     removes = ("the whole folder" if args.purge
@@ -379,6 +381,23 @@ def cmd_close(args: argparse.Namespace) -> int:
     registry.close(project, ws_id, allow_deferred=args.allow_deferred, prune=args.prune,
                    purge=args.purge, **settle_args)
     print(f"{ws_id}: closed; commit the change")
+    return 0
+
+
+def _close_record(project: Project, ws_id: str, args: argparse.Namespace,
+                  settle_args: dict) -> int:
+    """`ws close --record`: settle features linked to a done workstream after it closed."""
+    misused = [flag for flag, on in (("--prune", args.prune), ("--purge", args.purge),
+                                     ("--allow-deferred", args.allow_deferred)) if on]
+    if misused:
+        raise WsError(f"--record changes only the close record; drop {', '.join(misused)}")
+    plan = registry.close_plan(project, ws_id, record=True, **settle_args)
+    print(f"{ws_id}: recording features done: {', '.join(plan['features']['done']) or '(none)'}"
+          f"; left open: {', '.join(plan['features']['leftOpen']) or '(none)'}")
+    if args.dry_run:
+        return 0
+    registry.close_record(project, ws_id, **settle_args)
+    print(f"{ws_id}: close record updated; commit the change")
     return 0
 
 
@@ -1408,6 +1427,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--leave-open", action="append", metavar="EPIC/FEATURE",
                    help="a linked feature this workstream didn't finish: its status stays; "
                         "repeatable")
+    p.add_argument("--record", action="store_true",
+                   help="on a done workstream: settle features linked after it closed, with "
+                        "--done and --leave-open; changes only its close record")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("-y", "--yes", action="store_true")
 

@@ -586,6 +586,138 @@ class SettleTests(WsTestCase):
                 self.assertTrue(problems({**data, "workstreams": [broken]}, schema, schema))
 
 
+class RecordTests(WsTestCase):
+    """ws close --record settles features linked to a done workstream after it closed (D026),
+    and changes nothing on the row but its close record."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        for ref, title in (("core", "Core"), ("core/login", "Login"), ("core/signup", "Signup")):
+            self.ok("epic", "new", ref, "--title", title, "--summary", "s")
+        self.ok("epic", "status", "core/signup", "planned")
+        self.epics_index = self.root / "epics" / "epics.json"
+
+    def closed_ws(self, ws_id: str, *close_args: str, link: tuple[str, ...] = ()) -> dict:
+        """A done workstream, closed with `close_args`, then linked to `link`; HEAD moves on
+        after the close, so a rewritten closed.commit would show."""
+        self.new_ws(ws_id, ws_id.upper())
+        for ref in close_args[1::2]:  # each --done/--leave-open ref is linked before close
+            self.ok("link", "-w", ws_id, "--feature", ref)
+        self.write_queue([task(f"{ws_id.upper()}-01", 10, status="done", commit="abc")], ws_id)
+        self.ok("close", "-w", ws_id, *close_args)
+        self.git("commit", "--allow-empty", "-m", "after close")
+        for ref in link:
+            self.ok("link", "-w", ws_id, "--feature", ref)
+        return self.entry(ws_id)
+
+    def feature_status(self, feature_id: str) -> str:
+        data = json.loads(self.epics_index.read_text())
+        return next(f for f in data["epics"][0]["features"] if f["id"] == feature_id)["status"]
+
+    def unchanged(self, before: dict, after: dict) -> None:
+        for key in ("status", "completedAt", "progress"):
+            self.assertEqual(after.get(key), before.get(key), key)
+        for key in ("commit", "pruned"):
+            self.assertEqual(after["closed"][key], before["closed"][key], key)
+
+    def test_c1_record_marks_a_feature_linked_after_close_done(self) -> None:
+        before = self.closed_ws("w1", link=("core/login",))
+        self.assertNotIn("features", before["closed"])
+        self.assertNotIn("Implemented by", self.ok("epic", "show", "core/login"))
+        self.assertIn("features done: core/login",
+                      self.ok("close", "-w", "w1", "--record", "--done", "core/login",
+                              "--dry-run"))
+        self.assertEqual(self.entry("w1"), before)
+        self.assertEqual(self.feature_status("login"), "proposed")
+        self.ok("close", "-w", "w1", "--record", "--done", "core/login")
+        after = self.entry("w1")
+        self.unchanged(before, after)
+        self.assertNotEqual(after["closed"]["commit"], self.git("rev-parse", "HEAD").strip())
+        self.assertEqual(after["closed"]["features"], {"done": ["core/login"], "leftOpen": []})
+        self.assertEqual(self.feature_status("login"), "done")
+        out = self.ok("epic", "show", "core/login")
+        self.assertIn("core/login: Login (done)", out)
+        self.assertIn(f"Implemented by w1 ({before['closed']['commit']})", out)
+        self.assertTrue((self.ws_dir / "w1").is_dir())
+
+    def test_c2_record_leave_open_merges_into_the_existing_close_record(self) -> None:
+        before = self.closed_ws("w1", "--done", "core/login", link=("core/signup",))
+        self.assertEqual(before["closed"]["features"], {"done": ["core/login"], "leftOpen": []})
+        self.ok("close", "-w", "w1", "--record", "--leave-open", "core/signup")
+        after = self.entry("w1")
+        self.unchanged(before, after)
+        self.assertEqual(after["closed"]["features"],
+                         {"done": ["core/login"], "leftOpen": ["core/signup"]})
+        self.assertEqual((self.feature_status("login"), self.feature_status("signup")),
+                         ("done", "planned"))
+        self.assertIn("Implemented by w1", self.ok("epic", "show", "core/login"))
+        self.assertNotIn("Implemented by", self.ok("epic", "show", "core/signup"))
+
+    def test_c3_an_unnamed_linked_feature_refuses_record_and_the_dry_run(self) -> None:
+        self.closed_ws("w1", link=("core/login", "core/signup"))
+        before = (self.registry.read_text(), self.epics_index.read_text())
+        for extra in (("--done", "core/login"), ("--done", "core/login", "--dry-run"),
+                      (), ("--dry-run",)):
+            with self.subTest(extra=extra):
+                out = self.fails("close", "-w", "w1", "--record", *extra)
+                for word in ("core/signup", "--done", "--leave-open"):
+                    self.assertIn(word, out)
+                self.assertEqual((self.registry.read_text(), self.epics_index.read_text()),
+                                 before)
+        self.assertEqual(self.feature_status("login"), "proposed")
+
+    def test_c4_record_on_an_open_workstream_is_refused(self) -> None:
+        self.new_ws("w2", "W2", "--feature", "core/login")
+        before = (self.registry.read_text(), self.epics_index.read_text())
+        for extra in ((), ("--dry-run",)):
+            with self.subTest(extra=extra):
+                out = self.fails("close", "-w", "w2", "--record", "--done", "core/login", *extra)
+                self.assertIn("use ws close without --record", out)
+                self.assertEqual((self.registry.read_text(), self.epics_index.read_text()),
+                                 before)
+        self.assertEqual(self.entry("w2")["status"], "planned")
+        self.assertEqual(self.feature_status("login"), "proposed")
+
+    def test_c5_a_feature_already_in_the_close_record_is_refused(self) -> None:
+        self.closed_ws("w1", "--leave-open", "core/login", link=("core/signup",))
+        before = (self.registry.read_text(), self.epics_index.read_text())
+        for extra in (("--done", "core/login"),
+                      ("--done", "core/login", "--leave-open", "core/signup"),
+                      ("--leave-open", "core/login", "--done", "core/signup", "--dry-run")):
+            with self.subTest(extra=extra):
+                out = self.fails("close", "-w", "w1", "--record", *extra)
+                self.assertIn("core/login", out)
+                self.assertIn("already lists", out)
+                self.assertEqual((self.registry.read_text(), self.epics_index.read_text()),
+                                 before)
+        self.assertEqual(self.feature_status("login"), "proposed")
+
+    def test_record_checks_match_plain_close(self) -> None:
+        self.closed_ws("w1", link=("core/login",))
+        before = (self.registry.read_text(), self.epics_index.read_text())
+        cases = ((("--done", "core/login", "--leave-open", "core/login"), "both"),
+                 (("--done", "core/login", "--done", "core/signup"), "isn't linked"),
+                 (("--done", "core/login", "--prune"), "--prune"))
+        for extra, words in cases:
+            with self.subTest(extra=extra):
+                self.assertIn(words, self.fails("close", "-w", "w1", "--record", *extra))
+                self.assertEqual((self.registry.read_text(), self.epics_index.read_text()),
+                                 before)
+
+    def test_record_with_nothing_linked_since_close_is_refused(self) -> None:
+        self.closed_ws("w1", "--done", "core/login")
+        self.assertIn("nothing to record", self.fails("close", "-w", "w1", "--record"))
+
+    def test_the_merged_record_matches_the_registry_schema(self) -> None:
+        from tests.test_schema import load_schema, problems
+        self.closed_ws("w1", "--done", "core/login", link=("core/signup",))
+        self.ok("close", "-w", "w1", "--record", "--done", "core/signup")
+        self.assertEqual(self.entry("w1")["closed"]["features"],
+                         {"done": ["core/login", "core/signup"], "leftOpen": []})
+        schema = load_schema("registry")
+        self.assertEqual(problems(json.loads(self.registry.read_text()), schema, schema), [])
+
+
 class LinkTests(WsTestCase):
     """Registry rows link to epics and features; [epics] required makes an epic link mandatory."""
 

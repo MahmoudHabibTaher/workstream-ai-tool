@@ -237,7 +237,8 @@ def implemented_by(rows: list[dict], ref: str) -> list[dict]:
 
 
 def mark_done(project: Project, refs: list[str]) -> None:
-    """Set these features' stored status to done. Only `registry.close` calls this."""
+    """Set these features' stored status to done. Only `registry.close` and `registry.close_record`
+    (`ws close --record`, D026) call this."""
     if not refs:
         return
     data = load(project)
