@@ -1185,7 +1185,7 @@
         "test",
         "audit"
       ],
-      "branch": "",
+      "branch": "task/ep-12",
       "blockedBy": [
         "EP-07"
       ],
@@ -1196,10 +1196,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-08T13:26:26Z",
+      "baseCommit": "1ae0d96d78e058753f108a2eeb643d8912840c09",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
