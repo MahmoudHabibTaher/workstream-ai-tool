@@ -40,3 +40,7 @@ max_workers = 3
 
 [release]
 mode = "none"
+
+[epics]
+dir = "epics"
+required = true

@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "updated": "2026-12-08",
+  "epics": [
+    {
+      "id": "core",
+      "title": "The ws CLI",
+      "summary": "Planning, claiming, landing and closing workstreams from one CLI.",
+      "status": "proposed",
+      "created": "2026-12-08",
+      "features": [
+        {
+          "id": "setup",
+          "title": "Project setup",
+          "summary": "ws init finds out what works by running it, and ws doctor says what's wrong.",
+          "status": "done",
+          "created": "2026-12-08"
+        },
+        {
+          "id": "planning",
+          "title": "Planning",
+          "summary": "Plans cite requirements, record approval, hold tasks on open questions, and state test cases.",
+          "status": "done",
+          "created": "2026-12-08"
+        },
+        {
+          "id": "landing",
+          "title": "Landing gates",
+          "summary": "Settle's gates check evidence, verification and scope, and nothing walks round them.",
+          "status": "done",
+          "created": "2026-12-08"
+        },
+        {
+          "id": "specs",
+          "title": "Epics and features",
+          "summary": "Project-level specs that workstreams link to; closing records which features a workstream built.",
+          "status": "proposed",
+          "created": "2026-12-08"
+        }
+      ]
+    },
+    {
+      "id": "agents",
+      "title": "Agent integrations",
+      "summary": "Each agent gets the skills from one source, and real agents are measured.",
+      "status": "proposed",
+      "created": "2026-12-08",
+      "features": [
+        {
+          "id": "adapters",
+          "title": "Adapters",
+          "summary": "ws adapt writes each agent's skills, worker and hook from one source.",
+          "status": "done",
+          "created": "2026-12-08"
+        },
+        {
+          "id": "measurement",
+          "title": "Measurement",
+          "summary": "Imports, transcript measurement, pilots and evals that judge real agents.",
+          "status": "done",
+          "created": "2026-12-08"
+        }
+      ]
+    },
+    {
+      "id": "views",
+      "title": "Views",
+      "summary": "UIs over the ws CLI: the Claude Code pane, the web UI and the IDE plugins.",
+      "status": "proposed",
+      "created": "2026-12-08",
+      "features": [
+        {
+          "id": "claude-pane",
+          "title": "Claude Code pane",
+          "summary": "The workstreams pane in Claude Code, shipped as a plugin.",
+          "status": "done",
+          "created": "2026-12-08"
+        },
+        {
+          "id": "web",
+          "title": "Web UI",
+          "summary": "ws serve and a browser UI over the snapshot.",
+          "status": "done",
+          "created": "2026-12-08"
+        },
+        {
+          "id": "vscode",
+          "title": "VS Code extension",
+          "summary": "A native VS Code extension over the ws CLI.",
+          "status": "done",
+          "created": "2026-12-08"
+        },
+        {
+          "id": "jetbrains",
+          "title": "JetBrains plugin",
+          "summary": "A native IntelliJ Platform plugin over the ws CLI.",
+          "status": "done",
+          "created": "2026-12-08"
+        }
+      ]
+    }
+  ]
+}

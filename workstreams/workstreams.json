@@ -26,8 +26,20 @@
       "notes": "",
       "closed": {
         "commit": "ee32e8a54004df90558ccec86caccb6d4691e8bd",
-        "pruned": false
-      }
+        "pruned": false,
+        "features": {
+          "done": [
+            "core/setup"
+          ],
+          "leftOpen": []
+        }
+      },
+      "epics": [
+        "core"
+      ],
+      "features": [
+        "core/setup"
+      ]
     },
     {
       "id": "agent_adapters",
@@ -53,8 +65,20 @@
       "notes": "",
       "closed": {
         "commit": "5a17a647f719f05ae5e9ae437ce79f5277087620",
-        "pruned": false
-      }
+        "pruned": false,
+        "features": {
+          "done": [
+            "agents/adapters"
+          ],
+          "leftOpen": []
+        }
+      },
+      "epics": [
+        "agents"
+      ],
+      "features": [
+        "agents/adapters"
+      ]
     },
     {
       "id": "pilots",
@@ -80,8 +104,20 @@
       "notes": "",
       "closed": {
         "commit": "ce2beaef99e10fec9cf22783236ffc7efba4cbb3",
-        "pruned": false
-      }
+        "pruned": false,
+        "features": {
+          "done": [
+            "agents/measurement"
+          ],
+          "leftOpen": []
+        }
+      },
+      "epics": [
+        "agents"
+      ],
+      "features": [
+        "agents/measurement"
+      ]
     },
     {
       "id": "gate_gaps",
@@ -107,8 +143,20 @@
       "notes": "",
       "closed": {
         "commit": "94ada8ecee99487641e15ae1b55f00f2e983b75c",
-        "pruned": false
-      }
+        "pruned": false,
+        "features": {
+          "done": [
+            "core/landing"
+          ],
+          "leftOpen": []
+        }
+      },
+      "epics": [
+        "core"
+      ],
+      "features": [
+        "core/landing"
+      ]
     },
     {
       "id": "claude_pane",
@@ -134,8 +182,20 @@
       "notes": "",
       "closed": {
         "commit": "e940007f24aab6d4ad9e9dc72f95f9a5007c6a2e",
-        "pruned": false
-      }
+        "pruned": false,
+        "features": {
+          "done": [
+            "views/claude-pane"
+          ],
+          "leftOpen": []
+        }
+      },
+      "epics": [
+        "views"
+      ],
+      "features": [
+        "views/claude-pane"
+      ]
     },
     {
       "id": "web_ui",
@@ -161,8 +221,20 @@
       "notes": "",
       "closed": {
         "commit": "3dde68a9a8da0c11f2e8f9495e20db6474199f01",
-        "pruned": false
-      }
+        "pruned": false,
+        "features": {
+          "done": [
+            "views/web"
+          ],
+          "leftOpen": []
+        }
+      },
+      "epics": [
+        "views"
+      ],
+      "features": [
+        "views/web"
+      ]
     },
     {
       "id": "run_feedback",
@@ -189,7 +261,11 @@
       "closed": {
         "commit": "eccb18020b23c7179f6e92c97f3d1294d81bf208",
         "pruned": false
-      }
+      },
+      "epics": [
+        "core"
+      ],
+      "features": []
     },
     {
       "id": "left_open",
@@ -216,7 +292,11 @@
       "closed": {
         "commit": "ab054837e7e46b067ba5f922eaea5ec951c32ead",
         "pruned": false
-      }
+      },
+      "epics": [
+        "core"
+      ],
+      "features": []
     },
     {
       "id": "loose_ends",
@@ -243,7 +323,11 @@
       "closed": {
         "commit": "16719e3a28eddc2ffb0d0f356c0f54448f1141a8",
         "pruned": false
-      }
+      },
+      "epics": [
+        "core"
+      ],
+      "features": []
     },
     {
       "id": "mbz_feedback",
@@ -270,7 +354,11 @@
       "closed": {
         "commit": "15689e14ac8d6a2d78bbda55aa75d4e3585740c6",
         "pruned": false
-      }
+      },
+      "epics": [
+        "core"
+      ],
+      "features": []
     },
     {
       "id": "vscode_extension",
@@ -296,8 +384,20 @@
       "notes": "",
       "closed": {
         "commit": "5fb35164f336179d91ff696af58e81a3dabd01ec",
-        "pruned": false
-      }
+        "pruned": false,
+        "features": {
+          "done": [
+            "views/vscode"
+          ],
+          "leftOpen": []
+        }
+      },
+      "epics": [
+        "views"
+      ],
+      "features": [
+        "views/vscode"
+      ]
     },
     {
       "id": "jetbrains_plugin",
@@ -323,8 +423,20 @@
       "notes": "",
       "closed": {
         "commit": "4a81f1efa06446981f959a33a028b96c842ba8ed",
-        "pruned": false
-      }
+        "pruned": false,
+        "features": {
+          "done": [
+            "views/jetbrains"
+          ],
+          "leftOpen": []
+        }
+      },
+      "epics": [
+        "views"
+      ],
+      "features": [
+        "views/jetbrains"
+      ]
     },
     {
       "id": "copilot_followups",
@@ -350,8 +462,20 @@
       "notes": "",
       "closed": {
         "commit": "d94b4ec952ce217117d1c2af33dd0dc83d72e407",
-        "pruned": false
-      }
+        "pruned": false,
+        "features": {
+          "done": [
+            "agents/adapters"
+          ],
+          "leftOpen": []
+        }
+      },
+      "epics": [
+        "agents"
+      ],
+      "features": [
+        "agents/adapters"
+      ]
     },
     {
       "id": "jetbrains_ux",
@@ -377,8 +501,20 @@
       "notes": "",
       "closed": {
         "commit": "b454e4e91fcd27a7dfe5c2299e599c7b16529593",
-        "pruned": false
-      }
+        "pruned": false,
+        "features": {
+          "done": [
+            "views/jetbrains"
+          ],
+          "leftOpen": []
+        }
+      },
+      "epics": [
+        "views"
+      ],
+      "features": [
+        "views/jetbrains"
+      ]
     },
     {
       "id": "vscode_ux",
@@ -406,8 +542,20 @@
       "notes": "",
       "closed": {
         "commit": "4b8294858074355558fceb2c756879ba04ba6bd3",
-        "pruned": false
-      }
+        "pruned": false,
+        "features": {
+          "done": [
+            "views/vscode"
+          ],
+          "leftOpen": []
+        }
+      },
+      "epics": [
+        "views"
+      ],
+      "features": [
+        "views/vscode"
+      ]
     },
     {
       "id": "pane_ux",
@@ -435,8 +583,20 @@
       "notes": "",
       "closed": {
         "commit": "ad0c04a349d20cba1df79b72a5dd4c4a07b33136",
-        "pruned": false
-      }
+        "pruned": false,
+        "features": {
+          "done": [
+            "views/claude-pane"
+          ],
+          "leftOpen": []
+        }
+      },
+      "epics": [
+        "views"
+      ],
+      "features": [
+        "views/claude-pane"
+      ]
     },
     {
       "id": "vscode_followups",
@@ -462,8 +622,20 @@
       "notes": "",
       "closed": {
         "commit": "4c5948692a3d8160d5766f0d9be3f6cbd322d46b",
-        "pruned": false
-      }
+        "pruned": false,
+        "features": {
+          "done": [
+            "views/vscode"
+          ],
+          "leftOpen": []
+        }
+      },
+      "epics": [
+        "views"
+      ],
+      "features": [
+        "views/vscode"
+      ]
     },
     {
       "id": "tidy_up",
@@ -490,7 +662,11 @@
       "closed": {
         "commit": "8069d47de6e680726671ee9df54daa98557214fb",
         "pruned": false
-      }
+      },
+      "epics": [
+        "core"
+      ],
+      "features": []
     },
     {
       "id": "plan_quality",
@@ -516,8 +692,20 @@
       "notes": "",
       "closed": {
         "commit": "cade568b436e02feb47651b2b6fb880127ddec0c",
-        "pruned": false
-      }
+        "pruned": false,
+        "features": {
+          "done": [
+            "core/planning"
+          ],
+          "leftOpen": []
+        }
+      },
+      "epics": [
+        "core"
+      ],
+      "features": [
+        "core/planning"
+      ]
     },
     {
       "id": "acceptance_cases",
@@ -543,8 +731,20 @@
       "notes": "",
       "closed": {
         "commit": "b8b99669a4d8c58b23fcbfbcf25b381daf420dd7",
-        "pruned": false
-      }
+        "pruned": false,
+        "features": {
+          "done": [
+            "core/planning"
+          ],
+          "leftOpen": []
+        }
+      },
+      "epics": [
+        "core"
+      ],
+      "features": [
+        "core/planning"
+      ]
     },
     {
       "id": "gate_bypasses",
@@ -570,8 +770,20 @@
       "notes": "",
       "closed": {
         "commit": "64062e0be38ec42357b980170e736218c3c3a500",
-        "pruned": false
-      }
+        "pruned": false,
+        "features": {
+          "done": [
+            "core/landing"
+          ],
+          "leftOpen": []
+        }
+      },
+      "epics": [
+        "core"
+      ],
+      "features": [
+        "core/landing"
+      ]
     },
     {
       "id": "epics",
@@ -594,7 +806,13 @@
         "done": 12,
         "deferred": 0
       },
-      "notes": ""
+      "notes": "",
+      "epics": [
+        "core"
+      ],
+      "features": [
+        "core/specs"
+      ]
     }
   ]
 }
