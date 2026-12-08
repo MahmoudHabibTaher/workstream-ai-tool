@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-12-04",
+  "updated": "2026-12-08",
   "workstreams": [
     {
       "id": "project_adaptation",
@@ -572,6 +572,29 @@
         "commit": "64062e0be38ec42357b980170e736218c3c3a500",
         "pruned": false
       }
+    },
+    {
+      "id": "epics",
+      "title": "Epics and features",
+      "summary": "Epics and features are specs in the repo that workstreams link to, and closing a workstream records which features it implemented.",
+      "status": "planned",
+      "taskPrefix": "EP",
+      "path": "workstreams/epics",
+      "tier": "standard",
+      "created": "2026-12-08",
+      "startedAt": null,
+      "completedAt": null,
+      "baseCommit": "59c9db5",
+      "dependsOn": [],
+      "progress": {
+        "total": 9,
+        "todo": 9,
+        "in-progress": 0,
+        "blocked": 0,
+        "done": 0,
+        "deferred": 0
+      },
+      "notes": ""
     }
   ]
 }

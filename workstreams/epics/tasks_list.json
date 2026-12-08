@@ -1,0 +1,735 @@
+{
+  "schemaVersion": 3,
+  "source": "workstreams/epics/PLAN.md",
+  "updated": "2026-12-08",
+  "protocolVersion": "1",
+  "tier": "standard",
+  "tasks": [
+    {
+      "id": "EP-01",
+      "phase": 1,
+      "priority": 10,
+      "title": "Epics index, specs and ws epic",
+      "kind": "behaviour",
+      "findings": [
+        "R1",
+        "T1",
+        "D-STORE",
+        "D-CLI"
+      ],
+      "summary": "New src/workstream/epics.py with the epics/epics.json index, EPIC.md and FEATURE.md templates, an [epics] config section (dir, required; written commented out by ws init), and ws epic new, list, show and status. ws validate checks the index against the spec files. schema/epics.schema.json describes the index.",
+      "files": [
+        "src/workstream/epics.py",
+        "src/workstream/config.py",
+        "src/workstream/cli.py",
+        "src/workstream/registry.py",
+        "src/workstream/templates/EPIC.md",
+        "src/workstream/templates/FEATURE.md",
+        "schema/epics.schema.json",
+        "tests/test_epics.py",
+        "tests/test_config.py",
+        "tests/test_init.py",
+        "tests/test_schema.py"
+      ],
+      "docs": [
+        "docs/decisions/0002-no-project-facts-in-core.md"
+      ],
+      "acceptance": [
+        {
+          "text": "ws epic creates and shows epics and features",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "ws epic new core --title Core --summary s writes epics/core/EPIC.md with Description, Requirements, Acceptance criteria and Rules sections, and ws epic list shows core as proposed"
+            },
+            {
+              "id": "C2",
+              "case": "ws epic new core/login --title Login --summary s writes epics/core/login.md and ws epic show core lists login under it"
+            },
+            {
+              "id": "C3",
+              "case": "ws epic new nope/login, for an epic that doesn't exist, exits non-zero naming nope, and nothing is written"
+            },
+            {
+              "id": "C4",
+              "case": "ws epic status core/login planned succeeds; ws epic status core/login done exits non-zero saying only ws close marks a feature done"
+            }
+          ]
+        },
+        {
+          "text": "ws validate checks the index against the specs",
+          "cases": [
+            {
+              "id": "C5",
+              "case": "A feature row whose spec file was deleted: ws validate exits non-zero naming the missing file"
+            },
+            {
+              "id": "C6",
+              "case": "A spec with two ### R1 headings: ws validate exits non-zero naming the duplicate id"
+            },
+            {
+              "id": "C7",
+              "case": "A project with no [epics] section and no epics folder: ws validate output is unchanged"
+            }
+          ]
+        },
+        {
+          "text": "An unknown key in [epics] is a config error, and ws init writes the section commented out",
+          "cases": [
+            {
+              "id": "C8",
+              "case": "[epics] with requird = true: any ws command exits non-zero naming the unknown key"
+            },
+            {
+              "id": "C9",
+              "case": "ws init on a fresh repo writes a commented [epics] block and ws validate passes"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EP-02",
+      "phase": 1,
+      "priority": 20,
+      "title": "Workstream links and the required rule",
+      "kind": "behaviour",
+      "findings": [
+        "R2",
+        "T6",
+        "T9",
+        "D-LINK",
+        "D-CLI"
+      ],
+      "summary": "Registry rows gain epics and features. ws new takes --epic and --feature, ws link adds or removes links, a feature link implies its epic, unknown refs are refused, and under [epics] required = true ws new without --epic is refused and ws validate reports rows without one. Reconcile still registers unknown queues. registry.schema.json gains the fields.",
+      "files": [
+        "src/workstream/registry.py",
+        "src/workstream/cli.py",
+        "src/workstream/epics.py",
+        "schema/registry.schema.json",
+        "tests/test_registry.py",
+        "tests/test_cli.py",
+        "tests/test_schema.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "Workstreams link to epics and features",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "ws new w1 --epic core --feature core/login ... registers w1 with epics [core] and features [core/login]"
+            },
+            {
+              "id": "C2",
+              "case": "ws link -w w1 --feature core/signup adds the feature; ws link -w w1 --feature core/signup --remove takes it away"
+            },
+            {
+              "id": "C3",
+              "case": "ws new w2 --epic nope exits non-zero naming nope, and w2 is not registered"
+            }
+          ]
+        },
+        {
+          "text": "[epics] required makes the link mandatory",
+          "cases": [
+            {
+              "id": "C4",
+              "case": "With required = true, ws new w3 with no --epic exits non-zero and says to pass --epic"
+            },
+            {
+              "id": "C5",
+              "case": "With required = true and an older row with no epics, ws validate exits non-zero naming that row and ws link"
+            },
+            {
+              "id": "C6",
+              "case": "With required = true, ws reconcile still registers a queue it finds, and ws validate then names it as unlinked"
+            },
+            {
+              "id": "C7",
+              "case": "With no [epics] section, ws new with no --epic works as before"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EP-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EP-03",
+      "phase": 2,
+      "priority": 30,
+      "title": "Derived status and close settlement",
+      "kind": "behaviour",
+      "findings": [
+        "R3",
+        "R4",
+        "T5",
+        "D-STATUS",
+        "D-CLOSE"
+      ],
+      "summary": "epics.derived computes shown status from stored status and registry rows. ws close takes --done and --leave-open feature refs; close_plan refuses an unnamed linked feature or a named unlinked one, so --dry-run reports it; close marks done features done and writes closed.features on the row. ws epic show lists which workstream implemented each feature, with its closed commit.",
+      "files": [
+        "src/workstream/epics.py",
+        "src/workstream/registry.py",
+        "src/workstream/cli.py",
+        "schema/registry.schema.json",
+        "tests/test_epics.py",
+        "tests/test_registry.py",
+        "tests/test_cli.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "Shown status is derived from stored status and workstreams",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A planned feature linked to an active workstream: ws epic show prints it as active, and its stored status is still planned"
+            },
+            {
+              "id": "C2",
+              "case": "An epic whose features are one done and one dropped: ws epic list shows it as done"
+            },
+            {
+              "id": "C3",
+              "case": "An epic with no features and an open linked workstream: ws epic status core done exits non-zero naming the workstream"
+            }
+          ]
+        },
+        {
+          "text": "Closing settles linked features",
+          "cases": [
+            {
+              "id": "C4",
+              "case": "A finished workstream linked to core/login: ws close -w w1 exits non-zero naming core/login and --done/--leave-open, and w1 is still open; --dry-run says the same"
+            },
+            {
+              "id": "C5",
+              "case": "ws close -w w1 --done core/login closes w1, ws epic show core/login shows done and 'Implemented by w1'"
+            },
+            {
+              "id": "C6",
+              "case": "ws close -w w1 --leave-open core/login closes w1 and core/login keeps its stored status"
+            },
+            {
+              "id": "C7",
+              "case": "ws close -w w1 --done core/other, a feature w1 isn't linked to, exits non-zero naming it"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EP-02"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EP-04",
+      "phase": 2,
+      "priority": 40,
+      "title": "Epics folder is tracking state",
+      "kind": "behaviour",
+      "findings": [
+        "R5",
+        "T2",
+        "D-GUARD"
+      ],
+      "summary": "The configured epics folder joins the registry and workstream folders in gates.tracking_violations, snapshot.tracking_paths and hook._writer_of, with a deny message naming ws epic and ws close.",
+      "files": [
+        "src/workstream/gates.py",
+        "src/workstream/hook.py",
+        "src/workstream/snapshot.py",
+        "tests/test_gates.py",
+        "tests/test_hook.py",
+        "tests/test_snapshot.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "Workers can't write the epics folder",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A task branch that changes epics/core/login.md: ws settle stops on 'the branch leaves tracking files alone' naming that path"
+            },
+            {
+              "id": "C2",
+              "case": "ws hook pre-edit for an edit to epics/epics.json denies it with a message naming ws epic"
+            },
+            {
+              "id": "C3",
+              "case": "ws hook pre-edit for an edit to src/app.py is still allowed"
+            },
+            {
+              "id": "C4",
+              "case": "A commit on the integration branch that touches epics/ shows in the snapshot's tracking paths"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EP-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EP-05",
+      "phase": 3,
+      "priority": 50,
+      "title": "Epics in the snapshot",
+      "kind": "behaviour",
+      "findings": [
+        "R6",
+        "T4",
+        "D-SNAP",
+        "D-STATUS"
+      ],
+      "summary": "build_snapshot adds epics (index with derived status and linked workstream ids) and revisions.epics; schema/snapshot.schema.json allows both; snapshotVersion stays 1; both IDE test suites still load the snapshot.",
+      "files": [
+        "src/workstream/snapshot.py",
+        "schema/snapshot.schema.json",
+        "tests/test_snapshot.py",
+        "tests/test_schema.py"
+      ],
+      "docs": [
+        "ui/vscode/src/cli.ts"
+      ],
+      "acceptance": [
+        {
+          "text": "The snapshot carries the tree",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A project with epic core, feature core/login and a linked active workstream: ws snapshot has epics with core/login shown as active and w1 in its workstreams, and snapshotVersion 1"
+            },
+            {
+              "id": "C2",
+              "case": "Editing epics/epics.json through ws epic status changes revisions.epics and nothing else in revisions"
+            },
+            {
+              "id": "C3",
+              "case": "A project with no epics folder: ws snapshot has epics [] and revisions.epics empty, and validates against the schema"
+            }
+          ]
+        },
+        "make test-vscode and make test-jetbrains pass against the new snapshot",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "make test-vscode",
+        "make test-jetbrains"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EP-03",
+        "EP-04"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EP-06",
+      "phase": 3,
+      "priority": 60,
+      "title": "Rules in the brief, spec refs in plans",
+      "kind": "behaviour",
+      "findings": [
+        "R5",
+        "T7",
+        "T8",
+        "D-BRIEF"
+      ],
+      "summary": "ws brief lists the RULE headings of the workstream's linked epics and features with each spec path, kept when the brief is trimmed. plan.spec_ref_warnings warns at ws seed and ws validate for an E/f#Rn that doesn't resolve or names a feature the workstream isn't linked to.",
+      "files": [
+        "src/workstream/brief.py",
+        "src/workstream/plan.py",
+        "src/workstream/cli.py",
+        "tests/test_brief.py",
+        "tests/test_plan_tools.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "Workers see the rules they work under",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A workstream linked to core/login, whose spec has ### RULE1: never log tokens: ws brief for its task shows that line and epics/core/login.md"
+            },
+            {
+              "id": "C2",
+              "case": "A spec with 200 long rules: the brief stays within its limit and still holds the task's summary and acceptance"
+            },
+            {
+              "id": "C3",
+              "case": "A workstream with no links: ws brief is unchanged"
+            }
+          ]
+        },
+        {
+          "text": "Plan spec refs are checked",
+          "cases": [
+            {
+              "id": "C4",
+              "case": "A plan requirement citing core/login#R9, which the spec doesn't have: ws seed succeeds and warns naming core/login#R9"
+            },
+            {
+              "id": "C5",
+              "case": "A plan citing core/signup#R1 for a workstream not linked to core/signup: ws validate warns naming the missing link"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EP-03"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EP-07",
+      "phase": 4,
+      "priority": 70,
+      "title": "Protocol, skills, rule map and README",
+      "kind": "prompts",
+      "findings": [
+        "R7",
+        "T10",
+        "D-GUARD",
+        "D-CLOSE"
+      ],
+      "summary": "PROTOCOL.md files table gains epics.json and the spec files; ws-plan picks or creates the epic and features before ws new and may cite E/f#Rn; ws-coordinate's close step settles linked features; the rule map gains rows for each new rule; README documents ws epic and ws link. ws adapt regenerates the agent copies.",
+      "files": [
+        "src/workstream/assets/PROTOCOL.md",
+        "src/workstream/assets/skills/ws-plan/SKILL.md",
+        "src/workstream/assets/skills/ws-coordinate/SKILL.md",
+        "docs/rule-map.md",
+        "README.md",
+        ".claude/skills",
+        ".github",
+        "tests/test_protocol.py"
+      ],
+      "docs": [
+        "docs/spec-driven-gaps.md"
+      ],
+      "acceptance": [
+        "ws protocol files lists epics/epics.json and the spec files with ws epic and ws close as writers",
+        "The ws-plan skill tells the planner to choose or create the epic and features before ws new, and ws-coordinate's closing step names --done and --leave-open",
+        "ws adapt claude-code --check and ws adapt copilot --check exit 0",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EP-05",
+        "EP-06"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EP-08",
+      "phase": 4,
+      "priority": 80,
+      "title": "Epic eval scenario",
+      "kind": "behaviour",
+      "findings": [
+        "R7",
+        "T10"
+      ],
+      "summary": "A plan-epic eval scenario: the sample repo has [epics] required = true and one epic; the check passes only if the planned workstream is registered and linked to that epic. The stub agent gets a well-behaved and an unlinked behaviour.",
+      "files": [
+        "evals/harness.py",
+        "evals/stub_agent.py",
+        "tests/test_evals.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "The plan-epic scenario judges the link",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "The stub agent that plans with --epic: the plan-epic scenario passes"
+            },
+            {
+              "id": "C2",
+              "case": "The stub agent that plans a workstream without an epic link: the scenario fails naming the missing link"
+            },
+            {
+              "id": "C3",
+              "case": "Every existing scenario still passes with the well-behaved stub"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EP-02"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EP-09",
+      "phase": 5,
+      "priority": 90,
+      "title": "End-to-end proof, backfill proposal, evals and decision record",
+      "kind": "docs",
+      "findings": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "T3"
+      ],
+      "summary": "Run the plan's end-to-end steps on a scratch repo with the real CLI; propose epics and features for this repo's 21 workstreams with the exact ws epic and ws link commands, proven on a scratch copy with required = true; run the Claude Code evals; write docs/decisions/0024-epics.md.",
+      "files": [
+        "docs/decisions/0024-epics.md",
+        "docs/spec-driven-gaps.md",
+        "docs/plan.md",
+        "README.md"
+      ],
+      "docs": [
+        "docs/decisions/0023-gate-bypasses.md"
+      ],
+      "acceptance": [
+        "Each step in the plan's end-to-end section is run, with its output quoted",
+        "The evidence lists the proposed epics, the epic of each of the 21 workstreams and the commands, and on a scratch copy of this repo with required = true ws validate prints what it printed before apart from the new epics",
+        "make eval AGENT=claude-code passes every scenario, plan-epic included, on Opus 5.5 at medium effort, with the cost recorded",
+        "docs/decisions/0024-epics.md records what changed, the backfill mapping and what stays open; docs/spec-driven-gaps.md marks gap 1 with what this closes",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EP-01",
+        "EP-02",
+        "EP-03",
+        "EP-04",
+        "EP-05",
+        "EP-06",
+        "EP-07",
+        "EP-08"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    }
+  ],
+  "scope": {
+    "inScope": [
+      "An epics index and Markdown specs with ws epic new, list, show and status",
+      "Registry links from workstreams to epics and features, ws link, and [epics] required",
+      "Stored plus derived status, and ws close settling linked features",
+      "The epics folder as tracking state in the hook, settle gates and snapshot",
+      "Epic and feature rules in the brief, and warnings for unresolved spec refs in plans",
+      "Epics in the snapshot JSON and its schema, keeping snapshotVersion 1",
+      "Protocol, skills, rule map, README, an epic eval scenario, the backfill proposal and the decision record"
+    ],
+    "outOfScope": [
+      "Drawing epics in the pane, web UI, VS Code or JetBrains",
+      "A third spec level under features",
+      "Moving workstream folders under epics",
+      "Plan amendment and drift checks after close",
+      "Copilot evals"
+    ],
+    "rule": "Epics and features are project-level specs that workstreams link to; no worker branch writes them, and only ws close marks a feature done."
+  },
+  "plan": {
+    "approvedBy": "habib",
+    "approvedAt": "2026-12-08",
+    "sha256": "fb4870ed03b5f387b961f9d4aa50ea4991a723f745e196dfa72788fa05a673b6"
+  }
+}
