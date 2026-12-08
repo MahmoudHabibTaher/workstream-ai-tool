@@ -680,13 +680,58 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-08T09:29:54Z",
       "baseCommit": "23718b4b0ee87230b65320b4614928cb3b1d67bb",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-08T12:25:42Z",
+      "commit": "7c0f87b601bec2bccc47cc966b3be3b833c7b4cc",
+      "verification": {
+        "tree": "4003ebcb8fc62ed718ac70315255bf6f7f56b57e",
+        "at": "2026-12-08T12:25:42Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          },
+          {
+            "key": "make test-vscode",
+            "exit": 0,
+            "verdict": "pass"
+          },
+          {
+            "key": "make test-jetbrains",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_snapshot.EpicsInTheSnapshotTests.test_c1_a_feature_with_an_active_linked_workstream_shows_active_with_its_id",
+              "tests.test_snapshot.EpicsInTheSnapshotTests.test_c1_the_shown_status_is_epics_derived_and_a_closed_link_is_still_listed"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_snapshot.EpicsInTheSnapshotTests.test_c2_ws_epic_status_changes_revisions_epics_and_nothing_else"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_snapshot.EpicsInTheSnapshotTests.test_c3_no_epics_folder_means_no_epics_and_an_empty_revision"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

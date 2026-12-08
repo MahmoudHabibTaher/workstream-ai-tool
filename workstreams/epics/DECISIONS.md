@@ -149,3 +149,18 @@ Closes: D022.
 Changes: EP-09.
 
 Backfilled features of already-closed workstreams otherwise can never become done, since only ws close marks done (D001, D009) and it runs once. --record writes the close record for a done row after the fact, under the same naming rules as close, and changes nothing else on the row. Rejected: leaving it as a known gap for EP-09's proposal to name. **Closed.**
+
+## D027 (2026-12-08, EP-05): Each epic and feature in the snapshot carries `status` (shown) and `storedStatus`
+
+`status` is `epics.derived`'s shown status, so a UI reading `status` draws what `ws epic list` and `ws epic show` print; `storedStatus` is the index value, which a UI needs to explain a refused `ws epic status` (the same reason as D021). The other copied keys are the index's own row keys (`id`, `title`, `summary`, `created`, `features`), plus `ref` on a feature and `workstreams` (every registry row that links to it, open or closed, in registry order, from `epics.linked`).
+Rejected: `status` as stored plus a separate `shownStatus`, which would make the plain key disagree with every CLI view; and copying the stored row whole, which would let a hand-added key break the closed schema rows. **Closed.**
+
+## D028 (2026-12-08, EP-05): An unreadable `epics.json` gives `epics: []`, `revisions.epics` = the sha256 of its bytes, and an `invalid` error finding with no workstream
+
+A broken index shouldn't stop the snapshot (and so every UI) from drawing the registry, the same as a broken queue (`test_a_broken_queue_is_a_finding_and_the_rest_still_draws`). The revision is still the file's hash, so a fix to it is seen as a change.
+Rejected: letting `epics.load`'s `WsError` fail `ws snapshot`, and a new finding kind, which would grow the schema's health `kind` enum for a case `invalid` already covers. **Closed.**
+
+## D029 (2026-12-08, EP-05): `epics` and `revisions.epics` are required in the schema
+
+The code always writes both, matching how the schema treats `refresh` and the task graph facts (the schema requires what the code always writes). `snapshotVersion` stays 1: the UIs ignore keys they don't read, and `revisions` is read by key in both (`ui/vscode/src/cli.ts` `runAct`, JetBrains `Snapshots.revisions`).
+Rejected: leaving them optional, which would let a snapshot without them validate. **Closed.**

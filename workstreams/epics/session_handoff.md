@@ -1,13 +1,12 @@
 # Session handoff
 
-**State:** 5/11 done on `main` at `803cf97`, as of 2026-12-08.
+**State:** 6/11 done on `main` at `7c0f87b`, as of 2026-12-08.
 
-**Just landed:** EP-10 (`803cf97670`)
+**Just landed:** EP-05 (`7c0f87b601`)
 
-**Still in progress:** EP-05 (coordinator), EP-06 (coordinator)
+**Still in progress:** EP-06 (coordinator), EP-08 (coordinator)
 
-**Next:** `ws claim --commit EP-08` (phase 4).
+**Next:** Nothing is ready: see the blocked tasks below, or anything still in progress.
 
 **Gotchas:**
-- EP-10: - `ws protocol files` rows for the spec files (EP-07, `PROTOCOL.md`) should say the hook allows
-  them and settle still stops them on a task branch, per D025.
+- EP-05: - `ui/mod/types/index.d.ts` names only what the pane reads, so it doesn't list `epics` yet; drawing epics in the pane is out of scope here.
