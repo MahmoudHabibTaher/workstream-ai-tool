@@ -452,6 +452,83 @@ class SeedFromPlanTests(WsTestCase):
         self.assertEqual(self.by_id("X-09")["priority"], 90)
 
 
+SPEC = """# A spec
+
+## Description
+
+What it is.
+
+## Requirements
+
+### %s
+
+## Acceptance criteria
+
+### AC1: it works
+
+## Rules
+
+### %s
+"""
+
+
+class SpecRefTests(WsTestCase):
+    """`E/f#Rn` refs in a plan, checked against the specs and the workstream's links."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        for ref in ("core", "core/login", "core/signup"):
+            self.ok("epic", "new", ref, "--title", "T", "--summary", "s")
+        (self.root / "epics" / "core" / "login.md").write_text(
+            SPEC % ("R1: a password signs you in", "RULE1: never log tokens"))
+        self.plan_file = self.root.parent / "plan.md"
+
+    def seed(self, cites: str, *links: str) -> str:
+        self.ok("new", "alpha", "--title", "A", "--summary", "s", "--prefix", "X", *links)
+        self.plan_file.write_text(PLAN.replace("It does.", f"It does, as {cites} says."))
+        return self.ok("seed", "--from-plan", str(self.plan_file), "--approved-by", "Ann")
+
+    @staticmethod
+    def spec_lines(out: str) -> list[str]:
+        return [line for line in out.splitlines() if "the plan cites" in line]
+
+    def test_c4_a_ref_the_spec_does_not_have_seeds_and_warns_naming_it(self) -> None:
+        out = self.seed("`core/login#R9`", "--feature", "core/login")
+        self.assertIn("seeded 1 task(s)", out)
+        self.assertEqual(self.spec_lines(out), [
+            "warning: alpha: the plan cites core/login#R9, which doesn't resolve: "
+            "epics/core/login.md has no R9"])
+        self.assertTrue((self.ws_dir / "alpha" / "PLAN.md").read_text().count("core/login#R9"))
+
+    def test_c5_a_ref_to_a_feature_the_workstream_is_not_linked_to_warns_at_validate(self) -> None:
+        self.seed("core/signup#R1 and core/login#R1", "--feature", "core/login")
+        (self.root / "epics" / "core" / "signup.md").write_text(
+            SPEC % ("R1: an email signs you up", "RULE1: confirm the email"))
+        lines = self.spec_lines(self.ok("validate"))
+        self.assertEqual(lines, [
+            "  - alpha: the plan cites core/signup#R1, but alpha isn't linked to core/signup "
+            "(`ws link -w alpha --feature core/signup`)"])
+
+    def test_a_resolving_linked_ref_and_refs_in_fences_or_paths_get_no_warning(self) -> None:
+        out = self.seed("core/login#R1, core/login#RULE1, docs/core/login#R9 and "
+                        "https://x.org/core#R9", "--feature", "core/login")
+        self.assertEqual(self.spec_lines(out), [])
+        self.assertEqual(self.spec_lines(self.ok("validate")), [])
+
+    def test_an_unknown_feature_or_an_epic_ref_without_the_link(self) -> None:
+        out = self.seed("core/nope#R1 and core#R1", "--feature", "core/login")
+        lines = self.spec_lines(out)
+        self.assertEqual(len(lines), 2, lines)
+        self.assertIn("core/nope#R1, which doesn't resolve: epic 'core' has no feature 'nope'",
+                      lines[0])
+        self.assertIn("core#R1, which doesn't resolve: epics/core/EPIC.md has no R1", lines[1])
+
+    def test_spec_refs_skip_code_fences(self) -> None:
+        text = "a core/login#R1\n```\ncore/signup#R2\n```\nb core/login#R1 core#AC3\n"
+        self.assertEqual(plan.spec_refs(text), [("core/login#R1", "core/login", "R1"),
+                                                ("core#AC3", "core", "AC3")])
+
+
 LOG = """# Decisions
 
 ## D001 (2026-01-01, user): scope

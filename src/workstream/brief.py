@@ -12,14 +12,17 @@ import re
 import shlex
 from pathlib import Path
 
-from workstream import (adapt, baseline, decisions, evidence, gitutil, graph, plan, protocol, tasks,
-                        worktree)
+from workstream import (adapt, baseline, decisions, epics, evidence, gitutil, graph, plan, protocol,
+                        tasks, worktree)
 from workstream.project import Project
 
 DEFAULT_MAX_CHARS = 10_000
 MAX_PICKUP_FILES = 10  # audit.project_rows renders these briefs, so a big leftover can't swell one
 MAX_SECTION_LINES = 80
 MAX_GOTCHA_CHARS = 1_200
+MAX_RULES_CHARS = 1_500  # the rule lines across every linked spec; the specs hold the rest
+MAX_RULE_CHARS = 160  # one rule heading
+RULE_HEADING_RE = re.compile(r"^RULE\d+(?![\w-])")
 BULLET_RE = re.compile(r"(?:[-*+]|\d+[.)])\s")
 SENTENCE_END_RE = re.compile(r"[.!?][\"')\]`*_]*(?=\s|$)")
 
@@ -300,6 +303,57 @@ def _changed_lines(project: Project, ws: dict, task: dict) -> list[str]:
             *[f"- {e['id']}: {e['title']}" for e in found]]
 
 
+def _linked_specs(project: Project, ws: dict) -> list[tuple[str, Path]]:
+    """(ref, spec path) for each epic and feature the workstream links, each epic followed by
+    its features."""
+    epic_refs, feature_refs = list(ws.get("epics") or []), list(ws.get("features") or [])
+    for ref in feature_refs:
+        if epics.epic_of(ref) not in epic_refs:
+            epic_refs.append(epics.epic_of(ref))
+    specs = []
+    for epic_id in epic_refs:
+        if epic_id in (ws.get("epics") or []):
+            specs.append((epic_id, epics.spec_path(project, epic_id)))
+        for ref in feature_refs:
+            if epics.epic_of(ref) == epic_id:
+                specs.append((ref, epics.spec_path(project, epic_id, ref.split("/", 1)[1])))
+    return specs
+
+
+def _rule_headings(text: str) -> list[str]:
+    return [s.title for s in plan.sections(text) if RULE_HEADING_RE.match(s.title)]
+
+
+def _rule_lines(project: Project, ws: dict) -> list[str]:
+    """One line per `### RULEn:` heading in the linked specs, under each spec's path, never the
+    rule bodies. Capped, so a long rules section can't push the task out of the brief."""
+    lines: list[str] = []
+    used = 0
+    for ref, path in _linked_specs(project, ws):
+        try:
+            headings = _rule_headings(path.read_text()) if path.is_file() else []
+        except OSError:
+            headings = []
+        if not headings:
+            continue
+        rel = project.rel(path)
+        lines += ["", f"`{rel}` ({ref}):"]
+        shown = 0
+        for heading in headings:
+            line = "- " + (heading if len(heading) <= MAX_RULE_CHARS
+                           else heading[:MAX_RULE_CHARS - 3].rstrip() + "...")
+            if used + len(line) + 1 > MAX_RULES_CHARS:
+                break
+            lines.append(line)
+            used += len(line) + 1
+            shown += 1
+        if shown < len(headings):
+            lines.append(f"- ({len(headings) - shown} more in {rel})")
+    if not lines:
+        return []
+    return ["", "## Rules you work under", *lines]
+
+
 def _scope_lines(scope: dict | None) -> list[str]:
     """The workstream's boundary. A worker that can't see it can't stay inside it."""
     if not scope:
@@ -351,6 +405,7 @@ def render(project: Project, ws: dict, task: dict, rows: list[dict],
     earlier = _builds_on(project, ws, task, rows)
     if earlier:
         parts += ["", "## Builds on", "", *earlier]
+    parts += _rule_lines(project, ws)
     sections, missing = _plan_sections(project, ws, task) if cited else ([], [])
     if sections or missing:
         parts += ["", "## From the plan"]

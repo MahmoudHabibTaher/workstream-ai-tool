@@ -162,6 +162,56 @@ def citation_warning(text: str, rows: list[dict]) -> str | None:
     return f"open tasks cite what PLAN.md doesn't have: {', '.join(missing)}"
 
 
+# `core/login#R2` (a feature's spec) or `core#RULE1` (an epic's). Not inside a path or a URL.
+SPEC_REF_RE = re.compile(r"(?<![\w/.#-])([a-z][a-z0-9_-]*(?:/[a-z][a-z0-9_-]*)?)"
+                         r"#((?:RULE|AC|R)\d+)(?![\w-])")
+
+
+def spec_refs(text: str) -> list[tuple[str, str, str]]:
+    """(the whole ref, the epic or feature, the item id) for each spec ref in the text outside
+    code fences, in order and once each."""
+    found: dict[str, tuple[str, str, str]] = {}
+    for _, line in _outside_fences(text.splitlines()):
+        for match in SPEC_REF_RE.finditer(line):
+            found.setdefault(match[0], (match[0], match[1], match[2]))
+    return list(found.values())
+
+
+def spec_ref_warnings(project: Project, ws: dict, text: str) -> list[str]:
+    """A line for each `E/f#Rn` or `E#Rn` the plan cites that doesn't resolve to a heading in
+    that spec, or whose epic or feature the workstream isn't linked to. These warn and never
+    refuse: a spec can gain the item after the plan is approved."""
+    refs = spec_refs(text)
+    if not refs:
+        return []
+    from workstream import epics  # epics imports this module
+    try:
+        index = epics.load(project)
+    except WsError as e:
+        return [f"can't check the plan's spec refs: {e}"]
+    ws_id = ws.get("id", "?")
+    linked = {*(ws.get("epics") or []), *(ws.get("features") or [])}
+    warnings = []
+    for ref, target, item in refs:
+        epic_id, feature_id = target.split("/", 1) if "/" in target else (target, None)
+        try:
+            epics.find(index, target)
+        except WsError as e:
+            warnings.append(f"the plan cites {ref}, which doesn't resolve: {e}")
+            continue
+        if target not in linked:
+            flag = "--feature" if feature_id else "--epic"
+            warnings.append(f"the plan cites {ref}, but {ws_id} isn't linked to {target} "
+                            f"(`ws link -w {ws_id} {flag} {target}`)")
+        path = epics.spec_path(project, epic_id, feature_id)
+        rel = project.rel(path)
+        if not path.exists():
+            warnings.append(f"the plan cites {ref}, which doesn't resolve: {rel} is missing")
+        elif find_section(path.read_text(), item) is None:
+            warnings.append(f"the plan cites {ref}, which doesn't resolve: {rel} has no {item}")
+    return warnings
+
+
 def split_blocks(text: str) -> tuple[str, dict[str, str]]:
     """(the text without its ws- blocks, {block name: body}). Refuses an unclosed or repeated
     block rather than seed half a plan."""
@@ -370,4 +420,5 @@ def seed_from_plan(project: Project, ws: dict, text: str, approved_by: str | Non
     if cited:
         warnings.append(f"{ws.get('id', '?')}: {cited}")
     warnings += [f"{ws.get('id', '?')}: {w}" for w in coverage_warnings]
+    warnings += [f"{ws.get('id', '?')}: {w}" for w in spec_ref_warnings(project, ws, body)]
     return len(new_tasks), warnings
