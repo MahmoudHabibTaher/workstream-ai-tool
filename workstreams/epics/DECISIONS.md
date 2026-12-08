@@ -141,3 +141,11 @@ Closes: D017.
 Changes: EP-07.
 
 Spec prose has to be written by someone, and refusing file-tool edits pushed agents to the shell, which the hook can't see. epics.json carries ids and status that only ws epic and ws close write, so it stays refused. The settle and ready gates still stop a task branch that changes anything in the epics folder (D-GUARD, the plan's rule). Rejected: refusing every file in the folder, and allowing spec files only on the integration branch. **Closed.**
+
+## D026 (2026-12-08, user): Add ws close --record: on a done workstream, --done and --leave-open settle features linked after close, mark the done ones done and add them to closed.features
+
+Closes: D022.
+
+Changes: EP-09.
+
+Backfilled features of already-closed workstreams otherwise can never become done, since only ws close marks done (D001, D009) and it runs once. --record writes the close record for a done row after the fact, under the same naming rules as close, and changes nothing else on the row. Rejected: leaving it as a known gap for EP-09's proposal to name. **Closed.**
