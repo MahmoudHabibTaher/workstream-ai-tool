@@ -216,3 +216,11 @@ Those belong to the close itself, which already happened. Rejected: printing the
 ## D042 (2026-12-08, EP-07): Acceptance 3's Copilot half is not met; the Copilot adapter stays uninstalled
 
 There is no `copilot` adapter (it is `copilot-cli`), and this repo's `.workstream/adapters.json` lists only `claude-code`, so `.github` holds only `workflows`. Installing `copilot-cli` would add six files and an `adapters.json` entry, a project setup change the plan didn't name, with Copilot evals out of scope. Rejected: installing it here to make the check pass. **Open.**
+
+## D043 (2026-12-08, user): Install the copilot-cli adapter in this repo so ws adapt copilot-cli --check exits 0
+
+Closes: D042.
+
+Changes: EP-09.
+
+EP-07's acceptance asked for the Copilot copies to check clean, and this repo never installed that adapter. Installing it keeps both agents' copies of the skills current with the epics rules. Rejected: dropping the Copilot half of the item. **Closed.**
