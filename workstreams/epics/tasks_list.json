@@ -668,7 +668,7 @@
         "make test-vscode",
         "make test-jetbrains"
       ],
-      "branch": "",
+      "branch": "task/ep-05",
       "blockedBy": [
         "EP-03",
         "EP-04"
@@ -680,10 +680,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-08T09:29:54Z",
+      "baseCommit": "23718b4b0ee87230b65320b4614928cb3b1d67bb",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
@@ -749,7 +749,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/ep-06",
       "blockedBy": [
         "EP-03"
       ],
@@ -760,10 +760,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-08T09:29:54Z",
+      "baseCommit": "23718b4b0ee87230b65320b4614928cb3b1d67bb",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
