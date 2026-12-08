@@ -94,7 +94,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/ep-01",
       "blockedBy": [],
       "needsUserDecision": false,
       "awaits": [],
@@ -103,10 +103,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-08T08:13:48Z",
+      "baseCommit": "56e9f1d5c5b198ab34e5b2c92c70b25544dd65fd",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
