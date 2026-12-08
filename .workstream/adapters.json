@@ -5,8 +5,8 @@
       "toolVersion": "0.2.0",
       "hook": false,
       "files": {
-        ".claude/skills/ws-coordinate/SKILL.md": "11c853c7a1b462274046f9b624c0285edc3d7e4cb6f1b31239ee9e2fa13ea1ae",
-        ".claude/skills/ws-plan/SKILL.md": "13e12372d252ad467b8c08b78ecd781ea2f267aea2d1d62e62f3387385b4095f",
+        ".claude/skills/ws-coordinate/SKILL.md": "d9c50211694896b52c9c697c2b2c54a7334bdfd2293e9fb20a77c2e9293a09c3",
+        ".claude/skills/ws-plan/SKILL.md": "62deeb04d58c632297b334ebf0d19fbe88de8b67e0a15b4a7a1ec858782e9ad2",
         ".claude/skills/ws-review/SKILL.md": "9fd6ba4f0df86eba25cb38aa05216381129ddedb8ee510713384b7d0094b2654",
         ".claude/skills/ws-run/SKILL.md": "eaa4fed82f54afcef8e76e0be3a30bca94e38aca7ee2c539c309056c4831f9f3",
         ".claude/agents/ws-worker.md": "9f66bcf2d233de9b52c3c799c1f0ce88b0d64dbc9f33466f7cdbce098e433b11"
