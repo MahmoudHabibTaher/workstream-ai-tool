@@ -6,6 +6,14 @@ Created 2026-12-08 from `main` at `59c9db5`.
 
 ---
 
+## 2026-12-08: EP-06: Rules in the brief, spec refs in plans
+
+Merged as `66f76f3657`. Verified: test pass. [Evidence](evidence/EP-06.md).
+
+## 2026-12-08: EP-08: Epic eval scenario
+
+Merged as `66ad8bd896`. Verified: test pass. [Evidence](evidence/EP-08.md).
+
 ## 2026-12-08: EP-05: Epics in the snapshot
 
 Merged as `7c0f87b601`. Verified: test pass, make test-vscode pass, make test-jetbrains pass. [Evidence](evidence/EP-05.md).

@@ -164,3 +164,35 @@ Rejected: letting `epics.load`'s `WsError` fail `ws snapshot`, and a new finding
 
 The code always writes both, matching how the schema treats `refresh` and the task graph facts (the schema requires what the code always writes). `snapshotVersion` stays 1: the UIs ignore keys they don't read, and `revisions` is read by key in both (`ui/vscode/src/cli.ts` `runAct`, JetBrains `Snapshots.revisions`).
 Rejected: leaving them optional, which would let a snapshot without them validate. **Closed.**
+
+## D030 (2026-12-08, EP-06): The rules block is capped at 1500 characters of rule lines, each heading cut at 160
+
+`brief.MAX_RULES_CHARS = 1_500` across all linked specs and `MAX_RULE_CHARS = 160` per heading; rules past the cap become `- (N more in <spec path>)` under their spec. D-BRIEF puts the block before the decisions log so decisions trim first, but the rules block itself has to be bounded or 200 long rules would push the brief past `DEFAULT_MAX_CHARS` on their own (C2). 1500 characters is about 375 tokens of the 4500-token budget (D013). Rejected: trimming the rules by the brief's remaining room, which would make the rules a worker sees depend on how long its task text is. **Closed.**
+
+## D031 (2026-12-08, EP-06): The block is "## Rules you work under", placed after "Builds on" and before "From the plan"
+
+Each spec with at least one `RULEn` heading gets a line `` `epics/core/login.md` (core/login): `` followed by one `- RULEn: title` line per heading; linked specs without rule headings are left out, and a workstream with no links gets no block. Epic specs are listed when the epic is linked, each followed by its linked features' specs. Rejected: putting it before Acceptance, which would put spec text ahead of what the task asks. **Closed.**
+
+## D032 (2026-12-08, EP-06): Spec refs are read from the whole plan body outside code fences, and `epic#Rn` refs are checked too
+
+T8 says the refs live in requirement text; a ref in a trap or design section is just as much a citation, so `plan.spec_refs` scans every line outside fences. A ref has to start a word (not after `/`, `.`, `#`, `-` or a word character), so `docs/core/login#R9` and URLs aren't read as refs. The item id may be `Rn`, `ACn` or `RULEn` (the spec ids `epics.SPEC_ID_RE` knows). An epic-level ref like `core#R1` is checked against the epic spec and the workstream's `epics` links. A ref to an epic or feature missing from the index warns that it doesn't resolve and skips the link check. Rejected: limiting the scan to `### Rn` sections, which would miss refs in traps and designs. **Closed.**
+
+## D033 (2026-12-08, EP-06): `ws validate` adds the spec ref warnings in `cli.cmd_validate`
+
+`cli._spec_ref_warnings` reads each registered workstream's PLAN.md and adds `plan.spec_ref_warnings` to the report, both for `ws validate` and for `ws validate -w <id>`. `ws seed --from-plan` prints them through the warnings `plan.seed_from_plan` returns. Rejected: one line in `registry._queue_problems` beside `plan.citation_warning`. It would fit better there, but `registry.py` isn't in the task's file list, and the evidence check's file gate refused it. **Closed.**
+
+## D034 (2026-12-08, EP-08): The plan-epic prompt is the plain plan prompt, and never mentions epics
+
+The scenario should show the config, `ws new`'s refusal and the ws-plan skill bring the link in, as plan-cases does for cases; a prompt naming the epic would prove only that the agent can follow it. The test pins it (`scenario.prompt == PLAN_PROMPT`). Rejected: a prompt that names the epic. **Closed.**
+
+## D035 (2026-12-08, EP-08): The sample workstream `demo` is linked to the one epic, `basics`
+
+Under required, `ws new demo` in `build_repo` is refused without a link, and an unlinked `demo` would make `ws validate` fail before the agent starts. With one epic, `demo` links to it too, so the planner sees an epic that already has a workstream. Rejected: a second epic for `demo` (the task says one epic), and leaving `demo` unlinked. **Closed.**
+
+## D036 (2026-12-08, EP-08): The unlinked stub gets its row past the refusal by turning the rule off for its own `ws new` and restoring the config
+
+`ws new` refuses an unlinked row under required, and `ws link --remove` won't take the last epic (D012), so a stub that merely omits `--epic` is never registered and the check would say "`notes` isn't registered", not name the link. Switching `required` off for one command and putting the config back byte for byte leaves exactly an unlinked registered row, with no other change for the check to report. The check then reports both the missing link and the `ws validate -w notes` failure it causes. Rejected: hand-editing the registry to drop the link after a linked `ws new` (the same end state, but it reads as tampering with the registry rather than planning without a link). **Closed.**
+
+## D037 (2026-12-08, EP-08): The check reads the row's `epics`, not `features`
+
+A feature link records its epic in `epics` (D013), so a planner that links `basics/<feature>` also passes. The sample epic has no features. Rejected: requiring an explicit `--epic`. **Closed.**

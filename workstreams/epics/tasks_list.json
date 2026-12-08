@@ -805,13 +805,61 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-08T09:29:54Z",
       "baseCommit": "23718b4b0ee87230b65320b4614928cb3b1d67bb",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-08T12:42:51Z",
+      "commit": "66f76f3657debc054c64e1fd6f1f05b249351e5d",
+      "verification": {
+        "tree": "856b94fa0a9d88db33df6de6ccb008d72d4a0fb0",
+        "at": "2026-12-08T12:34:08Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_brief.RulesTests.test_c1_a_linked_specs_rule_headings_show_with_its_path"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_brief.RulesTests.test_c2_two_hundred_long_rules_keep_the_brief_in_its_limit_with_the_task"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_brief.RulesTests.test_c3_a_workstream_with_no_links_gets_the_same_brief_as_before"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_plan_tools.SpecRefTests.test_c4_a_ref_the_spec_does_not_have_seeds_and_warns_naming_it"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_plan_tools.SpecRefTests.test_c5_a_ref_to_a_feature_the_workstream_is_not_linked_to_warns_at_validate"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
@@ -1100,13 +1148,49 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-08T09:33:01Z",
       "baseCommit": "570898f896fb1a7dd71dacc335968ada00ff794a",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-08T12:42:51Z",
+      "commit": "66ad8bd896474229eab344f0f3b7839cf3e6880e",
+      "verification": {
+        "tree": "dc1ff38ffb51c9b395e39c1b8acec9bfe7e69bc3",
+        "at": "2026-12-08T12:42:51Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_a_plan_linked_to_the_epic_passes",
+              "tests.test_evals.ScenarioTests.test_the_epic_sample_requires_an_epic_and_has_one"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_a_plan_without_the_epic_link_is_caught"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_a_well_behaved_agent_passes_every_scenario",
+              "tests.test_evals.ScenarioTests.test_the_epic_link_is_only_judged_where_the_project_requires_it"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
