@@ -891,6 +891,80 @@
       "blockedReason": null
     },
     {
+      "id": "EP-11",
+      "phase": 4,
+      "priority": 75,
+      "title": "ws close --record for closed workstreams",
+      "kind": "behaviour",
+      "findings": [
+        "D-CLOSE"
+      ],
+      "summary": "ws close -w W --record --done E/f --leave-open E/g settles features linked to a done workstream after it closed (D026). registry.close_plan gains a record mode: the row must be done, every linked feature not already in closed.features must be named once, and the --done and --leave-open checks match plain close (D023). It marks the done features done, merges them into the row's existing closed.features and changes nothing else on the row: status, closed.commit and the folder stay as they are. --dry-run reports what it would do. ws epic show then lists the row under 'Implemented by'.",
+      "files": [
+        "src/workstream/registry.py",
+        "src/workstream/cli.py",
+        "src/workstream/epics.py",
+        "tests/test_registry.py",
+        "tests/test_cli.py",
+        "tests/test_epics.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "--record settles features linked after close",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A done workstream w1 linked to core/login after close: ws close -w w1 --record --done core/login exits 0, ws epic show core/login shows done and 'Implemented by w1', and w1's status and closed.commit are unchanged"
+            },
+            {
+              "id": "C2",
+              "case": "w1 closed with --done core/login, then linked to core/signup: ws close -w w1 --record --leave-open core/signup exits 0, closed.features keeps core/login in done and adds core/signup to leftOpen, and core/signup keeps its stored status"
+            },
+            {
+              "id": "C3",
+              "case": "ws close -w w1 --record with a linked feature left unnamed exits non-zero naming it and --done/--leave-open, and --dry-run says the same and writes nothing"
+            },
+            {
+              "id": "C4",
+              "case": "ws close -w w2 --record --done core/login on an open workstream exits non-zero saying to use ws close without --record"
+            },
+            {
+              "id": "C5",
+              "case": "ws close -w w1 --record --done core/login when core/login is already in w1's closed.features exits non-zero naming it"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EP-03",
+        "EP-06"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": "D026",
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
       "id": "EP-08",
       "phase": 4,
       "priority": 80,
