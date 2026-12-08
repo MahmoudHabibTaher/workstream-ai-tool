@@ -821,13 +821,50 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-08T09:18:53Z",
       "baseCommit": "7d75d57f51f7df3d9df8aeb55c50d79d58e0fa11",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-08T09:32:55Z",
+      "commit": "803cf9767035a62b2ed3f1279809be2656dfad93",
+      "verification": {
+        "tree": "e8f6ba151950a1401a61efe6f0245b07860c6893",
+        "at": "2026-12-08T09:32:12Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_hook.DecisionTests.test_ep10_c1_only_the_epics_index_is_refused_naming_ws_epic_and_ws_close",
+              "tests.test_hook.DecisionTests.test_c2_an_edit_to_the_epics_index_is_denied_naming_ws_epic"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_hook.DecisionTests.test_ep10_c2_a_spec_under_the_epics_folder_is_allowed",
+              "tests.test_hook.DecisionTests.test_the_configured_epics_folder_is_the_one_denied"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_hook.SpecEditStillStopsSettleTests.test_ep10_c3_a_branch_changing_a_spec_still_stops_settle_naming_it",
+              "tests.test_gates.EpicsTrackingTests.test_c1_a_branch_changing_a_spec_stops_settle_naming_it"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

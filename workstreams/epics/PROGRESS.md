@@ -6,6 +6,10 @@ Created 2026-12-08 from `main` at `59c9db5`.
 
 ---
 
+## 2026-12-08: EP-10: Hook refuses only epics.json
+
+Merged as `803cf97670`. Verified: test pass. [Evidence](evidence/EP-10.md).
+
 ## 2026-12-08: EP-03: Derived status and close settlement
 
 Merged as `c870f0db6d`. Verified: test pass. [Evidence](evidence/EP-03.md).
