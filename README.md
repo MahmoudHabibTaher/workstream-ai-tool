@@ -92,6 +92,22 @@ That checks each task's evidence and verification, merges it, re-runs its checks
 
 Settle is the only way a task becomes done. `ws update` won't mark one done or in progress. Work merged by a PR or by hand lands with `ws settle MW-01 --commit <hash>`, which still checks the merged tree and the task's diff. A task the plan didn't foresee needs a decision first: `ws decide`, then `ws add --because <Dnnn>`. It gets the same checks as the plan's tasks. Leaving a task's `files`, or having no `verify`, only warns by default. Set `scope = "block"` and `verify = "block"` under `[gates]` to make them stop settle.
 
+### Epics and features
+
+Epics and features are project-level specs that workstreams link to. They live in `epics/`: an index, `epics.json`, and a Markdown spec for each, `epics/<epic>/EPIC.md` and `epics/<epic>/<feature>.md`, whose `### RULEn:` rules every linked task's brief carries.
+
+```bash
+ws epic new core --title "Core" --summary "What it is for."
+```
+
+```bash
+ws epic new core/login --title "Login" --summary "What it does."
+```
+
+`ws epic list` shows the tree with each status and its linked workstreams, and `ws epic show core/login` shows one. A workstream links at creation with `ws new ... --feature core/login`, which links its epic too, or later with `ws link -w my_work --feature core/login`. Set `required = true` under `[epics]` and every workstream must link an epic. A plan can cite a rule as `core/login#R1`, and `ws validate` warns when the ref doesn't resolve.
+
+Spec text is edited on the integration branch, never on a task branch: settle stops a branch that changes `epics/`. Only `ws close` marks a feature done. It refuses until each linked feature is named, with `--done core/login` or `--leave-open core/login`. A feature linked after its workstream closed is settled with `ws close -w my_work --record --done core/login`.
+
 The rules agents follow are in the skills and in `ws protocol`, and `ws audit context` fails if any role grows past its limit. A project's commands, branches and merge style live in `.workstream/config.toml`; [config.py](src/workstream/config.py) documents every key.
 
 ## Layout
