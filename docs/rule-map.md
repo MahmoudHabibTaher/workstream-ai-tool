@@ -209,3 +209,20 @@ Rules are restated in my own words. Neither harness's text is copied here.
 | subsonic | Pinned toolchain checks, tags, CI watching, deploy probes, rollback | project | The project's runbook, named in `[release]` |
 | subsonic | Clean build caches after a workstream | project | The project's runbook |
 | kotlin | Reuse rules and module-specific command notes | project | The project's own instructions |
+
+## Epics and features
+
+| Source | Rule | Now | Where or why |
+|---|---|---|---|
+| new | Choose or create the epic and features before creating the workstream | skill | ws-plan: "choose the epic and features this work serves before creating it" |
+| new | Under `[epics] required`, every workstream links an epic | code | registry.link_problems |
+| new | A spec ref in a plan that doesn't resolve, or names an unlinked feature, warns | code | plan.spec_ref_warnings |
+| new | A worker's brief carries its epics' and features' rules | code | brief.render |
+| new | The index is written by the CLI, and only close marks a feature done | protocol | files: "only `ws close` marks a feature done" |
+| new | A done feature's status can't be changed by hand | code | epics.set_status |
+| new | Specs are edited on the integration branch, never on a task branch | protocol | files: "Anyone, on the integration branch; never a task branch" |
+| new | No task branch changes the epics folder | code | gates.tracking_violations |
+| new | File edits to the index are refused; spec text isn't | code | hook._writer_of |
+| new | Closing names each linked feature as done or left open | skill | ws-coordinate: "`--done <epic>/<feature>` for what it implemented" |
+| new | Close refuses an unnamed linked feature, or a named unlinked one | code | registry.close_plan |
+| new | Features linked after close are settled with `--record` | skill | ws-coordinate: "`ws close -w <id> --record` takes the same flags" |

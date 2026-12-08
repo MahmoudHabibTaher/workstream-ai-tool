@@ -29,6 +29,8 @@ Version 1. `ws protocol <section>` prints one section, so nobody loads the rest.
 | `PROGRESS.md` | History, newest first | `ws settle` |
 | `session_handoff.md` | Where things stand now, overwritten each time | `ws settle`, `ws handoff` |
 | `evidence/<TASK>.md` | What one task did and proved | That task's worker, on its branch |
+| `epics/epics.json` | The project's epics and features, with stored status | The CLI's `epic` commands; only `ws close` marks a feature done |
+| `epics/<epic>/EPIC.md`, `<feature>.md` | Specs, with `### RULEn:` rules | Anyone, on the integration branch; never a task branch |
 
 Each fact has one home; elsewhere, cite it. Before writing a sentence, ask whether the code, the diff or a reference already says it.
 
