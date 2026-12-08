@@ -339,6 +339,10 @@
             {
               "id": "C7",
               "case": "ws close -w w1 --done core/other, a feature w1 isn't linked to, exits non-zero naming it"
+            },
+            {
+              "id": "C8",
+              "case": "After ws close -w w1 --done core/login, ws epic status core/login planned (and proposed or dropped) exits non-zero naming ws close, and core/login stays done (changed by D009)"
             }
           ]
         },
