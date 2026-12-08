@@ -7,6 +7,7 @@ import unittest
 from unittest import mock
 
 from tests.helpers import WsTestCase, task
+from tests.test_epics import FILLED
 from workstream import fsutil, registry, tasks
 
 
@@ -460,6 +461,129 @@ class CloseTests(WsTestCase):
     def test_cannot_close_twice(self) -> None:
         self.ok("close", "-w", "alpha")
         self.assertIn("alpha is done, not open", self.fails("close", "-w", "alpha"))
+
+    def test_a_row_with_no_feature_links_closes_as_before_and_takes_no_names(self) -> None:
+        self.ok("epic", "new", "core", "--title", "Core", "--summary", "s")
+        self.ok("epic", "new", "core/login", "--title", "Login", "--summary", "s")
+        self.ok("link", "-w", "alpha", "--epic", "core")
+        out = self.fails("close", "-w", "alpha", "--leave-open", "core/login")
+        self.assertIn("core/login", out)
+        self.ok("close", "-w", "alpha")
+        self.assertEqual(sorted(self.entry()["closed"]), ["commit", "pruned"])
+
+
+class SettleTests(WsTestCase):
+    """ws close settles every feature the row links: --done marks it done, --leave-open
+    leaves it, and the row's close record lists both."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        for ref, title in (("core", "Core"), ("core/login", "Login"), ("core/other", "Other")):
+            self.ok("epic", "new", ref, "--title", title, "--summary", "s")
+        self.ok("epic", "status", "core/login", "planned")
+        self.new_ws("w1", "W1", "--feature", "core/login")
+        self.write_queue([task("W1-01", 10, status="done", commit="abc")], "w1")
+        self.epics_index = self.root / "epics" / "epics.json"
+
+    def feature_status(self, feature_id: str) -> str:
+        data = json.loads(self.epics_index.read_text())
+        return next(f for f in data["epics"][0]["features"] if f["id"] == feature_id)["status"]
+
+    def test_c4_an_unsettled_linked_feature_refuses_close_and_the_dry_run(self) -> None:
+        before = (self.registry.read_text(), self.epics_index.read_text())
+        for extra in ((), ("--dry-run",)):
+            with self.subTest(extra=extra):
+                out = self.fails("close", "-w", "w1", *extra)
+                for word in ("core/login", "--done", "--leave-open"):
+                    self.assertIn(word, out)
+                self.assertEqual(self.entry("w1")["status"], "planned")
+                self.assertEqual((self.registry.read_text(), self.epics_index.read_text()),
+                                 before)
+
+    def test_c5_done_closes_marks_the_feature_and_show_names_the_implementer(self) -> None:
+        head = self.git("rev-parse", "HEAD").strip()
+        self.assertIn("features done: core/login",
+                      self.ok("close", "-w", "w1", "--done", "core/login", "--dry-run"))
+        self.assertEqual(self.entry("w1")["status"], "planned")
+        self.ok("close", "-w", "w1", "--done", "core/login")
+        row = self.entry("w1")
+        self.assertEqual(row["status"], "done")
+        self.assertEqual(row["closed"]["features"], {"done": ["core/login"], "leftOpen": []})
+        self.assertEqual(row["closed"]["commit"], head)
+        self.assertEqual(self.feature_status("login"), "done")
+        out = self.ok("epic", "show", "core/login")
+        self.assertIn("core/login: Login (done)", out)
+        self.assertIn(f"Implemented by w1 ({head})", out)
+        self.assertRegex(self.ok("epic", "show", "core"),
+                         rf"(?m)^    login\s+done\s+Login.*\n      Implemented by w1 \({head}\)$")
+        for name in ("EPIC.md", "login.md"):  # specs past proposed are written out
+            (self.root / "epics" / "core" / name).write_text(FILLED)
+        self.ok("validate")
+
+    def test_c6_leave_open_closes_and_the_feature_keeps_its_status(self) -> None:
+        self.ok("close", "-w", "w1", "--leave-open", "core/login")
+        row = self.entry("w1")
+        self.assertEqual(row["status"], "done")
+        self.assertEqual(row["closed"]["features"], {"done": [], "leftOpen": ["core/login"]})
+        self.assertEqual(self.feature_status("login"), "planned")
+        out = self.ok("epic", "show", "core/login")
+        self.assertIn("core/login: Login (planned)", out)
+        self.assertNotIn("Implemented by", out)
+
+    def test_c7_done_on_a_feature_the_row_isnt_linked_to_is_refused(self) -> None:
+        before = (self.registry.read_text(), self.epics_index.read_text())
+        for extra in (("--done", "core/other"),
+                      ("--done", "core/login", "--done", "core/other"),
+                      ("--leave-open", "core/login", "--done", "core/other", "--dry-run")):
+            with self.subTest(extra=extra):
+                self.assertIn("core/other", self.fails("close", "-w", "w1", *extra))
+                self.assertEqual((self.registry.read_text(), self.epics_index.read_text()),
+                                 before)
+        self.assertEqual(self.feature_status("other"), "proposed")
+
+    def test_c8_after_close_marks_it_done_a_hand_status_change_is_refused(self) -> None:
+        self.ok("close", "-w", "w1", "--done", "core/login")
+        for status in ("planned", "proposed", "dropped", "done"):
+            with self.subTest(status=status):
+                self.assertIn("ws close", self.fails("epic", "status", "core/login", status))
+                self.assertEqual(self.feature_status("login"), "done")
+
+    def test_a_feature_named_both_ways_is_refused(self) -> None:
+        out = self.fails("close", "-w", "w1", "--done", "core/login", "--leave-open",
+                         "core/login")
+        self.assertIn("both", out)
+        self.assertEqual(self.entry("w1")["status"], "planned")
+
+    def test_every_linked_feature_must_be_named(self) -> None:
+        self.ok("link", "-w", "w1", "--feature", "core/other")
+        out = self.fails("close", "-w", "w1", "--done", "core/login")
+        self.assertIn("core/other", out)
+        self.ok("close", "-w", "w1", "--done", "core/login", "--leave-open", "core/other")
+        self.assertEqual((self.feature_status("login"), self.feature_status("other")),
+                         ("done", "proposed"))
+
+    def test_done_on_a_feature_gone_from_the_index_is_refused(self) -> None:
+        data = json.loads(self.epics_index.read_text())
+        data["epics"][0]["features"] = [f for f in data["epics"][0]["features"]
+                                        if f["id"] != "login"]
+        self.epics_index.write_text(json.dumps(data))
+        self.assertIn("no feature 'login'",
+                      self.fails("close", "-w", "w1", "--done", "core/login"))
+        self.assertEqual(self.entry("w1")["status"], "planned")
+        self.ok("close", "-w", "w1", "--leave-open", "core/login")
+
+    def test_the_close_record_matches_the_registry_schema(self) -> None:
+        from tests.test_schema import load_schema, problems
+        self.ok("close", "-w", "w1", "--done", "core/login")
+        schema = load_schema("registry")
+        data = json.loads(self.registry.read_text())
+        self.assertEqual(problems(data, schema, schema), [])
+        row = data["workstreams"][0]
+        for bad in ({"done": "core/login", "leftOpen": []}, {"done": []},
+                    {"done": [], "leftOpen": [], "extra": 1}):
+            with self.subTest(bad=bad):
+                broken = {**row, "closed": {**row["closed"], "features": bad}}
+                self.assertTrue(problems({**data, "workstreams": [broken]}, schema, schema))
 
 
 class LinkTests(WsTestCase):

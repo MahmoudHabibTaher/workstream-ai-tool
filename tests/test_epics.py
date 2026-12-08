@@ -190,6 +190,88 @@ class StatusTests(EpicCase):
         self.assertEqual(code, 2)
 
 
+class DerivedTests(EpicCase):
+    """Shown status comes from the stored one and the registry rows; nothing stored changes."""
+
+    def link(self, ws_id: str, status: str, epics_: list[str], features: list[str]) -> None:
+        self.new_ws(ws_id)
+        data = registry.load(self.project())
+        row = next(w for w in data["workstreams"] if w["id"] == ws_id)
+        row.update(status=status, epics=epics_, features=features)
+        registry.save(self.project(), data)
+
+    def stored(self, epic: int = 0, feature: int | None = None) -> str:
+        row = self.index()["epics"][epic]
+        return (row if feature is None else row["features"][feature])["status"]
+
+    def test_c1_a_planned_feature_linked_to_an_active_workstream_shows_active(self) -> None:
+        self.new("core")
+        self.new("core/login", "Login")
+        self.ok("epic", "status", "core/login", "planned")
+        self.link("w1", "active", ["core"], ["core/login"])
+        self.assertIn("core/login: Login (active; stored planned)",
+                      self.ok("epic", "show", "core/login"))
+        self.assertRegex(self.ok("epic", "show", "core"), r"(?m)^    login\s+active\s+Login")
+        self.assertRegex(self.ok("epic", "list"), r"(?m)^  core/login\s+active\s+Login")
+        self.assertEqual(self.stored(0, 0), "planned")
+        # Once the workstream isn't open, the stored status shows again.
+        data = registry.load(self.project())
+        data["workstreams"][0]["status"] = "abandoned"
+        registry.save(self.project(), data)
+        self.assertIn("core/login: Login (planned)\n", self.ok("epic", "show", "core/login"))
+
+    def test_c2_an_epic_with_one_done_and_one_dropped_feature_lists_as_done(self) -> None:
+        self.new("core", "Core")
+        self.new("core/login")
+        self.new("core/logout")
+        data = self.index()
+        data["epics"][0]["features"][0]["status"] = "done"  # as ws close leaves it
+        self.index_path.write_text(json.dumps(data))
+        self.ok("epic", "status", "core/logout", "dropped")
+        out = self.ok("epic", "list", "--all")
+        self.assertRegex(out, r"(?m)^core\s+done\s+Core$")
+        self.assertIn("core: Core (done; stored proposed)", self.ok("epic", "show", "core"))
+        # Done is hidden from the plain list, like a stored done.
+        self.assertNotRegex(self.ok("epic", "list"), r"(?m)^core\s")
+        self.assertEqual(self.stored(), "proposed")
+
+    def test_c3_an_epic_with_no_features_cant_be_done_while_a_linked_workstream_is_open(
+            self) -> None:
+        self.new("solo")
+        self.link("w1", "planned", ["solo"], [])
+        out = self.fails("epic", "status", "solo", "done")
+        self.assertIn("w1", out)
+        self.assertEqual(self.stored(), "proposed")
+        data = registry.load(self.project())
+        data["workstreams"][0]["status"] = "done"
+        registry.save(self.project(), data)
+        self.ok("epic", "status", "solo", "done")
+        self.assertEqual(self.stored(), "done")
+
+    def test_the_derivation_rules(self) -> None:
+        index = {"epics": [
+            {"id": "a", "status": "planned", "features": [
+                {"id": "x", "status": "done"}, {"id": "y", "status": "dropped"}]},
+            {"id": "b", "status": "dropped", "features": [{"id": "x", "status": "planned"}]},
+            {"id": "c", "status": "planned", "features": [
+                {"id": "x", "status": "dropped"}, {"id": "y", "status": "dropped"}]},
+            {"id": "d", "status": "planned", "features": [
+                {"id": "x", "status": "done"}, {"id": "y", "status": "planned"}]},
+            {"id": "e", "status": "proposed", "features": []},
+            {"id": "f", "status": "done", "features": []},
+        ]}
+        rows = [{"id": "w1", "status": "active", "epics": ["b"], "features": ["b/x"]},
+                {"id": "w2", "status": "paused", "epics": ["e"], "features": []},
+                {"id": "w3", "status": "done", "epics": ["d"], "features": ["d/y"]}]
+        self.assertEqual(epics.derived(index, rows), {
+            "a/x": "done", "a/y": "dropped", "a": "done",
+            "b/x": "active", "b": "dropped",
+            "c/x": "dropped", "c/y": "dropped", "c": "planned",
+            "d/x": "done", "d/y": "planned", "d": "planned",
+            "e": "active", "f": "done",
+        })
+
+
 class ValidateTests(EpicCase):
     def setUp(self) -> None:
         super().setUp()

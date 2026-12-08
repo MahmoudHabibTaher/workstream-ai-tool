@@ -146,6 +146,30 @@
             },
             "pruned": {
               "type": "boolean"
+            },
+            "features": {
+              "type": "object",
+              "required": [
+                "done",
+                "leftOpen"
+              ],
+              "properties": {
+                "done": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]*/[a-z][a-z0-9_-]*$"
+                  }
+                },
+                "leftOpen": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]*/[a-z][a-z0-9_-]*$"
+                  }
+                }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false

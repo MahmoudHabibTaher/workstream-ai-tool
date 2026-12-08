@@ -563,8 +563,40 @@ def reconcile(project: Project) -> tuple[list[str], list[str]]:
     return added, differences
 
 
-def close_plan(project: Project, ws_id: str, *, allow_deferred: bool = False) -> dict:
-    """What closing would do, or a WsError if the queue isn't finished. Writes nothing."""
+def _settlement(project: Project, ws: dict, done: list[str], leave_open: list[str]) -> dict | None:
+    """The close record's `features`, or a WsError: every feature the row links must be named
+    once, with --done or --leave-open, and nothing it doesn't link. None for a row that links
+    no features and names none, which closes as before."""
+    wid = ws.get("id", "?")
+    links = list(ws.get("features") or [])
+    named = done + leave_open
+    for ref in named:
+        epics.parse_ref(ref)
+    both = sorted(set(done) & set(leave_open))
+    if both:
+        raise WsError(f"{', '.join(both)}: named with both --done and --leave-open")
+    unlinked = [ref for ref in dict.fromkeys(named) if ref not in links]
+    if unlinked:
+        raise WsError(f"{wid} isn't linked to {', '.join(unlinked)}: --done and --leave-open "
+                      f"name only its linked features ({', '.join(links) or 'none'})")
+    unnamed = [ref for ref in links if ref not in named]
+    if unnamed:
+        raise WsError(f"{wid} links feature(s) {', '.join(unnamed)}: name each with "
+                      "--done <ref> (it implemented it) or --leave-open <ref> (it didn't finish "
+                      "it) to close")
+    if not links:
+        return None
+    if done:
+        index = epics.load(project)
+        for ref in done:
+            epics.check_ref(index, ref, feature=True)
+    return {"done": list(dict.fromkeys(done)), "leftOpen": list(dict.fromkeys(leave_open))}
+
+
+def close_plan(project: Project, ws_id: str, *, allow_deferred: bool = False,
+               done: list[str] | None = None, leave_open: list[str] | None = None) -> dict:
+    """What closing would do, or a WsError if the queue isn't finished or a linked feature
+    isn't settled. Writes nothing."""
     ws = find(load(project), ws_id)
     if ws.get("status") not in OPEN_STATUSES:
         raise WsError(f"{ws_id} is {ws.get('status')}, not open")
@@ -577,18 +609,26 @@ def close_plan(project: Project, ws_id: str, *, allow_deferred: bool = False) ->
     if deferred and not allow_deferred:
         raise WsError(f"{ws_id} has deferred tasks: {', '.join(deferred)} "
                       "(--allow-deferred closes anyway)")
-    return {"id": ws_id, "folder": project.folder(ws), "tasks": len(queue), "deferred": deferred}
+    features = _settlement(project, ws, list(done or []), list(leave_open or []))
+    return {"id": ws_id, "folder": project.folder(ws), "tasks": len(queue), "deferred": deferred,
+            "features": features}
 
 
 def close(project: Project, ws_id: str, *, allow_deferred: bool = False, prune: bool = False,
-          purge: bool = False) -> dict:
+          purge: bool = False, done: list[str] | None = None,
+          leave_open: list[str] | None = None) -> dict:
     """Mark a finished workstream done. The row always survives.
+
+    Every feature the row links must be settled: `done` ones get stored status done in the
+    epics index, and `closed.features` records both lists, so `ws epic show` can say which
+    workstream implemented what (its commit is the row's `closed.commit`).
 
     By default every file stays, so citations into the folder never go stale. `prune` removes
     what only a next session needed (the queue and the handoff); `purge` removes the whole
     folder. Both record the final counts and commit in the row first. Commits nothing.
     """
-    plan = close_plan(project, ws_id, allow_deferred=allow_deferred)
+    plan = close_plan(project, ws_id, allow_deferred=allow_deferred, done=done,
+                      leave_open=leave_open)
     if (prune or purge) and project.registry_path.resolve().is_relative_to(plan["folder"].resolve()):
         raise WsError(f"{ws_id}'s folder holds the registry itself; refusing to remove it")
     data = load(project)
@@ -598,6 +638,9 @@ def close(project: Project, ws_id: str, *, allow_deferred: bool = False, prune: 
     ws["completedAt"] = ws.get("completedAt") or today()
     ws["closed"] = {"commit": gitutil.rev_parse(project.root, "HEAD"),
                     "pruned": prune or purge}
+    if plan["features"] is not None:
+        ws["closed"]["features"] = plan["features"]
+        epics.mark_done(project, plan["features"]["done"])
     save(project, data)
     folder = plan["folder"]
     if purge:
