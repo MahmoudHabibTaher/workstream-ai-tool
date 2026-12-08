@@ -265,6 +265,34 @@ class EpicsSchemaTests(WsTestCase):
                 self.assertTrue(problems(index, schema, schema))
 
 
+class RegistryLinksSchemaTests(WsTestCase):
+    def test_a_registry_with_links_matches_and_the_fields_are_typed(self) -> None:
+        self.ok("epic", "new", "core", "--title", "Core", "--summary", "s")
+        self.ok("epic", "new", "core/login", "--title", "Login", "--summary", "s")
+        self.new_ws("alpha", None, "--feature", "core/login")
+        self.ok("new", "beta", "--title", "t", "--summary", "s")
+        folder = self.root / "lib" / "workstreams" / "found"
+        folder.mkdir(parents=True)
+        tasks.save(folder / "tasks_list.json", tasks.new_envelope("x"))
+        self.ok("reconcile")
+        schema = load_schema("registry")
+        data = json.loads(self.registry.read_text())
+        self.assertEqual([(w["epics"], w["features"]) for w in data["workstreams"]],
+                         [(["core"], ["core/login"]), ([], []), ([], [])])
+        self.assertEqual(problems(data, schema, schema), [])
+        row = data["workstreams"][0]
+        for bad in ({**row, "epics": "core"}, {**row, "features": [1]},
+                    {**row, "epics": None}):
+            with self.subTest(bad=bad):
+                self.assertTrue(problems({**data, "workstreams": [bad]}, schema, schema))
+
+    def test_the_ref_patterns_match_the_code(self) -> None:
+        props = load_schema("registry")["$defs"]["workstream"]["properties"]
+        self.assertEqual(props["epics"]["items"]["pattern"], registry.ID_RE.pattern)
+        bare = registry.ID_RE.pattern.strip("^$")
+        self.assertEqual(props["features"]["items"]["pattern"], f"^{bare}/{bare}$")
+
+
 class ChecksTheCheckerTests(unittest.TestCase):
     def test_it_catches_what_it_should(self) -> None:
         schema = {"type": "object", "required": ["a"], "additionalProperties": False,

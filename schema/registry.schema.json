@@ -114,6 +114,20 @@
             "type": "string"
           }
         },
+        "epics": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          }
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*/[a-z][a-z0-9_-]*$"
+          }
+        },
         "progress": {
           "$ref": "#/$defs/progress"
         },
