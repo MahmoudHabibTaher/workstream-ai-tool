@@ -857,7 +857,7 @@
         "docs/spec-driven-gaps.md"
       ],
       "acceptance": [
-        "ws protocol files lists epics/epics.json and the spec files with ws epic and ws close as writers",
+        "ws protocol files lists epics/epics.json with ws epic and ws close as writers, and the spec files as edited on the integration branch (D025) (changed by D025)",
         "The ws-plan skill tells the planner to choose or create the epic and features before ws new, and ws-coordinate's closing step names --done and --leave-open",
         "ws adapt claude-code --check and ws adapt copilot --check exit 0",
         {
