@@ -185,9 +185,23 @@ def cmd_new(args: argparse.Namespace) -> int:
     project = _project(args)
     ws = registry.create(project, args.id, args.title, args.summary, prefix=args.prefix,
                          base=args.base, depends_on=args.depends_on, tier=args.tier,
-                         under=args.under)
+                         under=args.under, epic_refs=args.epic, feature_refs=args.feature)
     print(f"created {ws['path']}/ and registered {ws['id']!r} as planned ({ws['tier']})")
+    if ws["epics"]:
+        print(f"linked to {', '.join(ws['epics'] + ws['features'])}")
     print("next: fill PLAN.md, `ws seed <file>`, then `ws validate`")
+    return 0
+
+
+def cmd_link(args: argparse.Namespace) -> int:
+    project = _project(args)
+    ws_id = _resolve_ws(project, args)["id"]
+    ws, changed = registry.link(project, ws_id, args.epic, args.feature, remove=args.remove)
+    verb = "unlinked" if args.remove else "linked"
+    print(f"{ws_id}: {verb} {', '.join(changed)}" if changed
+          else f"{ws_id}: already linked; nothing changed")
+    print(f"{ws_id}: epics: {', '.join(ws['epics']) or '(none)'}; "
+          f"features: {', '.join(ws['features']) or '(none)'}")
     return 0
 
 
@@ -1300,6 +1314,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--depends-on", action="append", help="workstream id; repeatable")
     p.add_argument("--tier", choices=tasks.TIERS, default="standard")
     p.add_argument("--under", help="module folder to place it under: <under>/workstreams/<id>")
+    p.add_argument("--epic", action="append", help="epic id it works toward; repeatable")
+    p.add_argument("--feature", action="append",
+                   help="<epic>/<feature> it implements, which links its epic too; repeatable")
+
+    p = command("link", cmd_link, "link a workstream to epics and features, or with --remove "
+                                  "unlink it")
+    p.add_argument("--epic", action="append", help="epic id; repeatable")
+    p.add_argument("--feature", action="append",
+                   help="<epic>/<feature>; repeatable. Linking one links its epic too")
+    p.add_argument("--remove", action="store_true",
+                   help="take the named links away; removing an epic removes its features")
 
     p = command("list", cmd_list, "open workstreams with progress")
     p.add_argument("--status", choices=registry.STATUS_VALUES)

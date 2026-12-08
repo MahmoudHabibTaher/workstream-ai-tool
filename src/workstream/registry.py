@@ -12,6 +12,9 @@ left once a folder has been pruned.
         "created": "YYYY-MM-DD", "startedAt": str | null, "completedAt": str | null,
         "baseCommit": str,          # the commit the plan was written against
         "dependsOn": [str],         # other workstream ids that must be done first
+        "epics": [str],             # the epics it works toward (`ws link`); absent on older rows
+        "features": [str],          # the <epic>/<feature> refs it implements; each one's epic
+                                    # is in `epics` too
         "progress": {"total": int, "todo": int, "in-progress": int, "blocked": int,
                      "done": int, "deferred": int},   # derived by `sync`, never by hand
         "notes": str,
@@ -111,13 +114,38 @@ def render(text: str, values: dict) -> str:
     return text
 
 
+REQUIRED_HINT = "[epics] required = true"
+
+
+def _unique(items: list[str]) -> list[str]:
+    return list(dict.fromkeys(items))
+
+
+def resolve_links(project: Project, epic_refs: list[str] | None,
+                  feature_refs: list[str] | None) -> tuple[list[str], list[str]]:
+    """(epics, features) once every ref is checked against the index; a feature brings its
+    epic. A WsError names the first ref that doesn't exist."""
+    epic_refs, feature_refs = epic_refs or [], feature_refs or []
+    if not epic_refs and not feature_refs:
+        return [], []
+    index = epics.load(project)
+    for ref in epic_refs:
+        epics.check_ref(index, ref, feature=False)
+    for ref in feature_refs:
+        epics.check_ref(index, ref, feature=True)
+    features = _unique(feature_refs)
+    return _unique(epic_refs + [epics.epic_of(f) for f in features]), features
+
+
 def create(project: Project, ws_id: str, title: str, summary: str, *,
            prefix: str | None = None, base: str | None = None,
            depends_on: list[str] | None = None, tier: str = "standard",
-           under: str | None = None) -> dict:
+           under: str | None = None, epic_refs: list[str] | None = None,
+           feature_refs: list[str] | None = None) -> dict:
     """Scaffold a workstream folder from the templates and register it as planned.
 
-    `under` places it at <under>/workstreams/<id>, for work confined to one module.
+    `under` places it at <under>/workstreams/<id>, for work confined to one module. The epics
+    and features it links to must exist, and under [epics] required it must link to one.
     """
     data = load(project)
     if not ID_RE.match(ws_id):
@@ -139,6 +167,11 @@ def create(project: Project, ws_id: str, title: str, summary: str, *,
             raise WsError(f"prefix {prefix!r} overlaps the task prefix of {clash}")
     for dep in depends_on or []:
         find(data, dep)
+    linked_epics, linked_features = resolve_links(project, epic_refs, feature_refs)
+    if project.config.epics_required and not linked_epics:
+        raise Refused(f"this project has {REQUIRED_HINT}: pass --epic <epic> (or "
+                      "--feature <epic>/<feature>) to say what the workstream is for; "
+                      "`ws epic list` shows them")
 
     if under:
         folder = project.inside(f"{under}/{project.config.workstreams_dir}/{ws_id}")
@@ -162,11 +195,90 @@ def create(project: Project, ws_id: str, title: str, summary: str, *,
         "id": ws_id, "title": title, "summary": summary, "status": "planned",
         "taskPrefix": prefix, "path": project.rel(folder), "tier": tier, "created": today(),
         "startedAt": None, "completedAt": None, "baseCommit": base,
-        "dependsOn": depends_on or [], "progress": count_progress([]), "notes": "",
+        "dependsOn": depends_on or [], "epics": linked_epics, "features": linked_features,
+        "progress": count_progress([]), "notes": "",
     }
     data["workstreams"].append(ws)
     save(project, data)
     return ws
+
+
+def link(project: Project, ws_id: str, epic_refs: list[str] | None = None,
+         feature_refs: list[str] | None = None, *, remove: bool = False) -> tuple[dict, list[str]]:
+    """Add links to a workstream's row, or take them away: (the row, the refs that changed).
+
+    A feature brings its epic, so adding one adds its epic, and removing an epic removes its
+    features with it. Adding checks each ref against the index; removing only needs the row to
+    hold it, so a link to an epic since deleted can still go. Under [epics] required, the last
+    epic can't be removed.
+    """
+    epic_refs, feature_refs = epic_refs or [], feature_refs or []
+    if not epic_refs and not feature_refs:
+        raise WsError("name at least one --epic or --feature")
+    data = load(project)
+    ws = find(data, ws_id)
+    have_epics, have_features = list(ws.get("epics") or []), list(ws.get("features") or [])
+    if not remove:
+        add_epics, add_features = resolve_links(project, epic_refs, feature_refs)
+        changed = [r for r in add_epics if r not in have_epics]
+        changed += [r for r in add_features if r not in have_features]
+        new_epics, new_features = _unique(have_epics + add_epics), _unique(have_features
+                                                                           + add_features)
+    else:
+        for ref in epic_refs + feature_refs:
+            epics.parse_ref(ref)
+        missing = [r for r in epic_refs if r not in have_epics]
+        missing += [r for r in feature_refs if r not in have_features]
+        if missing:
+            raise WsError(f"{ws_id} isn't linked to {', '.join(missing)}")
+        gone_features = [f for f in have_features
+                         if f in feature_refs or epics.epic_of(f) in epic_refs]
+        new_epics = [e for e in have_epics if e not in epic_refs]
+        new_features = [f for f in have_features if f not in gone_features]
+        changed = [e for e in have_epics if e in epic_refs] + gone_features
+        if project.config.epics_required and have_epics and not new_epics:
+            raise Refused(f"this project has {REQUIRED_HINT}, so {ws_id} must keep an epic: "
+                          "link the new one before removing the last")
+    ws["epics"], ws["features"] = new_epics, new_features
+    if changed:
+        save(project, data)
+    return ws, changed
+
+
+def link_problems(project: Project, ws: dict, index: dict | None = None) -> list[str]:
+    """What is wrong with one row's links: an unknown or malformed ref, a feature without its
+    epic, and under [epics] required, no epic at all. `index` saves reloading per row."""
+    wid = ws.get("id", "?")
+    problems: list[str] = []
+    refs: dict[str, list[str]] = {}
+    for key in ("epics", "features"):
+        value = ws.get(key, [])
+        if isinstance(value, list) and all(isinstance(r, str) for r in value):
+            refs[key] = value
+        else:
+            problems.append(f"{wid}: {key} must be a list of refs, not {value!r}")
+            refs[key] = []
+    if project.config.epics_required and not refs["epics"]:
+        problems.append(f"{wid}: links to no epic, and this project has {REQUIRED_HINT}; "
+                        f"`ws link -w {wid} --epic <epic>` adds one")
+    if not refs["epics"] and not refs["features"]:
+        return problems
+    if index is None:
+        try:
+            index = epics.load(project)
+        except WsError as e:
+            return problems + [f"{wid}: its links can't be checked: {e}"]
+    for key, is_feature in (("epics", False), ("features", True)):
+        for ref in refs[key]:
+            try:
+                epics.check_ref(index, ref, feature=is_feature)
+            except WsError as e:
+                problems.append(f"{wid}: {key}: {e}")
+    for ref in refs["features"]:
+        if "/" in ref and epics.epic_of(ref) not in refs["epics"]:
+            problems.append(f"{wid}: links to feature {ref} but not to its epic "
+                            f"{epics.epic_of(ref)}")
+    return problems
 
 
 def set_status(project: Project, ws_id: str, status: str, notes: str | None = None) -> dict:
@@ -261,8 +373,9 @@ def collapse_missing_files(warnings: list[str], keep: int = MISSING_FILES_KEPT) 
     return out
 
 
-def validate_entry(project: Project, ws: dict, ids: set[str]) -> tuple[list[str], list[str]]:
-    """(errors, warnings) for one registry row, its folder and its queue."""
+def validate_entry(project: Project, ws: dict, ids: set[str],
+                   index: dict | None = None) -> tuple[list[str], list[str]]:
+    """(errors, warnings) for one registry row, its links, its folder and its queue."""
     problems: list[str] = []
     warnings: list[str] = []
     wid = ws.get("id", "?")
@@ -274,6 +387,7 @@ def validate_entry(project: Project, ws: dict, ids: set[str]) -> tuple[list[str]
     for dep in ws.get("dependsOn", []):
         if dep not in ids:
             problems.append(f"{wid}: dependsOn unknown workstream {dep!r}")
+    problems += link_problems(project, ws, index)
     pruned = (ws.get("closed") or {}).get("pruned", False)
     folder = project.folder(ws) if ws.get("id") else None
     if folder is None or not folder.is_dir():
@@ -360,8 +474,12 @@ def validate_all(project: Project) -> tuple[list[str], list[str], int]:
             if aid != bid and b.startswith(a):
                 problems.append(f"task prefix {a!r} ({aid}) overlaps {b!r} ({bid})")
     warnings: list[str] = []
+    try:
+        index = epics.load(project)
+    except WsError:
+        index = None  # epics.validate reports it; each linked row says it went unchecked
     for ws in rows:
-        entry_problems, entry_warnings = validate_entry(project, ws, set(ids))
+        entry_problems, entry_warnings = validate_entry(project, ws, set(ids), index)
         problems += entry_problems
         warnings += entry_warnings
     registered = {project.folder(w).resolve() for w in rows if w.get("id")}
@@ -389,7 +507,9 @@ def discover_queues(project: Project) -> list[Path]:
 def reconcile(project: Project) -> tuple[list[str], list[str]]:
     """Registry against the tree: (added, differences).
 
-    Adding a row for a queue the registry never knew is safe and done here. Everything else
+    Adding a row for a queue the registry never knew is safe and done here, even under
+    [epics] required: the row links to nothing, `ws validate` says so, and `ws link` fixes
+    it, which beats leaving the queue unregistered. Everything else
     is only reported: deciding which side is right is a human call, because the usual cause
     of a disagreement is work settled without being committed.
     """
@@ -413,7 +533,7 @@ def reconcile(project: Project) -> tuple[list[str], list[str]]:
             "id": ws_id, "title": ws_id, "summary": "", "status": "planned", "taskPrefix": None,
             "path": project.rel(folder), "tier": "standard", "created": today(),
             "startedAt": None, "completedAt": None, "baseCommit": "", "dependsOn": [],
-            "progress": progress, "notes": "",
+            "epics": [], "features": [], "progress": progress, "notes": "",
         })
         known_ids.add(ws_id)
         added.append(ws_id)

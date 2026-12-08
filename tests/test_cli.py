@@ -75,6 +75,19 @@ class WorkstreamSelectionTests(WsTestCase):
     def test_no_open_workstream_says_how_to_make_one(self) -> None:
         self.assertIn("`ws new`", self.fails("status"))
 
+    def test_link_finds_the_workstream_like_any_command_and_prints_the_row(self) -> None:
+        self.new_ws("alpha")
+        self.ok("epic", "new", "core", "--title", "Core", "--summary", "s")
+        self.ok("epic", "new", "core/login", "--title", "Login", "--summary", "s")
+        out = self.ok("new", "beta", "--title", "t", "--summary", "s", "--epic", "core")
+        self.assertIn("linked to core", out)
+        code, out, err = self.in_dir(self.ws_dir / "beta", "link", "--feature", "core/login")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out.splitlines(), ["beta: linked core/login",
+                                            "beta: epics: core; features: core/login"])
+        self.assertIn("several open workstreams",
+                      self.fails("link", "--epic", "core", "--remove"))
+
     def test_a_workstream_in_a_module_folder_is_found_by_standing_in_it(self) -> None:
         self.ok("new", "alpha", "--title", "t", "--summary", "s", "--under", "lib")
         self.ok("new", "beta", "--title", "t", "--summary", "s")

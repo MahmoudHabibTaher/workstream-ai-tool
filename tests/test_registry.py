@@ -462,5 +462,149 @@ class CloseTests(WsTestCase):
         self.assertIn("alpha is done, not open", self.fails("close", "-w", "alpha"))
 
 
+class LinkTests(WsTestCase):
+    """Registry rows link to epics and features; [epics] required makes an epic link mandatory."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        for ref in ("core", "core/login", "core/signup", "docs"):
+            self.ok("epic", "new", ref, "--title", ref, "--summary", "s")
+
+    def require(self) -> None:
+        self.append_config("[epics]\nrequired = true")
+
+    def links(self, ws_id: str) -> tuple[list[str], list[str]]:
+        row = self.entry(ws_id)
+        return row.get("epics"), row.get("features")
+
+    def test_new_registers_its_epics_and_features(self) -> None:  # C1
+        self.new_ws("w1", None, "--epic", "core", "--feature", "core/login")
+        self.assertEqual(self.links("w1"), (["core"], ["core/login"]))
+        self.assertIn("OK: 1 workstream(s)", self.ok("validate"))
+
+    def test_a_feature_alone_links_its_epic(self) -> None:
+        self.new_ws("w1", None, "--feature", "core/login")
+        self.assertEqual(self.links("w1"), (["core"], ["core/login"]))
+
+    def test_link_adds_and_remove_takes_away_a_feature(self) -> None:  # C2
+        self.new_ws("w1", None, "--epic", "core", "--feature", "core/login")
+        self.assertIn("w1: linked core/signup", self.ok("link", "-w", "w1", "--feature",
+                                                       "core/signup"))
+        self.assertEqual(self.links("w1"), (["core"], ["core/login", "core/signup"]))
+        self.assertIn("w1: unlinked core/signup", self.ok("link", "-w", "w1", "--feature",
+                                                         "core/signup", "--remove"))
+        self.assertEqual(self.links("w1"), (["core"], ["core/login"]))
+
+    def test_linking_a_feature_links_its_epic_and_twice_changes_nothing(self) -> None:
+        self.new_ws("w1")
+        self.ok("link", "-w", "w1", "--feature", "core/signup")
+        self.assertEqual(self.links("w1"), (["core"], ["core/signup"]))
+        before = self.registry.read_text()
+        self.assertIn("nothing changed", self.ok("link", "-w", "w1", "--epic", "core"))
+        self.assertEqual(self.registry.read_text(), before)
+
+    def test_removing_an_epic_removes_its_features(self) -> None:
+        self.new_ws("w1", None, "--epic", "docs", "--feature", "core/login")
+        self.ok("link", "-w", "w1", "--epic", "core", "--remove")
+        self.assertEqual(self.links("w1"), (["docs"], []))
+
+    def test_removing_a_link_the_row_does_not_hold_is_refused(self) -> None:
+        self.new_ws("w1", None, "--epic", "core")
+        self.assertIn("w1 isn't linked to core/signup",
+                      self.fails("link", "-w", "w1", "--feature", "core/signup", "--remove"))
+
+    def test_new_refuses_an_unknown_epic_and_registers_nothing(self) -> None:  # C3
+        code, out, err = self.ws("new", "w2", "--title", "t", "--summary", "s", "--epic", "nope")
+        self.assertNotEqual(code, 0)
+        self.assertIn("'nope'", err)
+        rows = json.loads(self.registry.read_text())["workstreams"]
+        self.assertNotIn("w2", [w["id"] for w in rows])
+        self.assertFalse((self.ws_dir / "w2").exists())
+
+    def test_unknown_or_misplaced_refs_are_refused(self) -> None:
+        self.new_ws("w1")
+        before = self.registry.read_text()
+        for argv, said in ((["--feature", "core/nope"], "no feature 'nope'"),
+                           (["--feature", "nope/x"], "no epic 'nope'"),
+                           (["--epic", "core/login"], "is a feature, not an epic"),
+                           (["--feature", "core"], "is an epic, not a feature"),
+                           (["--epic", "Bad!"], "not an epic or epic/feature ref"),
+                           ([], "name at least one --epic or --feature")):
+            with self.subTest(argv=argv):
+                self.assertIn(said, self.fails("link", "-w", "w1", *argv))
+        self.assertEqual(self.registry.read_text(), before)
+
+    def test_required_refuses_new_without_an_epic(self) -> None:  # C4
+        self.require()
+        code, out, err = self.ws("new", "w3", "--title", "t", "--summary", "s")
+        self.assertNotEqual(code, 0)
+        self.assertIn("pass --epic", err)
+        self.assertFalse((self.ws_dir / "w3").exists())
+        self.assertNotIn("w3", self.registry.read_text())
+
+    def test_required_is_met_by_an_epic_or_a_feature(self) -> None:
+        self.require()
+        self.new_ws("w3", None, "--epic", "core")
+        self.new_ws("w4", None, "--feature", "core/login")
+        self.assertIn("OK: 2 workstream(s)", self.ok("validate"))
+
+    def test_required_reports_an_older_row_with_no_epics(self) -> None:  # C5
+        self.new_ws("old")
+        data = json.loads(self.registry.read_text())
+        for key in ("epics", "features"):
+            data["workstreams"][0].pop(key)  # as rows written before links existed
+        fsutil.write_json(self.registry, data)
+        self.assertIn("OK: 1 workstream(s)", self.ok("validate"))
+        self.require()
+        out = self.fails("validate")
+        self.assertIn("old: links to no epic", out)
+        self.assertIn("`ws link -w old --epic <epic>`", out)
+        self.assertIn("old: links to no epic", self.fails("validate", "-w", "old"))
+        self.ok("link", "-w", "old", "--epic", "core")
+        self.assertIn("OK: 1 workstream(s)", self.ok("validate"))
+
+    def test_required_keeps_the_last_epic(self) -> None:
+        self.new_ws("w1", None, "--epic", "core")
+        self.require()
+        self.assertIn("must keep an epic", self.fails("link", "-w", "w1", "--epic", "core",
+                                                      "--remove"))
+        self.assertEqual(self.links("w1"), (["core"], []))
+
+    def test_required_reconcile_still_registers_then_validate_names_it(self) -> None:  # C6
+        self.require()
+        folder = self.ws_dir / "found"
+        folder.mkdir()
+        tasks.save(folder / "tasks_list.json", tasks.new_envelope("x"))
+        self.assertIn("registered found", self.ok("reconcile"))
+        self.assertEqual(self.links("found"), ([], []))
+        out = self.fails("validate")
+        self.assertIn("found: links to no epic", out)
+        self.assertIn("`ws link -w found --epic <epic>`", out)
+
+    def test_without_the_section_new_needs_no_epic(self) -> None:  # C7
+        config = (self.root / ".workstream" / "config.toml").read_text()
+        self.assertNotIn("\n[epics]", config)
+        code, out, err = self.ws("new", "w5", "--title", "t", "--summary", "s", "--base", "abc")
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("linked", out)
+        self.assertEqual(self.links("w5"), ([], []))
+        for path in (self.ws_dir / "w5").glob("*.md"):
+            path.write_text(f"# {path.name}\n")
+        self.assertIn("OK: 1 workstream(s), no integrity problems", self.ok("validate"))
+
+    def test_validate_reports_links_that_no_longer_resolve(self) -> None:
+        self.new_ws("w1", None, "--feature", "core/login")
+        data = json.loads(self.registry.read_text())
+        data["workstreams"][0].update(epics=["gone"], features=["core/login", "core/gone"])
+        fsutil.write_json(self.registry, data)
+        out = self.fails("validate")
+        self.assertIn("w1: epics: no epic 'gone'", out)
+        self.assertIn("w1: features: epic 'core' has no feature 'gone'", out)
+        self.assertIn("w1: links to feature core/login but not to its epic core", out)
+        data["workstreams"][0].update(epics="core", features=[])
+        fsutil.write_json(self.registry, data)
+        self.assertIn("w1: epics must be a list of refs", self.fails("validate"))
+
+
 if __name__ == "__main__":
     unittest.main()

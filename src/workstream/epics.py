@@ -16,7 +16,8 @@ its status lives (front matter in the spec would drift, because people edit spec
     <epics dir>/<epic>/<feature>.md   each feature's spec
 
 A feature's ref is `<epic>/<feature>`. Ids follow the workstream id rule. No worker branch
-writes any of this, and only `ws close` marks a feature done.
+writes any of this, and only `ws close` marks a feature done. Which workstreams implement what
+lives on their registry rows (`epics`, `features`), never here.
 """
 
 from __future__ import annotations
@@ -112,6 +113,20 @@ def find(data: dict, ref: str) -> tuple[dict, dict | None]:
         raise WsError(f"epic {epic_id!r} has no feature {feature_id!r} "
                       f"(see `ws epic show {epic_id}`)")
     return epic, feature
+
+
+def check_ref(data: dict, ref: str, *, feature: bool) -> None:
+    """A WsError unless `ref` names an existing epic (feature=False) or feature (feature=True)."""
+    epic_id, feature_id = parse_ref(ref)
+    if feature and feature_id is None:
+        raise WsError(f"{ref!r} is an epic, not a feature: a feature ref is <epic>/<feature>")
+    if not feature and feature_id is not None:
+        raise WsError(f"{ref!r} is a feature, not an epic")
+    find(data, ref)
+
+
+def epic_of(feature_ref: str) -> str:
+    return feature_ref.split("/", 1)[0]
 
 
 def spec_path(project: Project, epic_id: str, feature_id: str | None = None) -> Path:
