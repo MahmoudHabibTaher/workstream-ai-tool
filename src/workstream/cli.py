@@ -248,9 +248,19 @@ def cmd_validate(args: argparse.Namespace) -> int:
                          f"OK: {count} workstream(s), no integrity problems")
 
 
-def _epic_line(row: dict, ref: str, width: int, linked: list[str]) -> str:
+def _epic_line(row: dict, ref: str, width: int, linked: list[str], shown: str) -> str:
     tail = f"  [{', '.join(linked)}]" if linked else ""
-    return f"{ref:<{width}}  {row['status']:<8}  {row['title']}{tail}"
+    return f"{ref:<{width}}  {shown:<8}  {row['title']}{tail}"
+
+
+def _shown(row: dict, status: str) -> str:
+    """The shown status, with the stored one when they differ."""
+    return status if status == row["status"] else f"{status}; stored {row['status']}"
+
+
+def _implemented_lines(rows: list[dict], ref: str) -> list[str]:
+    return [f"Implemented by {w['id']} ({w['closed'].get('commit') or 'no commit'})"
+            for w in epics.implemented_by(rows, ref)]
 
 
 def cmd_epic(args: argparse.Namespace) -> int:
@@ -272,37 +282,47 @@ def cmd_epic(args: argparse.Namespace) -> int:
             print(f"warning: {project.rel(path)} still has {len(slots)} template placeholder(s);"
                   " `ws validate` fails until they are filled")
         return 0
+    shown = epics.derived(data, rows)
     if args.action == "show":
         epic, feature = epics.find(data, args.ref)
         row = feature or epic
         feature_id = feature["id"] if feature else None
-        print(f"{args.ref}: {row['title']} ({row['status']})")
+        ref = f"{epic['id']}/{feature_id}" if feature_id else epic["id"]
+        print(f"{args.ref}: {row['title']} ({_shown(row, shown[ref])})")
         print(f"  {row['summary']}")
         print(f"  spec: {project.rel(epics.spec_path(project, epic['id'], feature_id))}")
         linked = epics.linked(rows, epic["id"], feature_id)
         print(f"  workstreams: {', '.join(linked) if linked else '(none)'}")
-        if feature is None:
+        if feature is not None:
+            for line in _implemented_lines(rows, ref):
+                print(f"  {line}")
+        else:
             print("  features:" if epic["features"] else "  features: (none)")
             width = max((len(f["id"]) for f in epic["features"]), default=0)
             for f in epic["features"]:
+                f_ref = f"{epic['id']}/{f['id']}"
                 print("    " + _epic_line(f, f["id"], width,
-                                          epics.linked(rows, epic["id"], f["id"])))
+                                          epics.linked(rows, epic["id"], f["id"]), shown[f_ref]))
+                for line in _implemented_lines(rows, f_ref):
+                    print(f"      {line}")
         return 0
+    # Done and dropped by shown status: an epic whose features all settled is done.
+    hidden = ("done", "dropped")
     lines = []
     for epic in data["epics"]:
         features = [f for f in epic["features"]
-                    if args.all or f["status"] in epics.OPEN_STATUSES]
-        if args.all or epic["status"] in epics.OPEN_STATUSES or features:
-            lines.append((epic, epic["id"], epics.linked(rows, epic["id"])))
-            lines += [(f, f"  {epic['id']}/{f['id']}", epics.linked(rows, epic["id"], f["id"]))
-                      for f in features]
+                    if args.all or shown[f"{epic['id']}/{f['id']}"] not in hidden]
+        if args.all or shown[epic["id"]] not in hidden or features:
+            lines.append((epic, epic["id"], epics.linked(rows, epic["id"]), shown[epic["id"]]))
+            lines += [(f, f"  {epic['id']}/{f['id']}", epics.linked(rows, epic["id"], f["id"]),
+                       shown[f"{epic['id']}/{f['id']}"]) for f in features]
     if not lines:
         print("(no matching epics; `ws epic list --all` includes done and dropped ones, "
               "`ws epic new` makes one)")
         return 0
-    width = max(len(ref) for _, ref, _ in lines)
-    for row, ref, linked in lines:
-        print(_epic_line(row, ref, width, linked))
+    width = max(len(ref) for _, ref, _, _ in lines)
+    for row, ref, linked, status in lines:
+        print(_epic_line(row, ref, width, linked, status))
     return 0
 
 
@@ -320,11 +340,15 @@ def cmd_reconcile(args: argparse.Namespace) -> int:
 def cmd_close(args: argparse.Namespace) -> int:
     project = _project(args)
     ws_id = _resolve_ws(project, args)["id"]
-    plan = registry.close_plan(project, ws_id, allow_deferred=args.allow_deferred)
+    settle_args = {"done": args.done or [], "leave_open": args.leave_open or []}
+    plan = registry.close_plan(project, ws_id, allow_deferred=args.allow_deferred, **settle_args)
     destructive = args.prune or args.purge
     removes = ("the whole folder" if args.purge
                else "the queue and handoff" if args.prune else "nothing")
     print(f"{ws_id}: {plan['tasks']} task(s), closing removes {removes}")
+    if plan["features"] is not None:
+        print(f"  features done: {', '.join(plan['features']['done']) or '(none)'}; "
+              f"left open: {', '.join(plan['features']['leftOpen']) or '(none)'}")
     ws = registry.find(registry.load(project), ws_id)
     queue = project.tasks_path(ws)
     rows = tasks.load(queue, project.config)["tasks"] if queue.exists() else []
@@ -338,7 +362,7 @@ def cmd_close(args: argparse.Namespace) -> int:
     if ws.get("tier") == tasks.RELEASING_TIER:
         _print_release(project, tasks.load(project.tasks_path(ws), project.config)["tasks"])
     registry.close(project, ws_id, allow_deferred=args.allow_deferred, prune=args.prune,
-                   purge=args.purge)
+                   purge=args.purge, **settle_args)
     print(f"{ws_id}: closed; commit the change")
     return 0
 
@@ -1350,8 +1374,9 @@ def build_parser() -> argparse.ArgumentParser:
     q = actions.add_parser("show", parents=[common], help="one epic or feature")
     q.add_argument("ref", help="an epic id, or <epic>/<feature>")
     q = actions.add_parser("status", parents=[common],
-                           help="set a stored status; done is for an epic with no features, "
-                                "and ws close sets it on a feature")
+                           help="set a stored status; done is for an epic with no features "
+                                "and no open workstream, and only ws close sets or changes it "
+                                "on a feature")
     q.add_argument("ref", help="an epic id, or <epic>/<feature>")
     q.add_argument("status", choices=epics.STATUS_VALUES)
 
@@ -1362,6 +1387,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--allow-deferred", action="store_true")
     p.add_argument("--prune", action="store_true", help="also remove the queue and the handoff")
     p.add_argument("--purge", action="store_true", help="also remove the whole folder")
+    p.add_argument("--done", action="append", metavar="EPIC/FEATURE",
+                   help="a linked feature this workstream implemented: marks it done; "
+                        "repeatable")
+    p.add_argument("--leave-open", action="append", metavar="EPIC/FEATURE",
+                   help="a linked feature this workstream didn't finish: its status stays; "
+                        "repeatable")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("-y", "--yes", action="store_true")
 

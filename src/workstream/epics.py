@@ -172,21 +172,79 @@ def create(project: Project, ref: str, title: str, summary: str) -> tuple[dict, 
 
 
 def set_status(project: Project, ref: str, status: str) -> dict:
-    """Set a stored status by hand. `done` is close's to set on a feature, and an epic with
-    features follows them, so it takes `done` only while it has none."""
+    """Set a stored status by hand. `done` is close's to set on a feature, and only close moves
+    one away from done (D009), so a close record never names a feature that isn't done. An
+    epic with features follows them, so it takes `done` only while it has none, and not while
+    a workstream linked to it is open."""
     if status not in STATUS_VALUES:
         raise WsError(f"status must be one of {', '.join(STATUS_VALUES)}")
     data = load(project)
     epic, feature = find(data, ref)
+    if feature is not None and feature.get("status") == "done":
+        raise Refused(f"{ref} is done, and only ws close changes a done feature; it stays done")
     if status == "done" and feature is not None:
         raise Refused(f"{ref}: {ONLY_CLOSE}, when a workstream that implements it closes")
     if status == "done" and epic["features"]:
         raise Refused(f"{ref}: an epic with features is done when they are; only an epic "
                       "with none is marked done by hand")
+    if status == "done":
+        still_open = linked(_open_rows(registry.load(project)["workstreams"]), epic["id"])
+        if still_open:
+            raise Refused(f"{ref}: linked workstream(s) still open: {', '.join(still_open)}; "
+                          "close them first")
     row = feature or epic
     row["status"] = status
     save(project, data)
     return row
+
+
+def _open_rows(rows: list[dict]) -> list[dict]:
+    return [w for w in rows if w.get("status") in registry.OPEN_STATUSES]
+
+
+def derived(index: dict, rows: list[dict]) -> dict[str, str]:
+    """The shown status of every epic and feature, by ref (`epic`, `epic/feature`).
+
+    A feature is `active` while a linked workstream is open, else its stored status. An epic
+    is `dropped` if stored so; else `active` if a feature is active or a workstream linked to
+    it is open; else `done` if it has features, all done or dropped and at least one done;
+    else its stored status. Nothing stored changes."""
+    open_rows = _open_rows(rows)
+    shown: dict[str, str] = {}
+    for epic in index["epics"]:
+        feature_status = []
+        for f in epic["features"]:
+            status = "active" if linked(open_rows, epic["id"], f["id"]) else f.get("status")
+            shown[f"{epic['id']}/{f['id']}"] = status
+            feature_status.append(status)
+        if epic.get("status") == "dropped":
+            status = "dropped"
+        elif "active" in feature_status or linked(open_rows, epic["id"]):
+            status = "active"
+        elif (feature_status and "done" in feature_status
+              and all(s in ("done", "dropped") for s in feature_status)):
+            status = "done"
+        else:
+            status = epic.get("status")
+        shown[epic["id"]] = status
+    return shown
+
+
+def implemented_by(rows: list[dict], ref: str) -> list[dict]:
+    """The closed workstream rows whose close record lists this feature as done."""
+    return [w for w in rows
+            if ref in (((w.get("closed") or {}).get("features") or {}).get("done") or [])]
+
+
+def mark_done(project: Project, refs: list[str]) -> None:
+    """Set these features' stored status to done. Only `registry.close` calls this."""
+    if not refs:
+        return
+    data = load(project)
+    for ref in refs:
+        _, feature = find(data, ref)
+        feature["status"] = "done"
+    save(project, data)
 
 
 def linked(rows: list[dict], epic_id: str, feature_id: str | None = None) -> list[str]:
