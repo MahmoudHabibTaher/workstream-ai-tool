@@ -1085,13 +1085,61 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-08T12:42:59Z",
       "baseCommit": "a2171648c871ee844b28ffcc97e2c35ab7b09867",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-08T12:54:39Z",
+      "commit": "1bd6e7bfcd0e83b1583a4b063e9b141dba2174c1",
+      "verification": {
+        "tree": "dac6a75a0e09a50ee9be3bbfa1b83986ac299107",
+        "at": "2026-12-08T12:54:22Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_registry.RecordTests.test_c1_record_marks_a_feature_linked_after_close_done"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_registry.RecordTests.test_c2_record_leave_open_merges_into_the_existing_close_record"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_registry.RecordTests.test_c3_an_unnamed_linked_feature_refuses_record_and_the_dry_run"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_registry.RecordTests.test_c4_record_on_an_open_workstream_is_refused"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_registry.RecordTests.test_c5_a_feature_already_in_the_close_record_is_refused"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

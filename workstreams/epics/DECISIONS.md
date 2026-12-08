@@ -196,3 +196,15 @@ Under required, `ws new demo` in `build_repo` is refused without a link, and an 
 ## D037 (2026-12-08, EP-08): The check reads the row's `epics`, not `features`
 
 A feature link records its epic in `epics` (D013), so a planner that links `basics/<feature>` also passes. The sample epic has no features. Rejected: requiring an explicit `--epic`. **Closed.**
+
+## D038 (2026-12-08, EP-11): --record with nothing left to settle is refused
+
+A done row whose every linked feature is already in `closed.features`, run with `--record` and no `--done`/`--leave-open`, exits non-zero with "nothing to record" rather than succeeding as a no-op, so a mistyped workstream id or a forgotten `ws link` shows up. Rejected: exiting 0 and writing nothing. **Closed.**
+
+## D039 (2026-12-08, EP-11): --record refuses --prune, --purge and --allow-deferred, and a done row with no `closed` object
+
+D026 says --record changes nothing on the row but the close record, so the folder flags are refused rather than ignored, and --allow-deferred (a queue check --record doesn't make) is refused too. A done row without `closed` would need an invented `closed.commit` to stay schema-valid, so it is refused; every done row in this repo's registry has one. Rejected: ignoring the flags silently, and creating a `closed` object for such a row. **Closed.**
+
+## D040 (2026-12-08, EP-11): --record skips the texts-to-apply warnings and the release notes plain close prints
+
+Those belong to the close itself, which already happened. Rejected: printing them again on every --record. **Closed.**

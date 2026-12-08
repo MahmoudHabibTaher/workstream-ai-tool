@@ -6,6 +6,10 @@ Created 2026-12-08 from `main` at `59c9db5`.
 
 ---
 
+## 2026-12-08: EP-11: ws close --record for closed workstreams
+
+Merged as `1bd6e7bfcd`. Verified: test pass. [Evidence](evidence/EP-11.md).
+
 ## 2026-12-08: EP-06: Rules in the brief, spec refs in plans
 
 Merged as `66f76f3657`. Verified: test pass. [Evidence](evidence/EP-06.md).
