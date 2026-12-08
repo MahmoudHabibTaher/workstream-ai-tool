@@ -1044,7 +1044,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/ep-08",
       "blockedBy": [
         "EP-02"
       ],
@@ -1055,10 +1055,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-08T09:33:01Z",
+      "baseCommit": "570898f896fb1a7dd71dacc335968ada00ff794a",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
