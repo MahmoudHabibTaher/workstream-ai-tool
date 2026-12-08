@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from fnmatch import fnmatch
 
-from workstream import evidence, gitutil, tasks, verify
+from workstream import epics, evidence, gitutil, tasks, verify
 from workstream.config import Config
 from workstream.project import Project
 
@@ -51,16 +51,23 @@ def landed_paths(project: Project, rev: str) -> tuple[list[str], str]:
 
 
 def tracking_violations(paths: list[str], registry_rel: str, folders: list[str],
-                        own_evidence: str) -> list[str]:
-    """Paths a worker may not write: the registry and any workstream's tracking files. Its own
-    evidence file is the one exception, and the only way a worker reports anything."""
+                        own_evidence: str, epics_rel: str = "") -> list[str]:
+    """Paths a worker may not write: the registry, any workstream's tracking files and, given
+    `epics_rel`, the epics folder. Its own evidence file is the one exception, and the only way a
+    worker reports anything."""
+    guarded = [*folders, *([epics_rel] if epics_rel else [])]
     bad = []
     for path in paths:
         if path == own_evidence:
             continue
-        if path == registry_rel or any(path.startswith(folder + "/") for folder in folders):
+        if path == registry_rel or any(path.startswith(folder + "/") for folder in guarded):
             bad.append(path)
     return bad
+
+
+def epics_rel(project: Project) -> str:
+    """The epics folder as a path from the root, as the tracking gates compare it."""
+    return project.rel(epics.folder(project))
 
 
 def out_of_scope(paths: list[str], files: list[str], docs: list[str],
@@ -156,7 +163,8 @@ def settle_gates(project: Project, ws: dict, task: dict, rev: str, *, text: str 
         out.append(gate("the branch has commits", ahead, f"{rev} adds nothing"))
         paths, note = changed_paths(project, rev), ""
     own = project.rel(evidence.path_for(project, ws, task["id"]))
-    bad = tracking_violations(paths, project.rel(project.registry_path), folders, own)
+    bad = tracking_violations(paths, project.rel(project.registry_path), folders, own,
+                              epics_rel(project))
     out.append(gate("the branch leaves tracking files alone", not bad,
                     _noted(", ".join(bad[:8]), note)))
     extra = out_of_scope(paths, task.get("files", []), task.get("docs", []), own)
@@ -181,7 +189,8 @@ def ready_gates(project: Project, ws: dict, task: dict, folders: list[str]) -> l
     dirty = gitutil.run(project.root, "status", "--porcelain").stdout.splitlines()
     out.append(gate("everything is committed", not dirty, ", ".join(d[3:] for d in dirty[:8])))
     paths = changed_paths(project, "HEAD") + [d[3:] for d in dirty]
-    bad = tracking_violations(paths, project.rel(project.registry_path), folders, own)
+    bad = tracking_violations(paths, project.rel(project.registry_path), folders, own,
+                              epics_rel(project))
     out.append(gate("tracking files are untouched", not bad, ", ".join(sorted(set(bad))[:8])))
     extra = out_of_scope(sorted(set(paths)), task.get("files", []), task.get("docs", []), own)
     out.append(_scope_gate(task, extra, project.config))

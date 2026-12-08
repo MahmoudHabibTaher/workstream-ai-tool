@@ -14,7 +14,7 @@ import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from workstream import baseline, graph, registry, tasks
+from workstream import baseline, epics, graph, registry, tasks
 from workstream.config import Config
 from workstream.errors import WsError
 from workstream.fsutil import sha256
@@ -96,9 +96,11 @@ def parse_status_paths(porcelain: str) -> list[str]:
 
 
 def tracking_paths(project: Project, rows: list[dict]) -> list[str]:
-    """What counts as tracking state: the registry, and each workstream's folder."""
+    """What counts as tracking state: the registry, each workstream's folder, and the epics
+    folder, which `ws epic` and `ws close` write."""
     paths = [project.rel(project.registry_path)]
     paths += [project.rel(project.folder(w)) for w in rows if w.get("id")]
+    paths.append(project.rel(epics.folder(project)))
     return paths
 
 

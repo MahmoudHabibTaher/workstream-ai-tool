@@ -235,3 +235,35 @@ class TaskSchemaTests(SettleTestCase):
         self.assertIn("may be changed", row)
         row = next(line for line in out.splitlines() if line.startswith("| `files` |"))
         self.assertIn("not here or in `docs` warns", row)
+
+
+class EpicsTrackingTests(SettleTestCase):
+    """The epics folder is tracking state: no worker branch writes the index or a spec."""
+
+    def test_c1_a_branch_changing_a_spec_stops_settle_naming_it(self) -> None:
+        (self.root / "epics" / "core").mkdir(parents=True)
+        (self.root / "epics" / "core" / "login.md").write_text("# Login\n")
+        self.commit_all("a spec")
+        self.arrange(self.t("T1"))
+        self.work(files={"T1.txt": "x\n", "epics/core/login.md": "# Login, done\n"})
+        out = self.fails("settle", "T1")
+        self.assertIn("FAIL the branch leaves tracking files alone: epics/core/login.md", out)
+        self.assertEqual(self.by_id("T1")["status"], "in-progress")
+
+    def test_a_worker_sees_it_before_reporting(self) -> None:
+        self.arrange(self.t("T1"))
+        where = self.work(files={"T1.txt": "x\n", "epics/epics.json": "{}\n"})
+        code, out, err = self.ws_at(where, "evidence", "check", "T1", "-w", "alpha")
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("tracking files are untouched", out + err)
+        self.assertIn("epics/epics.json", out + err)
+
+    def test_the_configured_folder_is_the_one_guarded(self) -> None:
+        paths = ["specs/epics/epics.json", "epics/epics.json", "specs/epicsx.md"]
+        self.assertEqual(gates.tracking_violations(paths, "workstreams/workstreams.json", [],
+                                                   "", "specs/epics"),
+                         ["specs/epics/epics.json"])
+        self.assertEqual(gates.tracking_violations(paths, "workstreams/workstreams.json", [], ""),
+                         [])
+        self.append_config('[epics]\ndir = "specs/epics/"\n')
+        self.assertEqual(gates.epics_rel(self.project()), "specs/epics")
