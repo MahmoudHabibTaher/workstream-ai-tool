@@ -13,7 +13,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from workstream import act, adapt, adopt, audit, baseline, brief, decisions, doctor, evidence, gates, graph
+from workstream import act, adapt, adopt, audit, baseline, brief, decisions, doctor, epics, evidence, gates, graph
 from workstream import gitutil, handoff, hook, importer, launch, plan, protocol, registry, review, settle, snapshot, tasks, verify
 from workstream import usage, worktree
 from workstream import __version__
@@ -232,6 +232,64 @@ def cmd_validate(args: argparse.Namespace) -> int:
     errors, warnings, count = registry.validate_all(project)
     return _print_report(errors, registry.collapse_missing_files(warnings),
                          f"OK: {count} workstream(s), no integrity problems")
+
+
+def _epic_line(row: dict, ref: str, width: int, linked: list[str]) -> str:
+    tail = f"  [{', '.join(linked)}]" if linked else ""
+    return f"{ref:<{width}}  {row['status']:<8}  {row['title']}{tail}"
+
+
+def cmd_epic(args: argparse.Namespace) -> int:
+    project = _project(args)
+    if args.action == "new":
+        row, path = epics.create(project, args.ref, args.title, args.summary)
+        print(f"created {project.rel(path)} and indexed {args.ref!r} as {row['status']}")
+        print(f"next: fill in {path.name}, then `ws epic status {args.ref} planned`")
+        return 0
+    data = epics.load(project)
+    rows = registry.load(project)["workstreams"]
+    if args.action == "status":
+        row = epics.set_status(project, args.ref, args.status)
+        print(f"{args.ref}: status={row['status']}")
+        epic_id, feature_id = epics.parse_ref(args.ref)
+        path = epics.spec_path(project, epic_id, feature_id)
+        slots = epics.placeholders(path.read_text()) if path.is_file() else []
+        if slots and row["status"] in epics.FILLED_STATUSES:
+            print(f"warning: {project.rel(path)} still has {len(slots)} template placeholder(s);"
+                  " `ws validate` fails until they are filled")
+        return 0
+    if args.action == "show":
+        epic, feature = epics.find(data, args.ref)
+        row = feature or epic
+        feature_id = feature["id"] if feature else None
+        print(f"{args.ref}: {row['title']} ({row['status']})")
+        print(f"  {row['summary']}")
+        print(f"  spec: {project.rel(epics.spec_path(project, epic['id'], feature_id))}")
+        linked = epics.linked(rows, epic["id"], feature_id)
+        print(f"  workstreams: {', '.join(linked) if linked else '(none)'}")
+        if feature is None:
+            print("  features:" if epic["features"] else "  features: (none)")
+            width = max((len(f["id"]) for f in epic["features"]), default=0)
+            for f in epic["features"]:
+                print("    " + _epic_line(f, f["id"], width,
+                                          epics.linked(rows, epic["id"], f["id"])))
+        return 0
+    lines = []
+    for epic in data["epics"]:
+        features = [f for f in epic["features"]
+                    if args.all or f["status"] in epics.OPEN_STATUSES]
+        if args.all or epic["status"] in epics.OPEN_STATUSES or features:
+            lines.append((epic, epic["id"], epics.linked(rows, epic["id"])))
+            lines += [(f, f"  {epic['id']}/{f['id']}", epics.linked(rows, epic["id"], f["id"]))
+                      for f in features]
+    if not lines:
+        print("(no matching epics; `ws epic list --all` includes done and dropped ones, "
+              "`ws epic new` makes one)")
+        return 0
+    width = max(len(ref) for _, ref, _ in lines)
+    for row, ref, linked in lines:
+        print(_epic_line(row, ref, width, linked))
+    return 0
 
 
 def cmd_reconcile(args: argparse.Namespace) -> int:
@@ -1253,6 +1311,25 @@ def build_parser() -> argparse.ArgumentParser:
 
     command("sync", cmd_sync, "refresh registry progress from every queue")
     command("validate", cmd_validate, "integrity check; -w for one workstream, else everything")
+    p = command("epic", cmd_epic, "project-level specs: epics, and the features under them")
+    actions = p.add_subparsers(dest="action", required=True)
+    q = actions.add_parser("new", parents=[common],
+                           help="scaffold <epic>/EPIC.md or <epic>/<feature>.md and index it "
+                                "as proposed")
+    q.add_argument("ref", help="an epic id, or <epic>/<feature>")
+    q.add_argument("--title", required=True)
+    q.add_argument("--summary", required=True, help="one or two sentences: the outcome")
+    q = actions.add_parser("list", parents=[common], help="the tree with status and linked "
+                                                         "workstreams")
+    q.add_argument("--all", action="store_true", help="include done and dropped")
+    q = actions.add_parser("show", parents=[common], help="one epic or feature")
+    q.add_argument("ref", help="an epic id, or <epic>/<feature>")
+    q = actions.add_parser("status", parents=[common],
+                           help="set a stored status; done is for an epic with no features, "
+                                "and ws close sets it on a feature")
+    q.add_argument("ref", help="an epic id, or <epic>/<feature>")
+    q.add_argument("status", choices=epics.STATUS_VALUES)
+
     command("reconcile", cmd_reconcile, "registry against the tree: registers unknown queues, "
                                         "reports every other difference (exit 1 if any)")
 

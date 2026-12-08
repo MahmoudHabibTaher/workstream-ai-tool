@@ -124,6 +124,19 @@ class GatesSectionTests(AdoptCase):
         self.assertEqual((self.config().scope_gate, self.config().verify_gate), ("warn", "warn"))
 
 
+class EpicsSectionTests(AdoptCase):
+    def test_c9_init_writes_epics_commented_out_and_validate_passes(self) -> None:
+        self.init("--no-run")
+        text = self.config_text()
+        self.assertIn('# [epics]\n#   dir = "epics"\n#   required = true\n', text)
+        self.assertNotIn("\n[epics]", text)
+        self.assertEqual((self.config().epics_dir, self.config().epics_required),
+                         ("epics", False))
+        code, out = self.ws("validate")
+        self.assertEqual(code, 0, out)
+        self.assertIn("OK: 0 workstream(s), no integrity problems", out)
+
+
 class InactiveKeyTests(AdoptCase):
     def test_a_failing_test_is_a_comment_with_the_reason(self) -> None:
         self.cargo(test=101)
