@@ -80,6 +80,33 @@ class DecisionTests(HookCase):
         payload["tool_input"]["file_path"] = "workstreams/alpha/evidence/T1.md"
         self.assertIsNone(hook.decide(json.dumps(payload)))
 
+    def test_c2_an_edit_to_the_epics_index_is_denied_naming_ws_epic(self) -> None:
+        reason = self.denied("epics/epics.json")
+        self.assertIsNotNone(reason)
+        self.assertIn("`ws epic`", reason)
+        self.assertIn("`ws close`", reason)
+        code, _, err = self.run_hook(self.claude("epics/epics.json"))
+        self.assertEqual(code, 2)
+        self.assertIn("epics/epics.json: epics are written by `ws epic`", err)
+
+    def test_c3_an_edit_to_code_is_still_allowed(self) -> None:
+        self.assertIsNone(self.denied("src/app.py"))
+        self.assertEqual(self.run_hook(self.claude("src/app.py")), (0, "", ""))
+
+    def test_every_spec_under_the_epics_folder_is_denied(self) -> None:
+        for path in ("epics/core/EPIC.md", "epics/core/login.md", "epics/new.md"):
+            with self.subTest(path=path):
+                self.assertIn("spec text is edited on the integration branch",
+                              self.denied(path) or "")
+        for path in ("epics.json", "docs/epics/core/login.md", "epicsx/a.md"):
+            with self.subTest(path=path):
+                self.assertIsNone(self.denied(path))
+
+    def test_the_configured_epics_folder_is_the_one_denied(self) -> None:
+        self.append_config('[epics]\ndir = "specs/epics"\n')
+        self.assertIn("`ws epic`", self.denied("specs/epics/epics.json") or "")
+        self.assertIsNone(self.denied("epics/epics.json"))
+
     def test_any_folder_the_registry_knows_is_covered(self) -> None:
         self.ok("new", "mod", "--title", "M", "--summary", "s", "--under", "sub")
         self.assertTrue(self.denied("sub/workstreams/mod/PROGRESS.md"))

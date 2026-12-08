@@ -214,6 +214,28 @@ class GitFactsTests(RepoTestCase):
         )
         self.assertEqual(facts["dirtyTracking"], ["workstreams/alpha/PROGRESS.md"])
 
+    def test_c4_a_commit_on_integration_touching_epics_is_in_the_tracking_paths(self) -> None:
+        (self.root / "epics" / "core").mkdir(parents=True)
+        (self.root / "epics" / "core" / "login.md").write_text("# Login\n")
+        (self.root / "app.py").write_text("print()\n")
+        self.commit_all("a spec and some code")
+        self.assertEqual(self.git("rev-parse", "--abbrev-ref", "HEAD").strip(), "trunk")
+        paths = snapshot.tracking_paths(self.project(), [{"id": "alpha"}])
+        self.assertIn("epics", paths)
+        touched = self.git("diff", "--name-only", "HEAD~1", "HEAD", "--", *paths).split()
+        self.assertEqual(touched, ["epics/core/login.md"])
+
+    def test_an_uncommitted_epics_edit_is_dirty_tracking(self) -> None:
+        (self.root / "epics").mkdir()
+        (self.root / "epics" / "epics.json").write_text("{}\n")
+        self.assertEqual(self.facts()["dirtyTracking"], ["epics/"])
+
+    def test_the_configured_epics_folder_is_the_tracking_path(self) -> None:
+        self.append_config('[epics]\ndir = "specs/epics"\n')
+        paths = snapshot.tracking_paths(self.project(), [{"id": "alpha"}])
+        self.assertEqual(paths[-1], "specs/epics")
+        self.assertNotIn("epics", paths)
+
     def test_task_branches_follow_the_configured_pattern(self) -> None:
         self.edit_config('task = "task/{slug}"', 'task = "feature/{slug}"')
         self.git("branch", "task/al-three")
