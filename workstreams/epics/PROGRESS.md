@@ -6,6 +6,10 @@ Created 2026-12-08 from `main` at `59c9db5`.
 
 ---
 
+## 2026-12-08: EP-07: Protocol, skills, rule map and README
+
+Merged as `e65dd7d009`. Verified: test pass, audit pass. [Evidence](evidence/EP-07.md).
+
 ## 2026-12-08: EP-11: ws close --record for closed workstreams
 
 Merged as `1bd6e7bfcd`. Verified: test pass. [Evidence](evidence/EP-11.md).

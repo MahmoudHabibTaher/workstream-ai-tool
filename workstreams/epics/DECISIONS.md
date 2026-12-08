@@ -208,3 +208,11 @@ D026 says --record changes nothing on the row but the close record, so the folde
 ## D040 (2026-12-08, EP-11): --record skips the texts-to-apply warnings and the release notes plain close prints
 
 Those belong to the close itself, which already happened. Rejected: printing them again on every --record. **Closed.**
+
+## D041 (2026-12-08, EP-07): The protocol's epics.json row names "the CLI's `epic` commands" rather than `ws epic`
+
+`tests.test_protocol.test_every_command_they_mention_parses` parses every backticked `ws ...` in the protocol and skills, and `ws epic`, `ws epic new` and `ws epic status <ref> <status>` alone don't parse. The row keeps "only `ws close` marks a feature done". Rejected: a full `ws epic new <ref> --title ... --summary ...` in a table cell, which is long for the files table. **Closed.**
+
+## D042 (2026-12-08, EP-07): Acceptance 3's Copilot half is not met; the Copilot adapter stays uninstalled
+
+There is no `copilot` adapter (it is `copilot-cli`), and this repo's `.workstream/adapters.json` lists only `claude-code`, so `.github` holds only `workflows`. Installing `copilot-cli` would add six files and an `adapters.json` entry, a project setup change the plan didn't name, with Copilot evals out of scope. Rejected: installing it here to make the check pass. **Open.**
