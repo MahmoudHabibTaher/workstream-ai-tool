@@ -786,13 +786,59 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-09T08:57:21Z",
       "baseCommit": "db7769c38aa008d30906e88822d43c38a26ff8fe",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-09T09:51:14Z",
+      "commit": "886944e504c36a9f32c7c176306b12b2cfa00157",
+      "verification": {
+        "tree": "dd851a01affc16862e34a88d1d74e61fa6dfb04c",
+        "at": "2026-12-09T09:51:14Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          },
+          {
+            "key": "make test-vscode",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_vscode_files.EpicWritesMenuCaseTests.test_c1_a_feature_offers_only_its_rows_epic_writes"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_vscode_files.EpicWritesIntegrationCaseTests.test_c2_new_feature_runs_epic_new_and_shows_it_proposed"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_vscode_files.EpicWritesIntegrationCaseTests.test_c3_cancelling_any_box_or_pick_runs_nothing"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_vscode_files.EpicWritesIntegrationCaseTests.test_c4_a_stale_link_is_refused_and_head_stays"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

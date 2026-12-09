@@ -168,3 +168,17 @@ a JDK and the local IDE exist. Rejected: a second class-level Gradle run. **Clos
 
 The Epics tab (EV-08) and its writes are new features, so the minor version moves. Rejected:
 0.2.2, a patch bump for new features. **Closed.**
+
+## D031 (2026-12-09, EV-07): Choices and the pinned revisions come from the store's snapshot when the command opens
+
+The Epics view's nodes carry no revisions or offer lists. A write therefore takes both from the snapshot the store holds when its first box opens, from the same snapshot, so what is offered and what is pinned agree. A row that no longer offers the write says "isn't offered here". The confirm warns when the registry or epics hash has moved since then (`epicMoved`). The item's `epicact:` words come from the snapshot the tree was drawn from. Rejected: adding revisions and offers to `EpicNode` in logic/epics.ts, which is EV-06's file and would also be outside this task's files.
+
+`ui/vscode/src/views/epics.ts` sets the `epicact:<write>` words in the item contextValue; D024 added it to the task's files. **Closed.**
+
+## D032 (2026-12-09, EV-07): New Epic is on the Epics view's title (with a project open) and on a root item; New Feature on an epic item
+
+The snapshot carries no offer for epic-new (D012), so these key on the item kind and `workstreams.hasProject`. With several project roots, the title's New Epic first asks which root with a quick pick of the roots the CLI resolved. All five commands are in a new `5_epic` menu group, which menus.test.ts now names alongside the four existing groups. Rejected: putting them in `4_open`. **Closed.**
+
+## D033 (2026-12-09, EV-07): The integration cases C2 to C4 run through a unittest wrapper that builds and runs the whole VS Code suite once
+
+Case commands run unittest ids (D015), so `EpicWritesIntegrationCaseTests` runs `npm run build` and `runTest.js` once, then requires a `case C<n> ok` line, which suite.ts prints only after that case's asserts pass. It skips where node or VS Code isn't installed. This adds about 40s to `make test` on a machine with VS Code. Rejected: changing runTest.ts to run only the `epics` case, which isn't in this task's files. **Closed.**

@@ -6,6 +6,10 @@ Created 2026-12-09 from `main` at `4f22b82`.
 
 ---
 
+## 2026-12-09: EV-07: VS Code: epic writes
+
+Merged as `886944e504`. Verified: test pass, make test-vscode pass. [Evidence](evidence/EV-07.md).
+
 ## 2026-12-09: EV-09: JetBrains: epic writes
 
 Merged as `5119f7f206`. Verified: test pass, make test-jetbrains pass. [Evidence](evidence/EV-09.md).
