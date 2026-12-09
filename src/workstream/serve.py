@@ -34,7 +34,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from workstream import act, registry, review, snapshot, worktree
+from workstream import act, epics, registry, review, snapshot, worktree
 from workstream.errors import Refused, WsError
 from workstream.project import ASSETS_DIR, Project, open_project
 
@@ -207,6 +207,18 @@ def read_doc(project: Project, ws_id: str, name: str) -> dict:
     return {"name": name, "text": path.read_text() if path.is_file() else None}
 
 
+def read_spec(project: Project, ref: str) -> dict:
+    """An epic's or feature's spec by its ref, never by a path: the ref is parsed and must name
+    a row in the epics index before `epics.spec_path` builds the path to read."""
+    try:
+        epics.parse_ref(ref)
+    except WsError as e:
+        raise Rejected(400, str(e)) from None
+    epic, feature = epics.find(epics.load(project), ref)  # WsError: not found
+    path = epics.spec_path(project, epic["id"], feature["id"] if feature else None)
+    return {"ref": ref, "text": path.read_text() if path.is_file() else None}
+
+
 def read_budget(root: Path) -> dict:
     """`ws audit context`, in its own process: it redirects stdout while it measures, and that
     would swallow what other request threads print. It runs in the project, so -P keeps the
@@ -361,6 +373,8 @@ class Handler(BaseHTTPRequestHandler):
                 data = review.build_queue(project)
             elif name == "doc":
                 data = read_doc(project, _one(query, "w"), _one(query, "name"))
+            elif name == "spec":
+                data = read_spec(project, _one(query, "ref"))
             elif name == "budget":
                 data = read_budget(project.root)
             else:
@@ -403,6 +417,9 @@ class Handler(BaseHTTPRequestHandler):
             raise Rejected(401, "open the address ws serve printed")
         self._check_write()
         body = self._body()
+        if body.get("action") in act.EPIC_ACTIONS:
+            self._act_epic(body)
+            return
         for name in ("action", "workstream", "expectRegistry"):
             if not isinstance(body.get(name), str) or not body[name]:
                 raise Rejected(400, f"needs {name}")
@@ -415,6 +432,28 @@ class Handler(BaseHTTPRequestHandler):
                                task=body.get("task"), notes=body.get("notes"),
                                expect_registry=body["expectRegistry"],
                                expect_tasks=body.get("expectTasks"))
+        except Refused as e:
+            self._json(409, {"refused": str(e)})
+            return
+        self._json(200, {"line": line})
+
+    def _act_epic(self, body: dict) -> None:
+        """An epic write: `ref` and `expectEpics` are required (expectEpics is "" when there is
+        no epics index), the rest are text or absent; act.act_epic decides which apply."""
+        if not isinstance(body.get("ref"), str) or not body["ref"]:
+            raise Rejected(400, "needs ref")
+        if not isinstance(body.get("expectEpics"), str):
+            raise Rejected(400, "needs expectEpics")
+        for name in ("title", "summary", "status", "workstream", "expectRegistry"):
+            if not isinstance(body.get(name), (str, type(None))):
+                raise Rejected(400, f"{name} must be text")
+        try:
+            with self.server.act_lock:
+                line = act.act_epic(self.server.project(), body["action"], ref=body["ref"],
+                                    ws_id=body.get("workstream"), title=body.get("title"),
+                                    summary=body.get("summary"), status=body.get("status"),
+                                    expect_registry=body.get("expectRegistry"),
+                                    expect_epics=body["expectEpics"])
         except Refused as e:
             self._json(409, {"refused": str(e)})
             return
