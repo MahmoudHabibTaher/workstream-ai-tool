@@ -584,7 +584,7 @@
         "test",
         "make test-mod"
       ],
-      "branch": "",
+      "branch": "task/ev-05",
       "blockedBy": [
         "EV-02"
       ],
@@ -595,10 +595,10 @@
       "mode": "foreground",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-09T09:51:17Z",
+      "baseCommit": "4ab3e79951f5f0d184ccfbfc51f3393f1d5bb0b4",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
