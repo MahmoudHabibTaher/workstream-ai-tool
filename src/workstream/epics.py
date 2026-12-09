@@ -180,22 +180,44 @@ def set_status(project: Project, ref: str, status: str) -> dict:
         raise WsError(f"status must be one of {', '.join(STATUS_VALUES)}")
     data = load(project)
     epic, feature = find(data, ref)
-    if feature is not None and feature.get("status") == "done":
-        raise Refused(f"{ref} is done, and only ws close changes a done feature; it stays done")
-    if status == "done" and feature is not None:
-        raise Refused(f"{ref}: {ONLY_CLOSE}, when a workstream that implements it closes")
-    if status == "done" and epic["features"]:
-        raise Refused(f"{ref}: an epic with features is done when they are; only an epic "
-                      "with none is marked done by hand")
-    if status == "done":
-        still_open = linked(_open_rows(registry.load(project)["workstreams"]), epic["id"])
-        if still_open:
-            raise Refused(f"{ref}: linked workstream(s) still open: {', '.join(still_open)}; "
-                          "close them first")
+    # Only `done` reads the registry, so other statuses don't depend on it loading.
+    rows = registry.load(project)["workstreams"] if status == "done" else []
+    refusal = status_refusal(data, rows, ref, status)
+    if refusal:
+        raise Refused(refusal)
     row = feature or epic
     row["status"] = status
     save(project, data)
     return row
+
+
+def status_refusal(data: dict, rows: list[dict], ref: str, status: str) -> str | None:
+    """Why `set_status` would refuse to store `status` on `ref` now, or None if it would
+    accept it. `data` is the epics index and `rows` the registry's workstream rows; `ref` must
+    exist in `data`. The snapshot offers each status this accepts (T6 of epic_views)."""
+    epic, feature = find(data, ref)
+    if feature is not None and feature.get("status") == "done":
+        return f"{ref} is done, and only ws close changes a done feature; it stays done"
+    if status != "done":
+        return None
+    if feature is not None:
+        return f"{ref}: {ONLY_CLOSE}, when a workstream that implements it closes"
+    if epic["features"]:
+        return (f"{ref}: an epic with features is done when they are; only an epic "
+                "with none is marked done by hand")
+    still_open = linked(_open_rows(rows), epic["id"])
+    if still_open:
+        return (f"{ref}: linked workstream(s) still open: {', '.join(still_open)}; "
+                "close them first")
+    return None
+
+
+def status_choices(data: dict, rows: list[dict], ref: str) -> list[str]:
+    """The stored statuses `set_status` would accept on `ref` now, other than its current one."""
+    epic, feature = find(data, ref)
+    current = (feature or epic).get("status")
+    return [s for s in STATUS_VALUES
+            if s != current and status_refusal(data, rows, ref, s) is None]
 
 
 def _open_rows(rows: list[dict]) -> list[dict]:

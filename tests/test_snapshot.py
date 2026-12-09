@@ -490,6 +490,97 @@ class EpicsInTheSnapshotTests(WsTestCase):
         self.assert_valid(data)
 
 
+class EpicOffersInTheSnapshotTests(WsTestCase):
+    """EV-01: each epic and feature row says its spec, the statuses and links it offers, and
+    for a feature who implemented it."""
+
+    snap = EpicsInTheSnapshotTests.snap
+    assert_valid = EpicsInTheSnapshotTests.assert_valid
+    set_row = EpicsInTheSnapshotTests.set_row
+    core_login = EpicsInTheSnapshotTests.core_login
+
+    def row(self, data: dict, ref: str) -> dict:
+        epic_id, _, feature_id = ref.partition("/")
+        epic = next(e for e in data["epics"] if e["id"] == epic_id)
+        return next(f for f in epic["features"] if f["id"] == feature_id) if feature_id else epic
+
+    def test_ev01_c1_a_proposed_unlinked_feature_offers_planned_dropped_and_every_link(
+            self) -> None:
+        self.core_login()
+        self.new_ws("w1")
+        self.new_ws("w2", None, "--epic", "core")
+        self.set_row("w2", status="done")
+        data = self.snap()
+        login = self.row(data, "core/login")
+        self.assertEqual(login["storedStatus"], "proposed")
+        self.assertEqual(login["workstreams"], [])
+        self.assertEqual(login["statusChoices"], ["planned", "dropped"])
+        self.assertEqual(login["linkable"], ["w1", "w2"])
+        self.assertEqual(login["unlinkable"], [])
+        self.assertEqual(login["spec"], "epics/core/login.md")
+        self.assertEqual(login["implementedBy"], [])
+        self.assertTrue((self.root / login["spec"]).is_file())
+        self.assertEqual(data["snapshotVersion"], 1)
+        self.assert_valid(data)
+
+    def test_ev01_c2_a_feature_closed_as_done_offers_no_status_and_names_its_implementer(
+            self) -> None:
+        self.core_login()
+        self.new_ws("w1", None, "--feature", "core/login")
+        self.new_ws("w2")
+        self.set_row("w1", status="done",
+                     closed={"commit": "abc1234def", "pruned": False,
+                             "features": {"done": ["core/login"]}})
+        epics.mark_done(self.project(), ["core/login"])
+        data = self.snap()
+        login = self.row(data, "core/login")
+        self.assertEqual(login["storedStatus"], "done")
+        self.assertEqual(login["statusChoices"], [])
+        self.assertEqual(login["implementedBy"], [{"workstream": "w1", "commit": "abc1234def"}])
+        self.assertEqual(login["linkable"], ["w2"])
+        self.assertEqual(login["unlinkable"], ["w1"])
+        self.assert_valid(data)
+
+    def test_ev01_c3_an_epic_offers_done_only_with_no_features_and_no_open_link(self) -> None:
+        self.core_login()
+        self.ok("epic", "new", "solo", "--title", "Solo", "--summary", "s")
+        self.ok("epic", "new", "busy", "--title", "Busy", "--summary", "s")
+        self.new_ws("w1", None, "--epic", "busy")
+        self.set_row("w1", status="active")
+        data = self.snap()
+        core, solo, busy = (self.row(data, r) for r in ("core", "solo", "busy"))
+        self.assertEqual(core["statusChoices"], ["planned", "dropped"])
+        self.assertEqual(core["spec"], "epics/core/EPIC.md")
+        self.assertEqual(solo["statusChoices"], ["planned", "done", "dropped"])
+        self.assertEqual(solo["spec"], "epics/solo/EPIC.md")
+        self.assertTrue((self.root / solo["spec"]).is_file())
+        self.assertNotIn("done", busy["statusChoices"])
+        self.assertNotIn("implementedBy", core)
+        self.assert_valid(data)
+
+    def test_ev01_c4_under_required_a_rows_last_epic_is_not_unlinkable(self) -> None:
+        self.append_config("[epics]\nrequired = true")
+        self.core_login()
+        self.ok("epic", "new", "docs", "--title", "Docs", "--summary", "s")
+        self.new_ws("w1", None, "--epic", "core")
+        self.new_ws("w2", None, "--epic", "core", "--epic", "docs")
+        self.new_ws("w3", None, "--feature", "core/login")
+        data = self.snap()
+        core, login = self.row(data, "core"), self.row(data, "core/login")
+        self.assertEqual(core["workstreams"], ["w1", "w2", "w3"])
+        self.assertEqual(core["unlinkable"], ["w2"])
+        self.assertEqual(core["linkable"], [])
+        self.assertEqual(self.row(data, "docs")["unlinkable"], ["w2"])
+        # Unlinking a feature leaves the epic, so it is always offered.
+        self.assertEqual(login["unlinkable"], ["w3"])
+        self.assert_valid(data)
+
+    def test_ev01_without_required_every_linked_row_is_unlinkable(self) -> None:
+        self.core_login()
+        self.new_ws("w1", None, "--epic", "core")
+        self.assertEqual(self.row(self.snap(), "core")["unlinkable"], ["w1"])
+
+
 class DetailFactsTests(RepoTestCase):
     """What a detail view shows that the IDE must not work out: graph facts, scope, baseline."""
 

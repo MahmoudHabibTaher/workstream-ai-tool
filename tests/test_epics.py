@@ -190,6 +190,78 @@ class StatusTests(EpicCase):
         self.assertEqual(code, 2)
 
 
+class OffersMatchTheWritesTests(EpicCase):
+    """EV-01: ws epic status and ws link --remove accept exactly what the snapshot offers."""
+
+    def row(self, ref: str) -> dict:
+        data = json.loads(self.ok("snapshot", "--stale-hours", "100000"))
+        epic_id, _, feature_id = ref.partition("/")
+        epic = next(e for e in data["epics"] if e["id"] == epic_id)
+        return next(f for f in epic["features"] if f["id"] == feature_id) if feature_id else epic
+
+    def store(self, ref: str, status: str) -> None:
+        data = self.index()
+        epic_id, _, feature_id = ref.partition("/")
+        epic = next(e for e in data["epics"] if e["id"] == epic_id)
+        row = next(f for f in epic["features"] if f["id"] == feature_id) if feature_id else epic
+        row["status"] = status
+        self.index_path.write_text(json.dumps(data))
+
+    def test_ev01_c5_epic_status_accepts_exactly_the_offered_choices(self) -> None:
+        self.new("core")
+        self.new("core/login")
+        self.new("solo")
+        self.new("busy")
+        self.new_ws("w1", None, "--epic", "busy")
+        data = registry.load(self.project())
+        data["workstreams"][0]["status"] = "active"
+        registry.save(self.project(), data)
+        refs = ("core/login", "core", "solo", "busy")
+        offered_any = set()
+        for ref in refs:
+            for current in epics.STATUS_VALUES:
+                self.store(ref, current)
+                saved = self.index_path.read_bytes()
+                choices = self.row(ref)["statusChoices"]
+                self.assertNotIn(current, choices)
+                for status in epics.STATUS_VALUES:
+                    if status == current:
+                        continue
+                    with self.subTest(ref=ref, current=current, status=status):
+                        code, out, err = self.ws("epic", "status", ref, status)
+                        self.assertEqual(code == 0, status in choices, out + err)
+                        if status in choices:
+                            offered_any.add((ref, status))
+                    self.index_path.write_bytes(saved)
+        # The loop isn't vacuous: done is offered where set_status takes it, and only there.
+        self.assertIn(("solo", "done"), offered_any)
+        self.assertNotIn(("core", "done"), offered_any)
+        self.assertNotIn(("busy", "done"), offered_any)
+        self.assertNotIn(("core/login", "done"), offered_any)
+        self.assertIn(("core/login", "planned"), offered_any)
+
+    def test_ev01_c6_link_remove_accepts_exactly_the_offered_unlinks(self) -> None:
+        self.append_config("[epics]\nrequired = true")
+        self.new("core")
+        self.new("core/login")
+        self.new("docs")
+        self.new_ws("w1", None, "--epic", "core")
+        self.new_ws("w2", None, "--epic", "core", "--epic", "docs")
+        self.new_ws("w3", None, "--feature", "core/login")
+        saved = self.project().registry_path.read_bytes()
+        seen = {True: 0, False: 0}
+        for ref, flag in (("core", "--epic"), ("docs", "--epic"), ("core/login", "--feature")):
+            row = self.row(ref)
+            for ws_id in row["workstreams"]:
+                with self.subTest(ref=ref, ws=ws_id):
+                    code, out, err = self.ws("link", "-w", ws_id, flag, ref, "--remove")
+                    offered = ws_id in row["unlinkable"]
+                    self.assertEqual(code == 0, offered, out + err)
+                    seen[offered] += 1
+                self.project().registry_path.write_bytes(saved)
+        self.assertEqual(seen, {True: 3, False: 2})
+
+
 class DerivedTests(EpicCase):
     """Shown status comes from the stored one and the registry rows; nothing stored changes."""
 

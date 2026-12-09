@@ -552,7 +552,11 @@
         "status",
         "storedStatus",
         "workstreams",
-        "features"
+        "features",
+        "spec",
+        "statusChoices",
+        "linkable",
+        "unlinkable"
       ],
       "additionalProperties": false,
       "properties": {
@@ -582,6 +586,18 @@
           "items": {
             "$ref": "#/$defs/feature"
           }
+        },
+        "spec": {
+          "$ref": "#/$defs/spec"
+        },
+        "statusChoices": {
+          "$ref": "#/$defs/statusChoices"
+        },
+        "linkable": {
+          "$ref": "#/$defs/linkable"
+        },
+        "unlinkable": {
+          "$ref": "#/$defs/unlinkable"
         }
       }
     },
@@ -592,7 +608,12 @@
         "ref",
         "status",
         "storedStatus",
-        "workstreams"
+        "workstreams",
+        "spec",
+        "statusChoices",
+        "linkable",
+        "unlinkable",
+        "implementedBy"
       ],
       "additionalProperties": false,
       "properties": {
@@ -620,8 +641,68 @@
         },
         "workstreams": {
           "$ref": "#/$defs/workstreams"
+        },
+        "spec": {
+          "$ref": "#/$defs/spec"
+        },
+        "statusChoices": {
+          "$ref": "#/$defs/statusChoices"
+        },
+        "linkable": {
+          "$ref": "#/$defs/linkable"
+        },
+        "unlinkable": {
+          "$ref": "#/$defs/unlinkable"
+        },
+        "implementedBy": {
+          "type": "array",
+          "description": "The closed workstreams whose close record marks this feature done, each with its close commit.",
+          "items": {
+            "type": "object",
+            "required": [
+              "workstream",
+              "commit"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "workstream": {
+                "type": "string"
+              },
+              "commit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
         }
       }
+    },
+    "spec": {
+      "type": "string",
+      "description": "The spec file, repo-relative: epics/<epic>/EPIC.md or epics/<epic>/<feature>.md."
+    },
+    "statusChoices": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The stored statuses ws epic status would accept now, other than the current one, from epics.status_refusal. A feature is never offered done; a done feature is offered nothing; an epic with features is never offered done."
+    },
+    "linkable": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Ids of the registry rows, at any status, not yet linked to this epic or feature, in registry order."
+    },
+    "unlinkable": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Ids of the rows linked to this epic or feature whose unlink ws link --remove would accept. Under [epics] required, a row whose only epic is this one is left out."
     }
   }
 }
