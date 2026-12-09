@@ -8,7 +8,8 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import type { Snapshot } from '../../src/cli.ts'
-import { contextValue, openCommandOf, OPENS, pickedTarget } from '../../src/logic/actions.ts'
+import { contextValue, EPIC_COMMANDS, epicChoices, epicContextValue, epicRowOf, epicWrites, openCommandOf, OPENS, pickedTarget } from '../../src/logic/actions.ts'
+import { epicNodes, type FeatureNode } from '../../src/logic/epics.ts'
 import { listRows, taskLanes } from '../../src/logic/detail.ts'
 import type { WsSnapshot } from '../../src/logic/registry.ts'
 
@@ -119,14 +120,16 @@ test('a title write goes to the picked item, which carries the drawn revisions',
   assert.equal(pickedTarget('unclaim', { workstream: rows.alpha }), undefined)
 })
 
-test('the menus group Run, Workstream, Task and Open, and every command exists and stays out of the palette', () => {
+test('the menus group Run, Workstream, Task, Open and Epic, and every command exists and stays out of the palette', () => {
   const known = new Set(pkg.contributes.commands.map(c => c.command))
   const hidden = new Set(menus.commandPalette.filter(e => e.when === 'false').map(e => e.command))
+  const entry = (command: string) => command as (typeof EPIC_COMMANDS)[keyof typeof EPIC_COMMANDS]
   const group = (command: string) => {
     const n = command.replace('workstreams.', '')
     if (['run', 'coordinate', 'close', 'abandon'].includes(n)) return '1_run'
     if (['pause', 'resume', 'sync'].includes(n)) return '2_workstream'
     if (n === 'unclaim') return '3_task'
+    if (Object.values(EPIC_COMMANDS).includes(entry(command))) return '5_epic'
     return '4_open'
   }
   for (const entry of [...menus['view/item/context'], ...menus['view/title']]) {
@@ -140,4 +143,49 @@ test('the menus group Run, Workstream, Task and Open, and every command exists a
 test('every view has a welcome', () => {
   const welcomed = new Set(pkg.contributes.viewsWelcome.map(w => w.view))
   assert.deepEqual(pkg.contributes.views.workstreams.map(v => v.id).filter(id => !welcomed.has(id)), [])
+})
+
+// epic_views EV-07: the Epics view's items, as views/epics.ts draws them from a snapshot.
+const epicOffers = { statusChoices: ['planned', 'dropped'], linkable: [], unlinkable: [] }
+const epicSnapshot = {
+  snapshotVersion: 1, revisions: { registry: 'r', tasks: {}, epics: 'e' }, repoRoot: '/p',
+  epics: [{
+    id: 'views', title: 'Views', status: 'active', storedStatus: 'proposed', workstreams: ['alpha'], spec: 'epics/views/EPIC.md',
+    statusChoices: ['planned', 'dropped'], linkable: ['beta'], unlinkable: ['alpha'],
+    features: [
+      { id: 'open', ref: 'views/open', status: 'active', storedStatus: 'planned', workstreams: ['alpha'], spec: 'epics/views/open.md', implementedBy: [],
+        statusChoices: ['proposed', 'dropped'], linkable: ['beta'], unlinkable: ['alpha'] },
+      { id: 'shut', ref: 'views/shut', status: 'done', storedStatus: 'done', workstreams: ['gamma'], spec: 'epics/views/shut.md',
+        implementedBy: [{ workstream: 'gamma', commit: 'abc1234' }], ...epicOffers, statusChoices: [] },
+    ],
+  }],
+} as unknown as Snapshot
+const epicItem = (node: { kind: string; ref: string }) => epicContextValue(node.kind, epicWrites(epicRowOf(epicSnapshot, node.ref)))
+
+test('C1: an epic or feature item offers only the epic writes its row allows, and a done feature no Set Status', () => {
+  const [epic] = epicNodes('/p', epicSnapshot)
+  const [open, shut] = epic.children.filter((c): c is FeatureNode => c.kind === 'feature')
+  assert.equal(epicItem(epic), 'epic epicact:epic-status epicact:link epicact:unlink')
+  assert.deepEqual(item('epics', epicItem(epic)), ['openSpec', 'newFeature', 'setEpicStatus', 'linkWorkstream', 'unlinkWorkstream'])
+  assert.deepEqual(item('epics', epicItem(open)), ['openSpec', 'setEpicStatus', 'linkWorkstream', 'unlinkWorkstream'])
+  // The done feature's lists are all empty (its statusChoices is), so it offers no epic write;
+  // one with only an unlinkable workstream offers Unlink alone.
+  assert.equal(epicItem(shut), 'feature')
+  assert.deepEqual(item('epics', epicItem(shut)), ['openSpec'])
+  const unlinkOnly = epicContextValue('feature', epicWrites({ statusChoices: [], linkable: [], unlinkable: ['gamma'] }))
+  assert.deepEqual(item('epics', unlinkOnly), ['openSpec', 'unlinkWorkstream'])
+  // A pick holds exactly the row's list.
+  const row = epicRowOf(epicSnapshot, 'views/open')
+  assert.ok(row)
+  assert.deepEqual(epicChoices(row, 'epic-status'), ['proposed', 'dropped'])
+  assert.deepEqual(epicChoices(row, 'link'), ['beta'])
+  assert.deepEqual(epicChoices(row, 'unlink'), ['alpha'])
+  assert.equal(epicRowOf(epicSnapshot, 'views/missing'), undefined)
+  // A linked workstream offers nothing, a root offers New Epic, and the view's title offers New
+  // Epic only with a project open; the writes stay out of every other view.
+  assert.deepEqual(item('epics', 'linked'), [])
+  assert.deepEqual(item('epics', 'root'), ['newEpic'])
+  assert.deepEqual(item('list', epicItem(epic)), [])
+  assert.deepEqual(shown('view/title', { view: 'workstreams.epics', 'workstreams.hasProject': true }), ['refresh', 'newEpic'])
+  assert.deepEqual(shown('view/title', { view: 'workstreams.epics', 'workstreams.hasProject': false }), ['refresh'])
 })

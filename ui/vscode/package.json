@@ -2,7 +2,7 @@
   "name": "workstreams",
   "displayName": "Workstreams",
   "description": "Shows a workstream project's workstreams, tasks, reviews and health, all read from the ws CLI.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "workstream",
   "private": true,
   "license": "UNLICENSED",
@@ -289,6 +289,31 @@
         "title": "Open Spec",
         "category": "Workstreams",
         "icon": "$(go-to-file)"
+      },
+      {
+        "command": "workstreams.newEpic",
+        "title": "New Epic…",
+        "category": "Workstreams"
+      },
+      {
+        "command": "workstreams.newFeature",
+        "title": "New Feature…",
+        "category": "Workstreams"
+      },
+      {
+        "command": "workstreams.setEpicStatus",
+        "title": "Set Status…",
+        "category": "Workstreams"
+      },
+      {
+        "command": "workstreams.linkWorkstream",
+        "title": "Link Workstream…",
+        "category": "Workstreams"
+      },
+      {
+        "command": "workstreams.unlinkWorkstream",
+        "title": "Unlink Workstream…",
+        "category": "Workstreams"
       }
     ],
     "menus": {
@@ -407,6 +432,11 @@
           "command": "workstreams.openHandoff",
           "when": "view =~ /^workstreams\\.(tasks|task|graph|overview)$/ && workstreams.selectedItem =~ /^workstream( |$)/",
           "group": "4_open@4"
+        },
+        {
+          "command": "workstreams.newEpic",
+          "when": "view == workstreams.epics && workstreams.hasProject",
+          "group": "5_epic@1"
         }
       ],
       "commandPalette": [
@@ -485,6 +515,26 @@
         {
           "command": "workstreams.openSpec",
           "when": "false"
+        },
+        {
+          "command": "workstreams.newEpic",
+          "when": "false"
+        },
+        {
+          "command": "workstreams.newFeature",
+          "when": "false"
+        },
+        {
+          "command": "workstreams.setEpicStatus",
+          "when": "false"
+        },
+        {
+          "command": "workstreams.linkWorkstream",
+          "when": "false"
+        },
+        {
+          "command": "workstreams.unlinkWorkstream",
+          "when": "false"
         }
       ],
       "view/item/context": [
@@ -562,6 +612,31 @@
           "command": "workstreams.openSpec",
           "when": "view == workstreams.epics && viewItem =~ /^(epic|feature)( |$)/",
           "group": "4_open@1"
+        },
+        {
+          "command": "workstreams.newEpic",
+          "when": "view == workstreams.epics && viewItem == root",
+          "group": "5_epic@1"
+        },
+        {
+          "command": "workstreams.newFeature",
+          "when": "view == workstreams.epics && viewItem =~ /^epic( |$)/",
+          "group": "5_epic@2"
+        },
+        {
+          "command": "workstreams.setEpicStatus",
+          "when": "view == workstreams.epics && viewItem =~ /(^| )epicact:epic-status( |$)/",
+          "group": "5_epic@3"
+        },
+        {
+          "command": "workstreams.linkWorkstream",
+          "when": "view == workstreams.epics && viewItem =~ /(^| )epicact:link( |$)/",
+          "group": "5_epic@4"
+        },
+        {
+          "command": "workstreams.unlinkWorkstream",
+          "when": "view == workstreams.epics && viewItem =~ /(^| )epicact:unlink( |$)/",
+          "group": "5_epic@5"
         }
       ]
     }

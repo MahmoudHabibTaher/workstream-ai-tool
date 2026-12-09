@@ -13,9 +13,13 @@ export type Ran = { exitCode: number; stdout: string; stderr: string; missing?: 
 export type Run = (argv: string[], cwd: string) => Promise<Ran>
 export type Cli = { command: string[]; run: Run }
 
-export type Revisions = { registry: string; tasks: Record<string, string> }
+// `epics` is the epics index's sha256, "" (or absent) when the project has none.
+export type Revisions = { registry: string; tasks: Record<string, string>; epics?: string }
 export type Snapshot = { snapshotVersion: number; revisions: Revisions; [key: string]: unknown }
 export type Confirm = { action: string; task?: string }
+// An epic write: `ref` names the epic or feature, `workstream` the one link and unlink move, and
+// `title`, `summary` and `status` the text and choice it carries.
+export type EpicConfirm = { action: string; ref: string; workstream?: string; title?: string; summary?: string; status?: string }
 
 export function noWs(command: string[]): string {
   return `The ws CLI did not start (${JSON.stringify(command)}). Install it, or set ${SETTING} to the argv that runs it.`
@@ -149,7 +153,7 @@ export async function loadArgv(cli: Cli, root: string, wsId: string, ask: ArgvAs
   return parsed('launch argv', await ws(cli, args, root), cli.command)
 }
 
-// The extension's only write: `ws act` refuses, writes and commits in one call, against the
+// The extension's writes, here and in runEpicAct below: `ws act` refuses, writes and commits in one call, against the
 // revisions of the snapshot the person saw. A refusal is its stderr, shown as given.
 export async function runAct(cli: Cli, root: string, wsId: string, confirm: Confirm, revisions: Revisions): Promise<{ line: string; refused: boolean }> {
   const args = ['act', confirm.action, '-w', wsId]
@@ -157,7 +161,23 @@ export async function runAct(cli: Cli, root: string, wsId: string, confirm: Conf
   args.push('--expect-registry', revisions.registry)
   const tasks = revisions.tasks[wsId]
   if (tasks) args.push('--expect-tasks', tasks)
-  const ran = await ws(cli, args, root)
+  return acted(cli, await ws(cli, args, root))
+}
+
+function acted(cli: Cli, ran: Ran): { line: string; refused: boolean } {
   if (ran.exitCode === 0) return { line: ran.stdout.trim(), refused: false }
   return { line: failed('act', ran, cli.command), refused: true }
+}
+
+// An epic write through `ws act`, pinned to the registry and epics index the person saw. Typed
+// text and the ref go in as `--flag=value`, one argv element each, so a title that starts with a
+// dash is still the title; nothing passes through a shell.
+export async function runEpicAct(cli: Cli, root: string, confirm: EpicConfirm, revisions: Revisions): Promise<{ line: string; refused: boolean }> {
+  const args = ['act', confirm.action, `--ref=${confirm.ref}`]
+  if (confirm.workstream) args.push('-w', confirm.workstream)
+  if (confirm.title !== undefined) args.push(`--title=${confirm.title}`)
+  if (confirm.summary !== undefined) args.push(`--summary=${confirm.summary}`)
+  if (confirm.status) args.push('--status', confirm.status)
+  args.push('--expect-registry', revisions.registry, `--expect-epics=${revisions.epics ?? ''}`)
+  return acted(cli, await ws(cli, args, root))
 }

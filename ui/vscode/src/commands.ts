@@ -5,22 +5,31 @@
 // reaches act.
 import * as vscode from 'vscode'
 
-import { type Cli, runAct } from './cli.ts'
+import { type Cli, runAct, runEpicAct } from './cli.ts'
 import { launch, type Started } from './launch.ts'
-import { type ConfirmText, confirmText, moved, openCommandOf, OPENS, type Picked, pickedTarget, type Write, WRITES } from './logic/actions.ts'
+import {
+  type ConfirmText, confirmText, EPIC_COMMANDS, type EpicCommand, epicChoices, epicConfirmText, epicMoved, epicRowOf, moved, openCommandOf, OPENS,
+  type Picked, pickedTarget, type Write, WRITES,
+} from './logic/actions.ts'
 import type { DocName } from './logic/format.ts'
 import { type Launch, LAUNCHES, needsReason, offerPrompt } from './logic/launch.ts'
 import { type FlowUi, launchFlow } from './launchFlow.ts'
 import { type FindingNode, offerOf } from './logic/health.ts'
 import type { Store } from './logic/store.ts'
+import type { EpicsViewNode } from './views/epics.ts'
 import type { TaskNode } from './views/tasks.ts'
 import type { WorkstreamNode } from './views/workstreams.ts'
 
-// The two questions a command asks. The integration test swaps these for answers, because a
-// modal can't be clicked from the extension API.
+// The questions a command asks. The integration test swaps these for answers, because a modal,
+// an input box or a quick pick can't be answered from the extension API. `text` and `pick` return
+// undefined when the person cancels; `pick` offers exactly `choices`.
+export type TextAsk = { title: string; prompt: string; required?: string }
+export type PickAsk = { title: string; placeholder: string; choices: string[] }
 export type Ui = {
   confirm(text: ConfirmText): Promise<boolean>
   reason(ws: string): Promise<string | undefined>
+  text(ask: TextAsk): Promise<string | undefined>
+  pick(ask: PickAsk): Promise<string | undefined>
 }
 
 export const nativeUi: Ui = {
@@ -33,6 +42,16 @@ export const nativeUi: Ui = {
       title: `Abandon ${ws}`, prompt: 'Why is this workstream being abandoned? The prompt carries it.', ignoreFocusOut: true,
       validateInput: value => (value.trim() ? undefined : 'A reason is needed.'),
     })
+  },
+  async text(ask) {
+    const required = ask.required
+    return vscode.window.showInputBox({
+      title: ask.title, prompt: ask.prompt, ignoreFocusOut: true,
+      validateInput: required ? value => (value.trim() ? undefined : required) : undefined,
+    })
+  },
+  async pick(ask) {
+    return vscode.window.showQuickPick(ask.choices, { title: ask.title, placeHolder: ask.placeholder, ignoreFocusOut: true })
   },
 }
 
@@ -53,6 +72,10 @@ function targetOf(action: Write, node: Target): { ws: string; task?: string } | 
 }
 
 export const commandOf = (name: Write | Launch) => `workstreams.${name}`
+
+const EPIC_TITLES: Record<EpicCommand, string> = {
+  'new-epic': 'New Epic', 'new-feature': 'New Feature', 'epic-status': 'Set Status', link: 'Link Workstream', unlink: 'Unlink Workstream',
+}
 
 export function registerCommands(cli: Cli, store: Store, reload: () => Promise<void>, rec: Recorder): vscode.Disposable[] {
   const write = async (action: Write, item?: Target) => {
@@ -101,7 +124,58 @@ export function registerCommands(cli: Cli, store: Store, reload: () => Promise<v
     await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(path))
   }
 
+  // The Epics view's writes. Each pins the revisions of the snapshot the store holds when it opens,
+  // and takes its choices from that same snapshot's row, so what is offered and what is pinned
+  // agree; a row that no longer offers the write gets nothing. Cancelling any box runs nothing.
+  const epicWrite = async (command: EpicCommand, item?: EpicsViewNode) => {
+    const notOffered = () => rec.say(`${EPIC_TITLES[command]} isn't offered here.`, true)
+    let root = item?.root
+    if (!item && command === 'new-epic') {
+      const live = store.roots.filter(r => store.snapshots[r])
+      root = live.length > 1 ? await rec.ui.pick({ title: 'New Epic', placeholder: 'Which project?', choices: live }) : live[0]
+      if (live.length > 1 && root === undefined) return
+    }
+    const snapshot = root ? store.snapshots[root] : undefined
+    if (!root || !snapshot) return notOffered()
+    const pinned = { ...snapshot.revisions, tasks: { ...snapshot.revisions.tasks } }
+    let ask: { action: 'epic-new' | 'epic-status' | 'link' | 'unlink'; ref: string; workstream?: string; status?: string; title?: string; summary?: string }
+    if (command === 'new-epic' || command === 'new-feature') {
+      if (command === 'new-feature' && item?.kind !== 'epic') return notOffered()
+      if (command === 'new-epic' && item && item.kind !== 'root') return notOffered()
+      const parent = command === 'new-feature' && item?.kind === 'epic' ? item.ref : undefined
+      const title = parent ? `New Feature under ${parent}` : 'New Epic'
+      const id = (await rec.ui.text({ title, prompt: parent ? `Feature id (the ref is ${parent}/<id>)` : 'Epic id', required: 'An id is needed.' }))?.trim()
+      if (!id) return
+      const name = await rec.ui.text({ title, prompt: 'Title' })
+      if (name === undefined) return
+      const summary = await rec.ui.text({ title, prompt: 'One-line summary' })
+      if (summary === undefined) return
+      ask = { action: 'epic-new', ref: parent ? `${parent}/${id}` : id, title: name.trim(), summary: summary.trim() }
+    } else {
+      if (item?.kind !== 'epic' && item?.kind !== 'feature') return notOffered()
+      const row = epicRowOf(snapshot, item.ref)
+      const choices = row ? epicChoices(row, command) : []
+      if (!choices.length) return notOffered()
+      const picked = await rec.ui.pick({
+        title: `${EPIC_TITLES[command]}: ${item.ref}`,
+        placeholder: command === 'epic-status' ? 'Stored status' : `Workstream to ${command}`,
+        choices,
+      })
+      if (picked === undefined) return
+      ask = command === 'epic-status' ? { action: command, ref: item.ref, status: picked } : { action: command, ref: item.ref, workstream: picked }
+    }
+    const latest = store.snapshots[root]
+    const text = epicConfirmText(ask, String(latest?.integrationBranch ?? 'the integration branch'), epicMoved(pinned, latest?.revisions))
+    rec.asked.push(text)
+    if (!(await rec.ui.confirm(text))) return
+    const result = await runEpicAct(cli, root, ask, pinned)
+    rec.say(result.line, result.refused)
+    await reload()
+  }
+
   return [
+    ...(Object.keys(EPIC_COMMANDS) as EpicCommand[]).map(command =>
+      vscode.commands.registerCommand(EPIC_COMMANDS[command], (node?: EpicsViewNode) => epicWrite(command, node))),
     ...OPENS.map(name => vscode.commands.registerCommand(openCommandOf(name), (node?: Target) => open(name, node))),
     ...WRITES.map(action => vscode.commands.registerCommand(commandOf(action), (node?: Target) => write(action, node))),
     ...LAUNCHES.map(kind => vscode.commands.registerCommand(commandOf(kind), (node?: Target) => start(kind, node))),

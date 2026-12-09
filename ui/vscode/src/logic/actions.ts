@@ -1,7 +1,8 @@
 // Which writes a tree item offers, and what the confirm box says. The snapshot decides what is
 // offered: a row's `actions` and a finding's `actions`. Nothing here holds act's status rule, and
 // `ws act` still decides when the write runs.
-import type { Revisions } from '../cli.ts'
+import type { Revisions, Snapshot } from '../cli.ts'
+import { type EpicRow, epicsOf, type FeatureRow } from './epics.ts'
 import { DOC_NAMES, type DocName, type Finding, type Row } from './format.ts'
 import { type Launch, LAUNCHES } from './launch.ts'
 
@@ -68,6 +69,76 @@ export function moved(pinned: Revisions, latest: Revisions | undefined, ws: stri
 }
 
 export type ConfirmText = { message: string; detail: string }
+
+// --- epic writes (plan T11: their own path, not in WRITES) ---------------------------------------
+
+// The writes an epic or feature row can offer, in the order its menu shows them. Each is offered
+// only when the row's snapshot list for it has something in it: `statusChoices` (empty for a done
+// feature), `linkable` and `unlinkable`. The CLI fills those lists; nothing here decides them.
+export const EPIC_WRITES = ['epic-status', 'link', 'unlink'] as const
+export type EpicWrite = (typeof EPIC_WRITES)[number]
+export type EpicOffers = { statusChoices?: string[]; linkable?: string[]; unlinkable?: string[] }
+
+// What a quick pick offers for a write: exactly the row's own list, in its order.
+export function epicChoices(row: EpicOffers, write: EpicWrite): string[] {
+  const list = write === 'epic-status' ? row.statusChoices : write === 'link' ? row.linkable : row.unlinkable
+  return [...(list ?? [])]
+}
+
+export function epicWrites(row: EpicOffers | undefined): EpicWrite[] {
+  return row ? EPIC_WRITES.filter(w => epicChoices(row, w).length > 0) : []
+}
+
+// The epic (`views`) or feature (`views/epics`) row a ref names in a snapshot.
+export function epicRowOf(snapshot: Snapshot | undefined, ref: string): EpicRow | FeatureRow | undefined {
+  if (!snapshot) return undefined
+  const epics = epicsOf(snapshot)
+  const [epicId, featureId] = ref.split('/', 2)
+  const epic = epics.find(e => e.id === epicId)
+  if (!epic || featureId === undefined) return epic
+  return epic.features.find(f => f.ref === ref)
+}
+
+// An epic or feature item's contextValue: its kind, then `epicact:<write>` for each write its row
+// offers. The Epics view's menus match these words.
+export function epicContextValue(kind: string, writes: readonly EpicWrite[]): string {
+  return [kind, ...writes.map(w => `epicact:${w}`)].join(' ')
+}
+
+// The commands, one per write, and New Epic and New Feature, which the snapshot carries no offer
+// for: `ws act` decides whether the id is free.
+export const EPIC_COMMANDS = {
+  'new-epic': 'workstreams.newEpic',
+  'new-feature': 'workstreams.newFeature',
+  'epic-status': 'workstreams.setEpicStatus',
+  link: 'workstreams.linkWorkstream',
+  unlink: 'workstreams.unlinkWorkstream',
+} as const
+export type EpicCommand = keyof typeof EPIC_COMMANDS
+
+// The commit `ws act` makes, as act.epic_commit_message words it (without its "(ws act)").
+export function epicCommitLine(ref: string, action: string, detail?: string): string {
+  return `epic ${ref}: ${action}${detail ? ` ${detail}` : ''}`
+}
+
+// Whether the registry or the epics index moved past what the write pinned: act will refuse it.
+export function epicMoved(pinned: Revisions, latest: Revisions | undefined): boolean {
+  if (!latest) return false
+  return latest.registry !== pinned.registry || (latest.epics ?? '') !== (pinned.epics ?? '')
+}
+
+export type EpicAsk = { action: 'epic-new' | EpicWrite; ref: string; workstream?: string; status?: string }
+
+export function epicConfirmText(ask: EpicAsk, branch: string, behind: boolean): ConfirmText {
+  const detail = ask.action === 'epic-status' ? ask.status : ask.workstream
+  const lines = [`This commits "${epicCommitLine(ask.ref, ask.action, detail)}" on ${branch}.`]
+  if (behind) lines.push('This has changed since the view drew it, so the write will be refused.')
+  const message = ask.action === 'epic-new' ? `New ${ask.ref.includes('/') ? 'feature' : 'epic'} ${ask.ref}?`
+    : ask.action === 'epic-status' ? `Set ${ask.ref} to ${String(ask.status)}?`
+      : ask.action === 'link' ? `Link ${String(ask.workstream)} to ${ask.ref}?`
+        : `Unlink ${String(ask.workstream)} from ${ask.ref}?`
+  return { message, detail: lines.join('\n\n') }
+}
 
 export function confirmText(ws: string, action: string, task: string | undefined, branch: string, behind: boolean): ConfirmText {
   const lines = [`This commits "${commitLine(ws, action, task)}" on ${branch}.`]
