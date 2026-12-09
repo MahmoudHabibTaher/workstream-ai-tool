@@ -828,13 +828,13 @@
       "id": "epic_views",
       "title": "Epics in the views",
       "summary": "Every UI surface shows epics and features and creates, sets status on and links them through guarded ws act writes.",
-      "status": "active",
+      "status": "done",
       "taskPrefix": "EV",
       "path": "workstreams/epic_views",
       "tier": "standard",
       "created": "2026-12-09",
       "startedAt": "2026-12-09",
-      "completedAt": null,
+      "completedAt": "2026-12-09",
       "baseCommit": "4f22b82",
       "dependsOn": [],
       "epics": [
@@ -851,7 +851,17 @@
         "done": 10,
         "deferred": 0
       },
-      "notes": ""
+      "notes": "",
+      "closed": {
+        "commit": "3607fb607abb40e5439b9799e9b0cae15d754abf",
+        "pruned": false,
+        "features": {
+          "done": [
+            "views/epics"
+          ],
+          "leftOpen": []
+        }
+      }
     }
   ]
 }

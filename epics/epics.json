@@ -101,7 +101,7 @@
           "id": "epics",
           "title": "Epics in the views",
           "summary": "The pane, web UI, VS Code and JetBrains show the epic tree and create, set status on and link epics and features through ws act.",
-          "status": "proposed",
+          "status": "done",
           "created": "2026-12-09"
         }
       ]
