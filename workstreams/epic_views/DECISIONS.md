@@ -102,3 +102,9 @@ Each line comes from `logic.epicDetail`: ref and title, `Status: <shown> · stor
 ## D021 (2026-12-09, EV-08): each case links to a unittest that runs its Kotlin test through Gradle
 
 The case command is `make test TESTS={test}`, so it runs unittest ids only. `tests.test_jetbrains_files.EpicsCaseTests` runs `./gradlew test` once in `setUpClass`, filtered by `--tests` to the four named Kotlin tests, after deleting the two reports. Each case then requires its own testcase in the Gradle XML report with no failure, error or skipped child, so a filter that matched nothing, a skip or a failure all fail the case. The class skips without a JDK or the local IDE that build.gradle.kts uses, as `make test-jetbrains` is local-only. EV-06 (P2 there) did the same for node. The cost: on a machine that has both, a plain `make test` now runs that one Gradle invocation. tests/test_jetbrains_files.py wasn't in the task's expected file list. Rejected: one Gradle run per case, which costs four runs in `make test`; linking Kotlin ids directly, which the case command can't run. **Closed.**
+
+## D022 (2026-12-09, user): A null shown status falls back to the stored status, then unknown (D018 as proposed)
+
+Closes: D018.
+
+Both are snapshot facts, so the view derives nothing; a blank label would hide the only status the snapshot gives. Rejected: unknown only. **Closed.**
