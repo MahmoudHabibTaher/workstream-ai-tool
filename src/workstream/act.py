@@ -16,6 +16,11 @@ invariants live here, in tested Python, and not in any UI:
 4. `git commit --only -m "<id>: <action> [<task>] (ws act)" -- <changed paths>`. If the
    commit fails, the original bytes go back.
 
+The epic writes (`epic-new`, `epic-status`, `link`, `unlink`) name a `--ref` and go through
+`act_epic`, under the same rules: integration branch only; the registry and anything under the
+epics folder clean; `--expect-epics` (and `--expect-registry` for link and unlink) matching;
+one commit, `epic <ref>: <action>[ <status|ws>] (ws act)`.
+
 Closing and abandoning are not actions: one is a checked decision, the other needs a reason.
 There is no lock around compare-and-write; the hashes and the dirty-path guard leave a window
 of milliseconds between two of one user's own sessions, which is accepted.
@@ -27,12 +32,14 @@ import json
 import subprocess
 from pathlib import Path
 
-from workstream import decisions, gitutil, registry, snapshot, tasks
+from workstream import decisions, epics, gitutil, registry, snapshot, tasks
 from workstream.errors import Refused, WsError
 from workstream.fsutil import sha256
 from workstream.project import Project
 
 ACTIONS = ("pause", "resume", "unclaim", "sync")
+# The epic writes, which name a ref rather than a workstream; they go through `act_epic`.
+EPIC_ACTIONS = ("epic-new", "epic-status", "link", "unlink")
 # The registry status each action may start from lives in snapshot.ACTION_STATUSES, which
 # also draws each registry row's `actions`.
 
@@ -54,16 +61,21 @@ def check_arguments(action: str, task: str | None, notes: str | None,
         raise Refused(f"--notes applies only to pause and resume, not {action}")
 
 
-def check_checkout(project: Project, facts: dict, action: str, ws_id: str,
-                   rows: list[dict]) -> None:
-    """The shared refusals: git readable, on the integration branch, and the paths this
-    action reads and writes clean. A dirty tracking path means an orchestrator may be
-    mid-step."""
+def check_branch(project: Project, facts: dict) -> None:
+    """Git readable, and the checkout on the integration branch."""
     if "error" in facts:
         raise Refused(f"cannot read the checkout: {facts['error']}")
     integration = project.config.integration
     if facts["branch"] != integration:
         raise Refused(f"the checkout is on {facts['branch']}, not {integration}")
+
+
+def check_checkout(project: Project, facts: dict, action: str, ws_id: str,
+                   rows: list[dict]) -> None:
+    """The shared refusals: git readable, on the integration branch, and the paths this
+    action reads and writes clean. A dirty tracking path means an orchestrator may be
+    mid-step."""
+    check_branch(project, facts)
     registry_rel = project.rel(project.registry_path)
     folders = snapshot.folders_by_id(project, rows)
     dirty = [p for p in facts["dirtyTracking"]
@@ -161,6 +173,8 @@ def act(project: Project, action: str, ws_id: str, *, task: str | None = None,
     Refused (nothing written, no commit) otherwise."""
     if action not in ACTIONS:
         raise Refused(f"action must be one of {', '.join(ACTIONS)}")
+    if not expect_registry:
+        raise Refused(f"{action} needs --expect-registry")
     check_arguments(action, task, notes, expect_tasks)
     registry_path = project.registry_path
     try:
@@ -202,6 +216,157 @@ def act(project: Project, action: str, ws_id: str, *, task: str | None = None,
         restore(originals)
         raise
     return f"committed {short}: {commit_message(ws_id, action, task)}"
+
+
+# --- epic writes ----------------------------------------------------------------------------
+
+
+def epic_commit_message(ref: str, action: str, detail: str | None) -> str:
+    """`epic <ref>: <action>[ <status|ws>] (ws act)`: a ref can also be a workstream id, so
+    an epic write never commits as `<id>: <action>`."""
+    return f"epic {ref}: {action}{f' {detail}' if detail else ''} (ws act)"
+
+
+def check_epic_arguments(action: str, ref: str | None, ws_id: str | None, title: str | None,
+                         summary: str | None, status: str | None, expect_registry: str | None,
+                         expect_epics: str | None) -> None:
+    if not ref:
+        raise Refused(f"{action} needs --ref")
+    if expect_epics is None:
+        raise Refused(f"{action} needs --expect-epics (\"\" when there is no epics index)")
+    if action in ("link", "unlink"):
+        if not ws_id:
+            raise Refused(f"{action} needs -w: it names the workstream to {action}")
+        if not expect_registry:
+            raise Refused(f"{action} needs --expect-registry")
+    elif ws_id:
+        raise Refused(f"-w applies only to link and unlink, not {action}")
+    if action == "epic-new":
+        if title is None or summary is None:
+            raise Refused("epic-new needs --title and --summary")
+    elif title is not None or summary is not None:
+        raise Refused(f"--title and --summary apply only to epic-new, not {action}")
+    if action == "epic-status":
+        if not status:
+            raise Refused("epic-status needs --status")
+    elif status is not None:
+        raise Refused(f"--status applies only to epic-status, not {action}")
+
+
+def check_epic_checkout(project: Project, facts: dict) -> None:
+    """On the integration branch, with the registry and everything under the epics folder
+    clean: `tracking_owner` sees no owner for an epics path, so it is checked here."""
+    check_branch(project, facts)
+    registry_rel = project.rel(project.registry_path)
+    epics_rel = project.rel(epics.folder(project)).rstrip("/")
+    dirty = [p for p in facts["dirtyTracking"]
+             if (q := p.rstrip("/")) == registry_rel or q == epics_rel
+             or q.startswith(epics_rel + "/")]
+    if dirty:
+        raise Refused(f"dirty tracking path (an orchestrator may be mid-step): "
+                      f"{', '.join(dirty)}")
+
+
+def check_epic_revisions(registry_raw: bytes, epics_raw: bytes | None,
+                         expect_registry: str | None, expect_epics: str) -> None:
+    """`--expect-epics ""` matches a missing index, as the snapshot's `revisions.epics` is."""
+    if expect_registry is not None and sha256(registry_raw) != expect_registry:
+        raise Refused("stale view: the registry changed since it was drawn; re-snapshot")
+    if (sha256(epics_raw) if epics_raw is not None else "") != expect_epics:
+        raise Refused("stale view: the epics index changed since it was drawn; re-snapshot")
+
+
+def placeholder_warning(project: Project, ref: str, status: str) -> str | None:
+    """The warning `ws epic status` prints when a spec moved to planned or done still has
+    template placeholders."""
+    epic_id, feature_id = epics.parse_ref(ref)
+    path = epics.spec_path(project, epic_id, feature_id)
+    slots = epics.placeholders(path.read_text()) if path.is_file() else []
+    if slots and status in epics.FILLED_STATUSES:
+        return (f"warning: {project.rel(path)} still has {len(slots)} template placeholder(s);"
+                " `ws validate` fails until they are filled")
+    return None
+
+
+def _undo_epic_write(project: Project, originals: dict[Path, bytes | None],
+                     added: list[Path], made_dirs: list[Path]) -> None:
+    """Put the original bytes back, unstage what was added, and remove the folders the write
+    created if it left them empty (innermost first)."""
+    restore(originals)
+    for path in added:
+        _git(project.root, "reset", "-q", "--", project.rel(path))
+    for folder in made_dirs:
+        if folder.is_dir() and not any(folder.iterdir()):
+            folder.rmdir()
+
+
+def act_epic(project: Project, action: str, *, ref: str | None, ws_id: str | None = None,
+             title: str | None = None, summary: str | None = None, status: str | None = None,
+             expect_registry: str | None = None, expect_epics: str | None = None) -> str:
+    """Refuse, write and commit one epic action, as `act` does for a workstream's. Returns the
+    line(s) to print on success; raises Refused (nothing written, no commit) otherwise.
+
+    `epic-new` runs `epics.create`, `epic-status` `epics.set_status`, and `link`/`unlink`
+    `registry.link`, with the ref as an epic or a feature by its shape. A new file (the spec,
+    or the index in a project that had none) is staged before the commit, since
+    `git commit --only` refuses a path git has never seen."""
+    if action not in EPIC_ACTIONS:
+        raise Refused(f"action must be one of {', '.join(EPIC_ACTIONS)}")
+    check_epic_arguments(action, ref, ws_id, title, summary, status, expect_registry,
+                         expect_epics)
+    registry_path, index_path = project.registry_path, epics.index_path(project)
+    try:
+        rows = registry.load(project)["workstreams"]
+        epics.load(project)
+        epic_id, feature_id = epics.parse_ref(ref)
+    except WsError as e:
+        raise Refused(str(e)) from None
+    registry_raw = registry_path.read_bytes()
+    epics_raw = index_path.read_bytes() if index_path.exists() else None
+
+    check_epic_checkout(project, snapshot.git_facts(project, rows))
+    check_epic_revisions(registry_raw, epics_raw, expect_registry, expect_epics)
+
+    originals: dict[Path, bytes | None] = {index_path: epics_raw}
+    made_dirs: list[Path] = []
+    if action == "epic-new":
+        spec = epics.spec_path(project, epic_id, feature_id)
+        originals[spec] = spec.read_bytes() if spec.is_file() else None
+        made_dirs = [d for d in (spec.parent, epics.folder(project)) if not d.exists()]
+    if action in ("link", "unlink"):
+        originals[registry_path] = registry_raw
+    detail = status if action == "epic-status" else ws_id
+    message = epic_commit_message(ref, action, detail)
+    added: list[Path] = []
+    try:
+        if action == "epic-new":
+            epics.create(project, ref, title, summary)
+        elif action == "epic-status":
+            epics.set_status(project, ref, status)
+        else:
+            refs = ([], [ref]) if feature_id else ([ref], [])
+            registry.link(project, ws_id, *refs, remove=action == "unlink")
+        changed = changed_paths(originals)
+        if not changed:
+            _undo_epic_write(project, originals, added, made_dirs)
+            line = "no change"
+        else:
+            for path in changed:
+                if originals[path] is None:
+                    _git(project.root, "add", "--", project.rel(path))
+                    added.append(path)
+            line = f"committed {commit(project, changed, message)}: {message}"
+    except Refused:
+        _undo_epic_write(project, originals, added, made_dirs)
+        raise
+    except WsError as e:
+        _undo_epic_write(project, originals, added, made_dirs)
+        raise Refused(str(e)) from None
+    except BaseException:
+        _undo_epic_write(project, originals, added, made_dirs)
+        raise
+    warning = placeholder_warning(project, ref, status) if action == "epic-status" else None
+    return f"{line}\n{warning}" if warning else line
 
 
 def commit_claim(project: Project, ws: dict, ids: list[str], base: str | None,

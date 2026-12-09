@@ -424,10 +424,324 @@ class DecideCommitTests(ActTestCase):
         hook.chmod(0o755)
 
 
+INDEX_REL = "epics/epics.json"
+
+
+class EpicActTestCase(WsTestCase):
+    """The epic writes, on main (WsTestCase's default integration branch)."""
+
+    def head(self) -> str:
+        return self.git("rev-parse", "HEAD").strip()
+
+    def revs(self) -> dict:
+        return snapshot.build_snapshot(self.project())["revisions"]
+
+    def expect_epics(self) -> list[str]:
+        return ["--expect-epics", self.revs()["epics"]]
+
+    def expect_both(self) -> list[str]:
+        revisions = self.revs()
+        return ["--expect-registry", revisions["registry"], "--expect-epics", revisions["epics"]]
+
+    def tree_bytes(self) -> dict[str, bytes]:
+        return {str(p.relative_to(self.root)): p.read_bytes()
+                for p in sorted(self.root.rglob("*")) if p.is_file() and ".git" not in p.parts}
+
+    def tree_names(self) -> list[str]:
+        return sorted(str(p.relative_to(self.root)) for p in self.root.rglob("*")
+                      if ".git" not in p.parts)
+
+    def epic_new(self, ref: str, *expect: str) -> tuple[int, str, str]:
+        return self.ws("act", "epic-new", "--ref", ref, "--title", f"{ref} title",
+                       "--summary", f"{ref} summary", *expect)
+
+    def new(self, ref: str) -> None:
+        self.ok("epic", "new", ref, "--title", f"{ref} title", "--summary", f"{ref} summary")
+
+    def store(self, ref: str, status: str) -> None:
+        path = self.root / INDEX_REL
+        data = json.loads(path.read_text())
+        epic_id, _, feature_id = ref.partition("/")
+        epic = next(e for e in data["epics"] if e["id"] == epic_id)
+        row = next(f for f in epic["features"] if f["id"] == feature_id) if feature_id else epic
+        row["status"] = status
+        path.write_text(json.dumps(data, indent=2) + "\n")
+
+    def stored(self, ref: str) -> str:
+        data = json.loads((self.root / INDEX_REL).read_text())
+        epic_id, _, feature_id = ref.partition("/")
+        epic = next(e for e in data["epics"] if e["id"] == epic_id)
+        row = next(f for f in epic["features"] if f["id"] == feature_id) if feature_id else epic
+        return row["status"]
+
+    def assert_committed(self, message: str, paths: list[str]) -> None:
+        self.assertEqual(self.git("log", "-1", "--format=%s").strip(), message)
+        shown = self.git("show", "--name-only", "--format=", "HEAD").split()
+        self.assertEqual(sorted(shown), sorted(paths))
+
+    def assert_refused(self, argv: list[str], why: str) -> None:
+        before, names, head = self.tree_bytes(), self.tree_names(), self.head()
+        status = self.git("status", "--porcelain")
+        code, out, err = self.ws("act", *argv)
+        self.assertEqual(code, 1, out + err)
+        self.assertTrue(err.startswith("refused: "), err)
+        self.assertIn(why, err)
+        self.assertEqual(len(err.strip().splitlines()), 1, err)
+        self.assertEqual(self.tree_bytes(), before, "a refusal changed a file")
+        self.assertEqual(self.tree_names(), names, "a refusal left a file or folder")
+        self.assertEqual(self.head(), head, "a refusal made a commit")
+        self.assertEqual(self.git("status", "--porcelain"), status)
+
+
+class EpicActionTests(EpicActTestCase):
+    def test_c1_epic_new_writes_as_ws_epic_new_does_in_one_commit(self) -> None:
+        self.new("core")
+        self.commit_all("core")
+        head = self.head()
+        out = self.epic_new("core/login", *self.expect_epics())
+        self.assertEqual(out[0], 0, out)
+        message = "epic core/login: epic-new (ws act)"
+        short = self.git("rev-parse", "--short", "HEAD").strip()
+        self.assertEqual(out[1], f"committed {short}: {message}\n")
+        self.assert_committed(message, [INDEX_REL, "epics/core/login.md"])
+        self.assertEqual(self.git("rev-parse", "HEAD~1").strip(), head)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        by_act = self.tree_bytes()
+        # The same write through `ws epic new`, from the same start.
+        self.git("reset", "-q", "--hard", head)
+        self.new("core/login")
+        self.assertEqual(self.tree_bytes(), by_act)
+        self.assertEqual(self.stored("core/login"), "proposed")
+
+    def test_c2_first_epic_new_in_a_fresh_project_with_an_empty_expect(self) -> None:
+        self.assertFalse((self.root / INDEX_REL).exists())
+        self.assertEqual(self.revs()["epics"], "")
+        self.assertEqual(self.epic_new("core", "--expect-epics", "")[0], 0)
+        self.assert_committed("epic core: epic-new (ws act)", [INDEX_REL, "epics/core/EPIC.md"])
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_c2_a_hash_taken_before_another_epic_is_stale(self) -> None:
+        self.new("core")
+        self.commit_all("core")
+        drawn = self.revs()["epics"]
+        self.new("other")
+        self.commit_all("other")
+        for ref in ("core/login", "docs"):
+            with self.subTest(ref=ref):
+                self.assert_refused(["epic-new", "--ref", ref, "--title", "T", "--summary", "s",
+                                     "--expect-epics", drawn], why="stale view: the epics index")
+        self.assertFalse((self.root / "epics/core/login.md").exists())
+        self.assertFalse((self.root / "epics/docs").exists())
+        # An empty expect is stale once an index exists, and a hash is stale without one.
+        self.assert_refused(["epic-new", "--ref", "docs", "--title", "T", "--summary", "s",
+                             "--expect-epics", ""], why="stale view: the epics index")
+
+    def test_c2_a_failing_first_commit_leaves_no_index_folder_or_staged_file(self) -> None:
+        hook = self.root / ".git" / "hooks" / "pre-commit"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\necho 'hook says no' >&2\nexit 1\n")
+        hook.chmod(0o755)
+        names, head = self.tree_names(), self.head()
+        code, _, err = self.epic_new("core", "--expect-epics", "")
+        self.assertEqual(code, 1)
+        self.assertIn("commit failed, tracking files restored: hook says no", err)
+        self.assertEqual((self.tree_names(), self.head()), (names, head))
+        self.assertFalse((self.root / "epics").exists())
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_c3_feature_done_is_refused_and_planned_commits_the_index(self) -> None:
+        self.new("core")
+        self.new("core/login")
+        self.commit_all("epics")
+        self.assert_refused(["epic-status", "--ref", "core/login", "--status", "done",
+                             *self.expect_epics()],
+                            why="core/login: only ws close marks a feature done")
+        self.assertEqual(self.stored("core/login"), "proposed")
+        code, out, err = self.ws("act", "epic-status", "--ref", "core/login", "--status",
+                                 "planned", *self.expect_epics())
+        self.assertEqual(code, 0, err)
+        lines = out.splitlines()
+        self.assertTrue(lines[0].startswith("committed "), out)
+        self.assertTrue(lines[0].endswith(": epic core/login: epic-status planned (ws act)"))
+        # The template spec still has placeholders, so ws epic status's warning follows.
+        self.assertEqual(len(lines), 2, out)
+        self.assertTrue(lines[1].startswith("warning: epics/core/login.md still has "), out)
+        self.assert_committed("epic core/login: epic-status planned (ws act)", [INDEX_REL])
+        self.assertEqual(self.stored("core/login"), "planned")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_c3_the_current_status_is_no_change_without_a_commit(self) -> None:
+        self.new("core")
+        self.commit_all("core")
+        before, head = self.tree_bytes(), self.head()
+        out = self.ok("act", "epic-status", "--ref", "core", "--status", "proposed",
+                      *self.expect_epics())
+        self.assertEqual(out, "no change\n")
+        self.assertEqual((self.tree_bytes(), self.head()), (before, head))
+
+    def test_c4_link_commits_the_row_and_required_keeps_the_last_epic(self) -> None:
+        self.new("core")
+        self.new("core/login")
+        self.new_ws("w1")
+        self.commit_all("seed")
+        self.ok("act", "link", "-w", "w1", "--ref", "core/login", *self.expect_both())
+        self.assert_committed("epic core/login: link w1 (ws act)", [REGISTRY_REL])
+        self.assertEqual((self.entry("w1")["epics"], self.entry("w1")["features"]),
+                         (["core"], ["core/login"]))
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.append_config("[epics]\nrequired = true")
+        self.commit_all("required")
+        self.assert_refused(["unlink", "-w", "w1", "--ref", "core", *self.expect_both()],
+                            why="w1 must keep an epic")
+        self.assertEqual(self.entry("w1")["epics"], ["core"])
+        # A feature unlink never takes the epic, so it is still allowed.
+        self.ok("act", "unlink", "-w", "w1", "--ref", "core/login", *self.expect_both())
+        self.assert_committed("epic core/login: unlink w1 (ws act)", [REGISTRY_REL])
+        self.assertEqual((self.entry("w1")["epics"], self.entry("w1")["features"]),
+                         (["core"], []))
+
+    def test_c5_a_dirty_epics_path_or_a_task_branch_refuses_every_epic_write(self) -> None:
+        self.new("core")
+        self.new("core/login")
+        self.new_ws("w1")
+        self.commit_all("seed")
+        self.ok("act", "link", "-w", "w1", "--ref", "core", *self.expect_both())
+        expect = self.expect_both()
+        writes = [["epic-new", "--ref", "docs", "--title", "T", "--summary", "s", *expect[2:]],
+                  ["epic-new", "--ref", "core/signup", "--title", "T", "--summary", "s",
+                   *expect[2:]],
+                  ["epic-status", "--ref", "core/login", "--status", "planned", *expect[2:]],
+                  ["link", "-w", "w1", "--ref", "core/login", *expect],
+                  ["unlink", "-w", "w1", "--ref", "core", *expect]]
+        spec = self.root / "epics/core/EPIC.md"
+        original = spec.read_bytes()
+        for dirty in ("edit", "untracked", "registry"):
+            with self.subTest(dirty=dirty):
+                stray = self.root / "epics/core/notes.md"
+                if dirty == "edit":
+                    spec.write_bytes(original + b"\nhalf-written\n")
+                elif dirty == "untracked":
+                    stray.write_text("new\n")
+                else:
+                    self.registry.write_text(self.registry.read_text() + " ")
+                for argv in writes:
+                    self.assert_refused(argv, why="dirty tracking path")
+                spec.write_bytes(original)
+                stray.unlink(missing_ok=True)
+                self.git("checkout", "-q", "--", REGISTRY_REL)
+        self.git("switch", "-q", "-c", "task/w1-1")
+        for argv in writes:
+            with self.subTest(branch=argv[0]):
+                self.assert_refused(argv, why="the checkout is on task/w1-1, not main")
+
+    def test_refuses_misused_arguments(self) -> None:
+        self.new("core")
+        self.new_ws("w1")
+        self.commit_all("seed")
+        expect = self.expect_both()
+        for argv, why in (
+                (["epic-new", "--title", "T", "--summary", "s", *expect[2:]], "needs --ref"),
+                (["epic-new", "--ref", "x", "--title", "T", "--summary", "s"],
+                 "needs --expect-epics"),
+                (["epic-new", "--ref", "x", "--title", "T", *expect[2:]],
+                 "needs --title and --summary"),
+                (["epic-status", "--ref", "core", *expect[2:]], "needs --status"),
+                (["epic-status", "--ref", "core", "--status", "nope", *expect[2:]],
+                 "status must be one of"),
+                (["epic-status", "--ref", "nope", "--status", "planned", *expect[2:]],
+                 "no epic 'nope'"),
+                (["link", "--ref", "core", *expect], "link needs -w"),
+                (["link", "-w", "w1", "--ref", "core", *expect[2:]],
+                 "link needs --expect-registry"),
+                (["link", "-w", "nope", "--ref", "core", *expect], "nope"),
+                (["epic-new", "-w", "w1", "--ref", "x", "--title", "T", "--summary", "s",
+                  *expect[2:]], "-w applies only to link and unlink"),
+                (["link", "-w", "w1", "--ref", "core", "--status", "done", *expect],
+                 "--status applies only to epic-status"),
+                (["link", "-w", "w1", "--ref", "core", "--task", "X-01", *expect],
+                 "--task applies only to workstream actions"),
+                (["pause", "-w", "w1", "--ref", "core", *expect],
+                 "--ref, --expect-epics applies only to epic actions"),
+                (["pause", "-w", "w1"], "pause needs --expect-registry"),
+                (["epic-status", "--ref", "core", "--status", "planned",
+                  "--expect-registry", "0" * 64, *expect[2:]],
+                 "stale view: the registry changed")):
+            with self.subTest(argv=argv):
+                self.assert_refused(argv, why)
+
+
+class EpicChoicesTests(EpicActTestCase):
+    def test_c6_epic_status_accepts_exactly_the_snapshot_status_choices(self) -> None:
+        self.new("core")
+        for feature, status in (("login", "proposed"), ("signup", "planned"),
+                                ("legacy", "dropped"), ("sso", "done")):
+            self.new(f"core/{feature}")
+            self.store(f"core/{feature}", status)
+        self.new("full")
+        self.new("full/one")
+        self.store("full", "planned")
+        for epic, status in (("solo", "proposed"), ("free", "planned"), ("gone", "dropped"),
+                             ("fin", "done"), ("busy", "planned")):
+            self.new(epic)
+            self.store(epic, status)
+        self.new_ws("w1", None, "--epic", "busy")
+        self.commit_all("seed")
+        rows = json.loads(self.ok("snapshot", "--stale-hours", "100000"))["epics"]
+        offered = {}
+        for epic in rows:
+            offered[epic["id"]] = (epic["status"], epic["statusChoices"])
+            for f in epic["features"]:
+                offered[f["ref"]] = (f["status"], f["statusChoices"])
+        self.assertEqual(len(offered), 12)
+        expect = self.expect_both()
+        head = self.head()
+        seen = {True: 0, False: 0}
+        from workstream import epics
+        for ref, (current, choices) in offered.items():
+            current = self.stored(ref)
+            for status in epics.STATUS_VALUES:
+                if status == current:
+                    continue
+                with self.subTest(ref=ref, status=status):
+                    code, out, err = self.ws("act", "epic-status", "--ref", ref, "--status",
+                                             status, *expect)
+                    accepted = code == 0
+                    self.assertEqual(accepted, status in choices, out + err)
+                    seen[accepted] += 1
+                    if accepted:
+                        self.assertEqual(self.stored(ref), status)
+                        self.assertEqual(self.git("rev-parse", "HEAD~1").strip(), head)
+                        self.git("reset", "-q", "--hard", head)
+                    else:
+                        self.assertEqual(code, 1, out + err)
+                        self.assertEqual(self.head(), head)
+                        self.assertEqual(self.stored(ref), current)
+        # Both sides are exercised: a test that only ever accepted or refused proves nothing.
+        self.assertGreater(seen[True], 0)
+        self.assertGreater(seen[False], 0)
+        self.assertEqual(offered["core/sso"][1], [])
+        self.assertNotIn("done", offered["core/login"][1])
+        self.assertNotIn("done", offered["core"][1])
+        self.assertNotIn("done", offered["busy"][1])
+        self.assertIn("done", offered["free"][1])
+
+
 class PureTests(unittest.TestCase):
     def test_commit_message(self) -> None:
         self.assertEqual(act.commit_message("ws", "unclaim", "WS-01"), "ws: unclaim WS-01 (ws act)")
         self.assertEqual(act.commit_message("ws", "sync", None), "ws: sync (ws act)")
+
+    def test_epic_commit_message_names_the_ref(self) -> None:
+        self.assertEqual(act.epic_commit_message("epics", "epic-new", None),
+                         "epic epics: epic-new (ws act)")
+        self.assertEqual(act.epic_commit_message("core/login", "epic-status", "planned"),
+                         "epic core/login: epic-status planned (ws act)")
+        self.assertEqual(act.epic_commit_message("core", "link", "w1"),
+                         "epic core: link w1 (ws act)")
+
+    def test_epic_actions_are_the_four_epic_writes(self) -> None:
+        self.assertEqual(act.EPIC_ACTIONS, ("epic-new", "epic-status", "link", "unlink"))
+        self.assertFalse(set(act.EPIC_ACTIONS) & set(act.ACTIONS))
 
     def test_check_checkout_scopes_dirty_paths_by_action(self) -> None:
         project = Project(root=Path("/repo"), config=Config(integration="trunk"))

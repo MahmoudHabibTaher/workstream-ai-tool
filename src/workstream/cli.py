@@ -290,12 +290,9 @@ def cmd_epic(args: argparse.Namespace) -> int:
     if args.action == "status":
         row = epics.set_status(project, args.ref, args.status)
         print(f"{args.ref}: status={row['status']}")
-        epic_id, feature_id = epics.parse_ref(args.ref)
-        path = epics.spec_path(project, epic_id, feature_id)
-        slots = epics.placeholders(path.read_text()) if path.is_file() else []
-        if slots and row["status"] in epics.FILLED_STATUSES:
-            print(f"warning: {project.rel(path)} still has {len(slots)} template placeholder(s);"
-                  " `ws validate` fails until they are filled")
+        warning = act.placeholder_warning(project, args.ref, row["status"])
+        if warning:
+            print(warning)
         return 0
     shown = epics.derived(data, rows)
     if args.action == "show":
@@ -1227,6 +1224,23 @@ def cmd_snapshot(args: argparse.Namespace) -> int:
 def cmd_act(args: argparse.Namespace) -> int:
     project = _project(args)
     ws_id = getattr(args, "workstream", None)
+    epic_flags = (("--ref", args.ref), ("--title", args.title), ("--summary", args.summary),
+                  ("--status", args.status), ("--expect-epics", args.expect_epics))
+    if args.action in act.EPIC_ACTIONS:
+        stray = [flag for flag, value in (("--task", args.task), ("--notes", args.notes),
+                                          ("--expect-tasks", args.expect_tasks))
+                 if value is not None]
+        if stray:
+            raise Refused(f"{', '.join(stray)} applies only to workstream actions, "
+                          f"not {args.action}")
+        print(act.act_epic(project, args.action, ref=args.ref, ws_id=ws_id, title=args.title,
+                           summary=args.summary, status=args.status,
+                           expect_registry=args.expect_registry,
+                           expect_epics=args.expect_epics))
+        return 0
+    stray = [flag for flag, value in epic_flags if value is not None]
+    if stray:
+        raise Refused(f"{', '.join(stray)} applies only to epic actions, not {args.action}")
     if not ws_id:
         raise Refused("act needs -w: a write names its workstream")
     print(act.act(project, args.action, ws_id, task=args.task, notes=args.notes,
@@ -1606,15 +1620,23 @@ def build_parser() -> argparse.ArgumentParser:
                    help="an in-progress claim older than this is a stale-claim finding")
 
     p = command("act", cmd_act, "a UI's only write: refuse, run and commit one of "
-                                "pause/resume/unclaim/sync")
-    p.add_argument("action", choices=act.ACTIONS)
+                                "pause/resume/unclaim/sync/epic-new/epic-status/link/unlink")
+    p.add_argument("action", choices=act.ACTIONS + act.EPIC_ACTIONS)
     p.add_argument("--task", help="task id (unclaim only)")
     p.add_argument("--notes", help="registry notes (pause and resume only)")
-    p.add_argument("--expect-registry", required=True,
-                   help="sha256 of the registry as drawn (snapshot revisions.registry)")
+    p.add_argument("--expect-registry",
+                   help="sha256 of the registry as drawn (snapshot revisions.registry); "
+                        "required except for epic-new and epic-status, which check it if given")
     p.add_argument("--expect-tasks",
                    help="sha256 of the queue as drawn (snapshot revisions.tasks); "
                         "required for unclaim")
+    p.add_argument("--ref", help="epic or epic/feature ref (epic actions)")
+    p.add_argument("--title", help="title (epic-new only)")
+    p.add_argument("--summary", help="one-line summary (epic-new only)")
+    p.add_argument("--status", help="stored status to set (epic-status only)")
+    p.add_argument("--expect-epics",
+                   help="sha256 of the epics index as drawn (snapshot revisions.epics), "
+                        "\"\" when there is none; required for epic actions")
 
     p = command("launch", cmd_launch, "before a UI launches an agent: what would stop it")
     actions = p.add_subparsers(dest="action", required=True)
