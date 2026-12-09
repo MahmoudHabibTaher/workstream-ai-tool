@@ -6,6 +6,8 @@
 // the node was drawn with (plan T8).
 // Run, Coordinate, Close and Abandon come only from the row's `launches`, open the launch dialog
 // (D-DIALOG) and go to Launcher with the target it chose.
+// The fifth group, Epic, is the Epics tab's: New Epic, New Feature, Set Status, Link and Unlink,
+// each one `ws act` epic write with its own targeting (plan T11), never in WRITES.
 package dev.workstream.jetbrains
 
 import com.intellij.notification.NotificationType
@@ -17,8 +19,24 @@ import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.DumbAware
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.ui.ColoredListCellRenderer
+import dev.workstream.jetbrains.logic.EpicConfirm
+import dev.workstream.jetbrains.logic.EpicItem
+import dev.workstream.jetbrains.logic.LINK
+import dev.workstream.jetbrains.logic.NEW_EPIC
+import dev.workstream.jetbrains.logic.NEW_FEATURE
+import dev.workstream.jetbrains.logic.Revisions
+import dev.workstream.jetbrains.logic.SET_STATUS
+import dev.workstream.jetbrains.logic.UNLINK
+import dev.workstream.jetbrains.logic.epicChoices
+import dev.workstream.jetbrains.logic.epicConfirmText
+import dev.workstream.jetbrains.logic.epicMoved
+import dev.workstream.jetbrains.logic.epicOffered
+import dev.workstream.jetbrains.logic.newRefQuestions
 import dev.workstream.jetbrains.logic.TaskNode
 import dev.workstream.jetbrains.logic.WorkstreamNode
 import dev.workstream.jetbrains.logic.WsView
@@ -31,6 +49,7 @@ import dev.workstream.jetbrains.logic.moved
 import dev.workstream.jetbrains.logic.pinnedOf
 import dev.workstream.jetbrains.logic.promptOf
 import dev.workstream.jetbrains.logic.targetOf
+import javax.swing.JList
 
 /** The Registry or Health node an action is for: the tree's selection, as the panel provides it. */
 val WS_NODE: DataKey<Any> = DataKey.create("dev.workstream.jetbrains.node")
@@ -143,6 +162,96 @@ class OpenProgressAction : OpenAction("progress")
 class OpenDecisionsAction : OpenAction("decisions")
 class OpenHandoffAction : OpenAction("handoff")
 class OpenTasksAction : OpenAction(TASKS_DOC)
+
+/** The Epics tab's selected epic or feature, as the tree drew it. */
+val EPIC_ITEM: DataKey<EpicItem> = DataKey.create("dev.workstream.jetbrains.epic")
+
+/** The revisions of the snapshot the Epics tab drew: what an epic write expects. Only the tab sets it. */
+val EPIC_DRAWN: DataKey<Revisions> = DataKey.create("dev.workstream.jetbrains.epicRevisions")
+
+/**
+ * A list popup of the row's own choices (D-VIEWS); `chosen` runs only when one is picked, so a
+ * popup closed without a pick runs nothing. Each choice is appended as text, never markup.
+ * A test replaces `choose`, since a popup waits for a person.
+ */
+object EpicChooser {
+    private val popup: (AnActionEvent, String, List<String>, (String) -> Unit) -> Unit = { e, title, choices, chosen ->
+        JBPopupFactory.getInstance().createPopupChooserBuilder(choices)
+            .setTitle(title)
+            .setRenderer(object : ColoredListCellRenderer<String>() {
+                override fun customizeCellRenderer(list: JList<out String>, value: String?, index: Int, selected: Boolean, hasFocus: Boolean) {
+                    append(value ?: "")
+                }
+            })
+            .setItemChosenCallback(chosen)
+            .createPopup()
+            .showInBestPositionFor(e.dataContext)
+    }
+
+    @Volatile
+    var choose: (AnActionEvent, String, List<String>, (String) -> Unit) -> Unit = popup
+
+    fun reset() {
+        choose = popup
+    }
+}
+
+/**
+ * One write of the Epic group (D-VIEWS), enabled only where the Epics tab offers it. New Epic and
+ * New Feature ask for an id, title and summary through Text.ask; Set Status, Link and Unlink offer
+ * exactly the row's `statusChoices`, `linkable` or `unlinkable`. Cancelling any of these runs
+ * nothing. The confirm names the commit and the write expects the revisions the tab was drawn
+ * with, so a change made since is act's refusal (plan R5).
+ */
+abstract class EpicAction(private val write: String) : AnAction(), DumbAware {
+    override fun getActionUpdateThread() = ActionUpdateThread.BGT
+
+    override fun update(e: AnActionEvent) {
+        e.presentation.isEnabledAndVisible = e.project != null && epicOffered(e.getData(EPIC_ITEM), e.getData(EPIC_DRAWN), write)
+    }
+
+    override fun actionPerformed(e: AnActionEvent) {
+        val project = e.project ?: return
+        val item = e.getData(EPIC_ITEM)
+        val drawn = e.getData(EPIC_DRAWN)
+        if (drawn == null || !epicOffered(item, drawn, write)) return Text.notify(project, "$write isn't offered here.", NotificationType.ERROR)
+        if (write == NEW_EPIC || write == NEW_FEATURE) {
+            val epic = if (write == NEW_FEATURE) item?.ref else null
+            val title = if (epic == null) "New Epic" else "New Feature of $epic"
+            val answers = newRefQuestions(epic).map { q -> Text.ask(project, title, q)?.trim()?.ifEmpty { null } ?: return }
+            val ref = if (epic == null) answers[0] else "$epic/${answers[0]}"
+            return confirmAndAct(project, EpicConfirm("epic-new", ref, title = answers[1], summary = answers[2]), drawn)
+        }
+        val ref = item?.ref ?: return
+        val choices = epicChoices(item, write) ?: return
+        val title = when (write) {
+            SET_STATUS -> "Set the status of $ref"
+            LINK -> "Link a workstream to $ref"
+            else -> "Unlink a workstream from $ref"
+        }
+        EpicChooser.choose(e, title, choices) { picked ->
+            if (picked in choices) {
+                val confirm = if (write == SET_STATUS) EpicConfirm(write, ref, status = picked) else EpicConfirm(write, ref, ws = picked)
+                confirmAndAct(project, confirm, drawn)
+            }
+        }
+    }
+
+    private fun confirmAndAct(project: Project, confirm: EpicConfirm, drawn: Revisions) {
+        val service = Workstreams.of(project)
+        val latest = service.snapshot
+        val branch = latest?.let(Snapshots::integrationBranch) ?: "the integration branch"
+        val behind = epicMoved(drawn, latest?.let(Snapshots::revisions))
+        if (!Text.confirm(project, epicConfirmText(confirm, branch, behind))) return
+        service.actEpic(confirm, drawn)
+    }
+}
+
+class NewEpicAction : EpicAction(NEW_EPIC)
+class NewFeatureAction : EpicAction(NEW_FEATURE)
+class SetEpicStatusAction : EpicAction(SET_STATUS)
+class LinkAction : EpicAction(LINK)
+class UnlinkAction : EpicAction(UNLINK)
 
 /** A toolbar and menu group that hides itself when nothing in it is offered here. */
 class WsGroup : DefaultActionGroup(), DumbAware {

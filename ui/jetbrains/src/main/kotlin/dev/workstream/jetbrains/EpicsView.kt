@@ -14,6 +14,7 @@ import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
@@ -25,6 +26,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.ColoredTreeCellRenderer
 import com.intellij.ui.DoubleClickListener
 import com.intellij.ui.OnePixelSplitter
+import com.intellij.ui.PopupHandler
 import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.components.JBTextArea
@@ -33,6 +35,7 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.tree.TreeUtil
 import dev.workstream.jetbrains.logic.EpicItem
 import dev.workstream.jetbrains.logic.HOW_TO_START_AN_EPIC
+import dev.workstream.jetbrains.logic.Revisions
 import dev.workstream.jetbrains.logic.epicDetail
 import dev.workstream.jetbrains.logic.epicLabel
 import dev.workstream.jetbrains.logic.epicStatusLine
@@ -45,6 +48,8 @@ import javax.swing.tree.TreePath
 import javax.swing.tree.TreeSelectionModel
 
 const val EPICS_TAB = "Epics"
+/** The Epic group (D-VIEWS), the tab's writes: on its toolbar, its tree's popup and under Tools > Workstreams. */
+const val EPIC_GROUP = "Workstreams.EpicGroup"
 
 /** An epic or feature row: its label, then its shown status (and the stored one when it differs). */
 class EpicsRenderer : ColoredTreeCellRenderer() {
@@ -67,6 +72,11 @@ class EpicsPanel(private val project: Project, parent: Disposable) : SimpleToolW
     }
     private var rebuilding = false
 
+    /** The revisions of the snapshot the tree was last drawn from: what the Epic group's writes expect. */
+    @Volatile
+    var drawn: Revisions? = null
+        private set
+
     init {
         tree.isRootVisible = false
         tree.showsRootHandles = true
@@ -81,7 +91,12 @@ class EpicsPanel(private val project: Project, parent: Disposable) : SimpleToolW
         split.firstComponent = ScrollPaneFactory.createScrollPane(tree, true)
         split.secondComponent = ScrollPaneFactory.createScrollPane(detail, true)
 
-        val toolbar = ActionManager.getInstance().createActionToolbar("WorkstreamsEpics", DefaultActionGroup(RefreshAction(), OpenSpecAction()), true)
+        val manager = ActionManager.getInstance()
+        val actions = DefaultActionGroup(RefreshAction(), OpenSpecAction())
+        actions.addSeparator()
+        manager.getAction(EPIC_GROUP)?.let(actions::add)
+        val toolbar = manager.createActionToolbar("WorkstreamsEpics", actions, true)
+        PopupHandler.installPopupMenu(tree, EPIC_GROUP, "WorkstreamsEpicsPopup")
         toolbar.targetComponent = this
         setToolbar(toolbar.component)
         setContent(split)
@@ -92,6 +107,12 @@ class EpicsPanel(private val project: Project, parent: Disposable) : SimpleToolW
     }
 
     fun selected(): EpicItem? = TreeUtil.getUserObject(tree.selectionPath?.lastPathComponent) as? EpicItem
+
+    override fun uiDataSnapshot(sink: DataSink) {
+        super.uiDataSnapshot(sink)
+        drawn?.let { sink[EPIC_DRAWN] = it }
+        selected()?.let { sink[EPIC_ITEM] = it }
+    }
 
     /** Draws the tree from the snapshot, every epic expanded, keeping the selection by ref. */
     fun reload() {
@@ -107,6 +128,7 @@ class EpicsPanel(private val project: Project, parent: Disposable) : SimpleToolW
         }
         rebuilding = true
         try {
+            drawn = snap?.let(Snapshots::revisions)
             model.setRoot(root)
             TreeUtil.expandAll(tree)
             val at = keep?.let(::pathOf)

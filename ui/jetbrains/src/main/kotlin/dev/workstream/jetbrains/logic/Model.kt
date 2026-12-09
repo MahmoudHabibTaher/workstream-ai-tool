@@ -13,9 +13,18 @@ fun interface Run {
     fun run(argv: List<String>, cwd: String): Ran
 }
 
-data class Revisions(val registry: String, val tasks: Map<String, String>)
+/** A snapshot's revisions: `epics` is the index's, "" when there is none and null when the CLI printed none. */
+data class Revisions(val registry: String, val tasks: Map<String, String>, val epics: String? = null)
 
 data class Confirm(val action: String, val task: String? = null)
+
+/**
+ * One epic write for `ws act` (plan T11: its own path, not a workstream's): `ref` is the epic or
+ * `<epic>/<feature>`, `ws` the workstream a link or unlink names, `title` and `summary` a new
+ * ref's, `status` the stored status to set.
+ */
+data class EpicConfirm(val action: String, val ref: String, val ws: String? = null, val title: String? = null,
+                       val summary: String? = null, val status: String? = null)
 
 enum class Side(val word: String) { OLD("old"), NEW("new") }
 

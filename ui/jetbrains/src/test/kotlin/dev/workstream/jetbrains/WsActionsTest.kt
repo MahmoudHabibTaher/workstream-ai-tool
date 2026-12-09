@@ -20,10 +20,12 @@ import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.openapi.ui.TestInputDialog
 import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.TestActionEvent
 import dev.workstream.jetbrains.logic.AGENT_SETTING
 import dev.workstream.jetbrains.logic.Acted
 import dev.workstream.jetbrains.logic.Confirm
+import dev.workstream.jetbrains.logic.Feature
 import dev.workstream.jetbrains.logic.Node
 import dev.workstream.jetbrains.logic.TaskNode
 import dev.workstream.jetbrains.logic.WorkstreamNode
@@ -44,6 +46,12 @@ class WsActionsTest : SampleTestCase() {
     private val writes = listOf("Pause", "Resume", "Sync", "Unclaim")
     private val launches = listOf("Run", "Coordinate", "Close", "Abandon")
     private val opens = listOf("OpenPlan", "OpenProgress", "OpenDecisions", "OpenHandoff", "OpenTasks")
+    private val epicWrites = listOf("NewEpic", "NewFeature", "SetEpicStatus", "Link", "Unlink")
+
+    /** The choice lists the Epic group offered, and what the person picks from one (null: closed it). */
+    private val chosen = CopyOnWriteArrayList<List<String>>()
+    @Volatile
+    private var pick: (List<String>) -> String? = { null }
 
     /** Each toolbar group's actions, in menu order (D-MENUS). */
     private val groups = mapOf(
@@ -60,6 +68,7 @@ class WsActionsTest : SampleTestCase() {
         TestDialogManager.setTestDialog(TestDialog { message -> asked += message; Messages.OK }, testRootDisposable)
         TerminalTarget.opener = TerminalOpener { _: Project, cwd, tab, argv -> opened += listOf(cwd, tab) + argv }
         savedLast = WsSettings.getInstance().lastLaunch
+        EpicChooser.choose = { _, _, choices, done -> chosen += choices; pick(choices)?.let(done) }
     }
 
     private lateinit var savedLast: WsSettings.LastLaunch
@@ -82,6 +91,7 @@ class WsActionsTest : SampleTestCase() {
             TestDialogManager.setTestInputDialog(TestInputDialog.DEFAULT)
             TerminalTarget.reset()
             LaunchDialog.reset()
+            EpicChooser.reset()
             WsSettings.getInstance().agentCommand = savedAgent
             WsSettings.getInstance().lastLaunch = savedLast
         } finally {
@@ -243,6 +253,10 @@ class WsActionsTest : SampleTestCase() {
         assertEquals(listOf<String>(), enabled(old))
         assertEquals(listOf<String>(), enabled(task))
         assertEquals(listOf<String>(), enabled(null))
+        // No epic write is offered from a workstream's own screens.
+        assertEquals(listOf<String>(), epicWrites.filter { name ->
+            event(name, alpha).also { action(name).update(it) }.presentation.let { it.isEnabled && it.isVisible }
+        })
         // A write the node doesn't offer never reaches act, even when called directly.
         action("Resume").actionPerformed(event("Resume", alpha))
         assertEquals(listOf<String>(), asked.toList())
@@ -287,7 +301,9 @@ class WsActionsTest : SampleTestCase() {
     fun testTheFourGroupsHoldTheirActionsAndAreOnTheToolbarToolsMenuAndPopups() {
         for ((id, names) in groups) assertEquals(id, names.map { "Workstreams.$it" }, children(id))
         assertEquals(TOOLBAR_GROUPS, groups.keys.toList())
-        assertEquals(TOOLBAR_GROUPS, children("Workstreams.Menu"))
+        // The fifth group, Epic, is the Epics tab's: under Tools > Workstreams, never on a workstream's screens.
+        assertEquals(epicWrites.map { "Workstreams.$it" }, children(EPIC_GROUP))
+        assertEquals(TOOLBAR_GROUPS + EPIC_GROUP, children("Workstreams.Menu"))
         assertEquals(TOOLBAR_GROUPS, children(POPUP_GROUP))
         val tools = ActionManager.getInstance().getAction("ToolsMenu") as ActionGroup
         assertTrue(tools.getChildren(null).any { ActionManager.getInstance().getId(it) == "Workstreams.Menu" })
@@ -377,5 +393,167 @@ class WsActionsTest : SampleTestCase() {
         assertEquals(NotificationType.INFORMATION, notes.single().type)
         assertEquals("alpha: unclaim A-1 (ws act)", subject(root))
         assertEquals(before, sh(root, "git", "rev-parse", "HEAD~1").trim())
+    }
+
+    // --- the Epic group (epic_views EV-09) ---
+
+    /**
+     * The sample with an abandoned `old`, plus epic `core` with features `login` and `other`, and
+     * `beta`, linked to core/login and closed with it done, all committed; then the Epics tab.
+     */
+    private fun epicSample(): Pair<File, EpicsPanel> {
+        val root = sampleProject(closed = true)
+        ws(root, "epic", "new", "core", "--title", "Core", "--summary", "The core")
+        ws(root, "epic", "new", "core/login", "--title", "Login", "--summary", "Log in")
+        ws(root, "epic", "new", "core/other", "--title", "Other", "--summary", "Another")
+        sh(root, "git", "add", "-A")
+        sh(root, "git", "commit", "-qm", "epics")
+        ws(root, "new", "beta", "--title", "Beta", "--summary", "s", "--base", head(root), "--feature", "core/login")
+        sh(root, "git", "add", "-A")
+        sh(root, "git", "commit", "-qm", "beta")
+        ws(root, "close", "-w", "beta", "--done", "core/login", "-y")
+        sh(root, "git", "add", "-A")
+        sh(root, "git", "commit", "-qm", "close beta")
+        WsSettings.getInstance().wsCommand = branchCli
+        open(root)
+        val epics = EpicsPanel(project, Disposer.newDisposable(testRootDisposable, "epics"))
+        assertTrue(waitFor(30_000) { epics.drawn != null && epics.selectRef("core/other") })
+        return root to epics
+    }
+
+    /** What the Epics tab hands the Epic group: its selected item and the revisions it drew. */
+    private fun epicContext(epics: EpicsPanel) = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project)
+        .apply { epics.selected()?.let { add(EPIC_ITEM, it) } }.apply { epics.drawn?.let { add(EPIC_DRAWN, it) } }.build()
+
+    private fun epicEvent(name: String, epics: EpicsPanel) = TestActionEvent.createTestEvent(action(name), epicContext(epics))
+
+    private fun epicEnabled(epics: EpicsPanel): List<String> = epicWrites.filter { name ->
+        epicEvent(name, epics).also { action(name).update(it) }.presentation.let { it.isEnabled && it.isVisible }
+    }
+
+    private fun performEpic(name: String, epics: EpicsPanel) {
+        val e = epicEvent(name, epics)
+        action(name).update(e)
+        assertTrue("$name is offered", e.presentation.isEnabled)
+        action(name).actionPerformed(e)
+    }
+
+    /** Whether any `ws act` ran through the service. */
+    private fun acted(): Boolean = calls.any { it.contains("act") }
+
+    /** EV-09 C1: a done feature offers no status; a proposed one offers exactly its row's statusChoices. */
+    fun testSetStatusIsOffOnADoneFeatureAndOffersExactlyTheRowsChoicesOnAProposedOne() {
+        val (_, epics) = epicSample()
+        assertTrue(epics.selectRef("core/login"))
+        val done = epics.selected() as Feature
+        assertEquals("done", done.status)
+        assertEquals(listOf<String>(), done.statusChoices)
+        assertFalse(epicEnabled(epics).contains("SetEpicStatus"))
+        // Called anyway, it offers nothing and never reaches act.
+        action("SetEpicStatus").actionPerformed(epicEvent("SetEpicStatus", epics))
+        assertEquals(listOf<List<String>>(), chosen.toList())
+        assertEquals(listOf(Text.escaped("epic-status isn't offered here.")), notes.map { it.content })
+
+        assertTrue(epics.selectRef("core/other"))
+        val proposed = epics.selected() as Feature
+        assertEquals("proposed", proposed.status)
+        assertTrue(proposed.statusChoices.toString(), proposed.statusChoices.isNotEmpty() && "done" !in proposed.statusChoices)
+        assertTrue(epicEnabled(epics).contains("SetEpicStatus"))
+        performEpic("SetEpicStatus", epics)
+        assertEquals(listOf(proposed.statusChoices), chosen.toList())
+        assertEquals(listOf<String>(), asked.toList())
+        assertFalse(acted())
+    }
+
+    /** EV-09 C2: a confirmed New Feature is one `ws act epic-new` commit, and the tab shows it as proposed. */
+    fun testAConfirmedNewFeatureIsOneEpicNewCommitAndTheTabShowsItProposed() {
+        val (root, epics) = epicSample()
+        assertTrue(epics.selectRef("core"))
+        assertTrue(epicEnabled(epics).containsAll(listOf("NewEpic", "NewFeature")))
+        val questions = CopyOnWriteArrayList<String>()
+        val answers = ArrayDeque(listOf("api", "API", "-Serves <b>the</b> core"))
+        TestDialogManager.setTestInputDialog(TestInputDialog { q -> questions += q; answers.removeFirst() })
+        val before = head(root)
+        performEpic("NewFeature", epics)
+        assertEquals(3, questions.size)
+        assertEquals(listOf(Text.lines(listOf("This commits \"epic core/api: epic-new\" on main.", "Title: API",
+                                              "Summary: -Serves <b>the</b> core"))), asked.toList())
+        assertTrue("no act notification", waitFor(30_000) { notes.isNotEmpty() })
+        assertEquals(notes.map { it.content }.toString(), listOf(NotificationType.INFORMATION), notes.map { it.type })
+        assertEquals("epic core/api: epic-new (ws act)", subject(root))
+        assertEquals(before, sh(root, "git", "rev-parse", "HEAD~1").trim())
+        assertEquals("", sh(root, "git", "status", "--porcelain").trim())
+        // The argv went as given: the title and summary each one element, the summary's `-` kept.
+        val argv = calls.single { it.contains("act") }
+        assertTrue(argv.toString(), argv.containsAll(listOf("epic-new", "--ref", "core/api", "--title=API", "--summary=-Serves <b>the</b> core")))
+        assertTrue("the tab shows core/api", waitFor(30_000) { epics.selectRef("core/api") })
+        val made = epics.selected() as Feature
+        assertEquals("proposed", made.status)
+        assertEquals("API", made.title)
+        assertEquals("-Serves <b>the</b> core", made.summary)
+    }
+
+    /** EV-09 C3: cancelling a question, a choice or the confirm runs nothing. */
+    fun testCancellingAnInputDialogOrAChoiceRunsNothing() {
+        val (root, epics) = epicSample()
+        val before = head(root)
+        // New Epic, cancelled at its first question.
+        val questions = CopyOnWriteArrayList<String>()
+        TestDialogManager.setTestInputDialog(TestInputDialog { q -> questions += q; null })
+        performEpic("NewEpic", epics)
+        assertEquals(1, questions.size)
+        // New Feature, cancelled at its second.
+        assertTrue(epics.selectRef("core"))
+        questions.clear()
+        TestDialogManager.setTestInputDialog(TestInputDialog { q -> questions += q; if (questions.size == 1) "api" else null })
+        performEpic("NewFeature", epics)
+        assertEquals(2, questions.size)
+        // Link and Set Status, their choice lists closed without a pick.
+        assertTrue(epics.selectRef("core/other"))
+        pick = { null }
+        performEpic("Link", epics)
+        performEpic("SetEpicStatus", epics)
+        assertEquals(2, chosen.size)
+        assertEquals(listOf<String>(), asked.toList())
+        // A pick, then Cancel at the confirm.
+        pick = { it.first() }
+        TestDialogManager.setTestDialog(TestDialog { message -> asked += message; Messages.CANCEL }, testRootDisposable)
+        performEpic("Link", epics)
+        assertEquals(1, asked.size)
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+        Thread.sleep(500)
+        assertFalse(calls.toString(), acted())
+        assertEquals(listOf<String>(), notes.map { it.content })
+        assertEquals(before, head(root))
+    }
+
+    /** EV-09 C4: a link confirmed after epics.json changed from a shell is refused as stale, and HEAD stays. */
+    fun testALinkConfirmedAfterTheEpicsIndexChangedFromAShellIsRefusedAsStale() {
+        val (root, epics) = epicSample()
+        val item = epics.selected() as Feature
+        assertEquals("core/other", item.ref)
+        assertTrue(item.linkable.toString(), "alpha" in item.linkable)
+        pick = { "alpha" }
+        var before = ""
+        // While the confirm is open, another hand adds a feature and commits it.
+        TestDialogManager.setTestDialog(TestDialog { message ->
+            asked += message
+            ws(root, "epic", "new", "core/extra", "--title", "Extra", "--summary", "more")
+            sh(root, "git", "add", "-A")
+            sh(root, "git", "commit", "-qm", "extra")
+            before = head(root)
+            Messages.OK
+        }, testRootDisposable)
+        performEpic("Link", epics)
+        assertEquals(listOf(item.linkable), chosen.toList())
+        assertEquals(listOf(Text.lines(listOf("This commits \"epic core/other: link alpha\" on main."))), asked.toList())
+        assertTrue("no act notification", waitFor(30_000) { notes.isNotEmpty() })
+        val note = notes.single()
+        assertEquals(NotificationType.ERROR, note.type)
+        assertTrue(note.content, note.content.contains(Text.escaped("stale view: the epics index changed")))
+        assertEquals(before, head(root))
+        assertEquals("extra", subject(root))
+        // The tab then redraws from a new snapshot, and the confirm would now say it moved.
+        assertTrue(waitFor(30_000) { epics.selectRef("core/extra") })
     }
 }

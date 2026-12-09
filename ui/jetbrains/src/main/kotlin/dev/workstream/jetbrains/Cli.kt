@@ -13,6 +13,7 @@ import com.intellij.execution.process.CapturingProcessHandler
 import com.intellij.openapi.application.ApplicationManager
 import dev.workstream.jetbrains.logic.Acted
 import dev.workstream.jetbrains.logic.Confirm
+import dev.workstream.jetbrains.logic.EpicConfirm
 import dev.workstream.jetbrains.logic.Loaded
 import dev.workstream.jetbrains.logic.Ran
 import dev.workstream.jetbrains.logic.Revisions
@@ -141,7 +142,7 @@ class Cli(command: List<String>, private val run: Run = ProcessRun, home: String
     }
 
     /**
-     * The plugin's only write: `ws act` refuses, writes and commits in one call, against the
+     * A workstream's write: `ws act` refuses, writes and commits in one call, against the
      * revisions of the snapshot the person saw. A refusal is its stderr, shown as given.
      */
     fun runAct(root: String, wsId: String, confirm: Confirm, revisions: Revisions): Acted {
@@ -150,6 +151,25 @@ class Cli(command: List<String>, private val run: Run = ProcessRun, home: String
         args.addAll(listOf("--expect-registry", revisions.registry))
         val tasks = revisions.tasks[wsId]
         if (tasks != null) args.addAll(listOf("--expect-tasks", tasks))
+        val ran = ws(args, root)
+        if (ran.exitCode == 0) return Acted(ran.stdout.trim(), refused = false)
+        return Acted(failed("act", ran), refused = true)
+    }
+
+    /**
+     * One epic write through `ws act`, against the registry and epics index of the snapshot the
+     * person saw. A title and summary go as `--title=` and `--summary=`, each one argv element, so
+     * a text that starts with `-` is still the option's value (plan T13). A snapshot that printed
+     * no `revisions.epics` sends no `--expect-epics`, and act refuses for the lack of it.
+     */
+    fun runActEpic(root: String, confirm: EpicConfirm, revisions: Revisions): Acted {
+        val args = mutableListOf("act", confirm.action, "--ref", confirm.ref)
+        if (confirm.ws != null) args.addAll(listOf("-w", confirm.ws))
+        if (confirm.title != null) args.add("--title=${confirm.title}")
+        if (confirm.summary != null) args.add("--summary=${confirm.summary}")
+        if (confirm.status != null) args.addAll(listOf("--status", confirm.status))
+        args.addAll(listOf("--expect-registry", revisions.registry))
+        if (revisions.epics != null) args.addAll(listOf("--expect-epics", revisions.epics))
         val ran = ws(args, root)
         if (ran.exitCode == 0) return Acted(ran.stdout.trim(), refused = false)
         return Acted(failed("act", ran), refused = true)
