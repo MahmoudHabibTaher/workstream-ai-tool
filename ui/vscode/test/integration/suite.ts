@@ -9,6 +9,7 @@ import * as vscode from 'vscode'
 
 import type { Api } from '../../src/extension.ts'
 import type { Step } from '../../src/launchFlow.ts'
+import { EPICS_EMPTY } from '../../src/logic/epics.ts'
 import type { HealthNode } from '../../src/logic/health.ts'
 import type { ReviewNode } from '../../src/logic/review.ts'
 import type { WorkstreamNode } from '../../src/views/workstreams.ts'
@@ -44,6 +45,12 @@ export async function run(): Promise<void> {
     await writes(api, started.roots[0])
     await launches(api, started.roots[0])
     await healthAndBudget(api, started.roots[0])
+    // This project has no epics, so the Epics view draws nothing and says so.
+    assert.deepEqual(await api.epics?.getChildren(), [])
+    assert.equal(api.epicsView?.message, EPICS_EMPTY)
+  } else if (which === 'epics') {
+    assert.deepEqual(api.shown, [])
+    await epicsView(api, started.roots[0])
   } else if (which === 'review') {
     assert.deepEqual(api.shown, [])
     await reviewQueue(api, started.roots[0])
@@ -926,4 +933,31 @@ async function reviewQueue(api: Api, root: string): Promise<void> {
   assert.equal(landedEvidence.uri.scheme, 'file')
   assert.equal(realpathSync(landedEvidence.uri.fsPath), realpathSync(join(root, 'workstreams', 'alpha', 'evidence', 'R-2.md')))
   console.log(`R-2 evidence: ${landedEvidence.uri.fsPath}`)
+}
+
+// Plan D-VIEWS: the Epics view draws epic, feature, then linked workstream, each with its shown
+// status, and Open Spec opens the row's spec path in an editor.
+async function epicsView(api: Api, root: string): Promise<void> {
+  const { epics, epicsView } = api
+  assert.ok(epics && epicsView)
+  await api.settled()
+  assert.equal(epicsView.message, undefined)
+  const top = await walk(epics)
+  console.log(`epics: ${JSON.stringify(top.map(i => [line(i), i.children.map(c => [line(c), c.children.map(line)])]))}`)
+  assert.deepEqual(top.map(label), ['views: Views'])
+  const feature = byName(top[0].children, 'epics: Epic tree')
+  assert.match(String(feature.item.description), /^(planned|proposed|active)$/)
+  assert.deepEqual(feature.children.map(label), ['alpha'])
+  for (const [item, spec] of [[top[0], 'EPIC.md'], [feature, 'epics.md']] as const) {
+    assert.equal(item.item.contextValue, (item.node as { kind: string }).kind)
+    await vscode.commands.executeCommand('workstreams.openSpec', item.node)
+    const expected = realpathSync(join(root, 'epics', 'views', spec))
+    assert.equal(realpathSync(api.specs.at(-1)?.fsPath ?? ''), expected)
+    const editor = await until(`${spec} in an editor`, async () => {
+      const active = vscode.window.activeTextEditor
+      return active && realpathSync(active.document.uri.fsPath) === expected ? active : undefined
+    })
+    assert.equal(editor.document.getText(), readFileSync(expected, 'utf8'))
+    console.log(`Open Spec opened ${editor.document.uri.fsPath}`)
+  }
 }

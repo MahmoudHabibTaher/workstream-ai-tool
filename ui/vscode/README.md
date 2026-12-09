@@ -18,7 +18,7 @@ It was first checked by hand in VS Code 1.139 on macOS (decision 0017, `docs/dec
 
 The extension adds four tabs to the panel, matching the JetBrains tool window's tabs:
 
-- **Workstreams** holds five linked views, **Workstreams**, **Tasks**, **Task**, **Graph** and **Overview**.
+- **Workstreams** holds five linked views, **Workstreams**, **Tasks**, **Task**, **Graph** and **Overview**, and the **Epics** view.
 - **Review**, **Health** and **Budget** each hold the one view of that name.
 
 There is no activity bar icon. Like any panel tab, each can be dragged into a side bar, and VS Code remembers where you put it.
@@ -28,6 +28,7 @@ There is no activity bar icon. Like any panel tab, each can be dragged into a si
 - **Task** shows the picked task in sections: its summary, claim, acceptance, verify commands, what it waits on and what it unblocks. A dependency picks that task.
 - **Graph** draws the dependency tree; clicking a node picks the task.
 - **Overview** shows the workstream's documents (Plan, Progress, Decisions and Handoff open in Markdown preview), its registry row, open claims, scope and baseline.
+- **Epics** lists each epic from the snapshot's `epics`, then its features, then the workstreams linked to each. Each epic and feature shows its shown status, and a done feature adds `Implemented by <workstream> (<commit>)`. **Open Spec**, in the item's menu, opens the epic's or feature's spec file. With no epics the view says so and points at `ws epic new`.
 - The picked workstream and task survive a reload. Repo text is shown as plain text, never as markup.
 - The status bar shows the active workstream's wave line and error count, or `<workstream> · <task> · <age>` while a task is claimed. Clicking it focuses the Workstreams view.
 - With no workstream project open, the Workstreams view says so and points at `ws init`.
@@ -52,7 +53,7 @@ The **Budget** tree is `ws audit context --json`: each role's tokens against its
 
 ## What it does
 
-A workstream's, task's or finding's context menu holds only what the snapshot offers there: a row's `actions`, or a finding's. Menus sit in four groups: **Run** (Run, Coordinate, Close, Abandon), **Workstream** (Pause, Resume, Sync), **Task** (Unclaim) and **Open** (Plan, Progress, Decisions, Handoff, and on Review items Open Diff and Open Evidence). The title bars of Tasks, Task, Graph and Overview act on the picked workstream or task.
+A workstream's, task's or finding's context menu holds only what the snapshot offers there: a row's `actions`, or a finding's. Menus sit in four groups: **Run** (Run, Coordinate, Close, Abandon), **Workstream** (Pause, Resume, Sync), **Task** (Unclaim) and **Open** (Plan, Progress, Decisions, Handoff, on Review items Open Diff and Open Evidence, and on Epics items Open Spec). The title bars of Tasks, Task, Graph and Overview act on the picked workstream or task.
 
 - **Pause**, **Resume**, **Sync Progress** and **Unclaim** open a modal naming the commit line and the integration branch. Confirming runs `ws act` against the revisions of the snapshot the item was drawn from, so a change made after you saw it is refused. A refusal is shown as `ws act` gave it. When the extension already holds a newer snapshot, the modal says the write will be refused.
 - **Run**, **Coordinate**, **Close** and **Abandon…** on an open workstream open the launch flow, a run of quick picks:

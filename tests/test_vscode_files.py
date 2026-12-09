@@ -185,7 +185,7 @@ class PackageTests(unittest.TestCase):
             self.assertTrue((PACKAGE / container["icon"]).is_file(), container["icon"])
         self.assertEqual({k: [v["id"] for v in views] for k, views in contributes["views"].items()},
                          {"workstreams": ["workstreams.list", "workstreams.tasks", "workstreams.task",
-                                          "workstreams.graph", "workstreams.overview"],
+                                          "workstreams.graph", "workstreams.overview", "workstreams.epics"],
                           "workstreams-review": ["workstreams.review"],
                           "workstreams-health": ["workstreams.health"],
                           "workstreams-budget": ["workstreams.budget"]})
@@ -204,6 +204,19 @@ class PackageTests(unittest.TestCase):
         self.assertIn("contextValue(node.kind, node.writes)", health)
         self.assertEqual([p.name for p in sources() if "loadBudget(" in p.read_text()], ["cli.ts", "health.ts"])
         self.assertIn("registerCodeActionsProvider", (SRC / "extension.ts").read_text())
+
+    def test_the_epics_view_and_open_spec(self) -> None:
+        """epic_views D-VIEWS: an Epics tree in the `workstreams` container, always shown; Open Spec
+        is on its epic and feature items only, not in the command palette, and opens with
+        `vscode.open`."""
+        contributes = json.loads((PACKAGE / "package.json").read_text())["contributes"]
+        epics = [v for v in contributes["views"]["workstreams"] if v["id"] == "workstreams.epics"]
+        self.assertEqual(epics, [{"id": "workstreams.epics", "name": "Epics"}])
+        hidden = {m["command"] for m in contributes["menus"]["commandPalette"] if m["when"] == "false"}
+        self.assertIn("workstreams.openSpec", hidden)
+        items = [m["when"] for m in contributes["menus"]["view/item/context"] if m["command"] == "workstreams.openSpec"]
+        self.assertEqual(items, [r"view == workstreams.epics && viewItem =~ /^(epic|feature)( |$)/"])
+        self.assertIn("await vscode.commands.executeCommand('vscode.open', uri)", (SRC / "views" / "epics.ts").read_text())
 
     def test_gate_and_range_lines_keep_the_web_uis_cases(self) -> None:
         """The ported gateSummary, rangeLine and statLine are tested with the web UI's own
@@ -228,6 +241,29 @@ class LogicTests(unittest.TestCase):
         done = subprocess.run([NODE, "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "--test", *tests],
                               cwd=PACKAGE, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stdout[-3000:] + done.stderr[-1000:])
+
+
+@unittest.skipUnless(NODE, "no node here; the extension's logic is checked where there is one")
+class EpicsLogicCaseTests(unittest.TestCase):
+    """epic_views EV-06's cases, each its own node test in test/logic/epics.test.ts, run alone so a
+    case links to one test id. A name that matched nothing would pass, so exactly one must run."""
+
+    def run_case(self, case: str) -> None:
+        done = subprocess.run([NODE, "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "--test",
+                               f"--test-name-pattern=^{case}: ", "test/logic/epics.test.ts"],
+                              cwd=PACKAGE, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout[-3000:] + done.stderr[-1000:])
+        self.assertRegex(done.stdout, r"(?m)^ℹ pass 1$")
+        self.assertRegex(done.stdout, r"(?m)^ℹ fail 0$")
+
+    def test_c1_an_epic_with_two_features_and_their_links(self) -> None:
+        self.run_case("C1")
+
+    def test_c2_a_done_feature_shows_implemented_by(self) -> None:
+        self.run_case("C2")
+
+    def test_c3_no_epics_gives_the_empty_state(self) -> None:
+        self.run_case("C3")
 
 
 class TheCliAnswersTheExtensionTests(WsTestCase):
