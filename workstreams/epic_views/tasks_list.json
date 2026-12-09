@@ -231,13 +231,71 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-09T05:55:07Z",
       "baseCommit": "6b10e378af4403f305393f36cf47c3c256565dd8",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-09T06:08:26Z",
+      "commit": "d06e9c298b50ba7151add7e1b286b3cc8384e5fe",
+      "verification": {
+        "tree": "c053f1a4647c295670d0bdcf6a314225d4ed6375",
+        "at": "2026-12-09T06:08:12Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_act.EpicActionTests.test_c1_epic_new_writes_as_ws_epic_new_does_in_one_commit"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_act.EpicActionTests.test_c2_first_epic_new_in_a_fresh_project_with_an_empty_expect",
+              "tests.test_act.EpicActionTests.test_c2_a_hash_taken_before_another_epic_is_stale",
+              "tests.test_act.EpicActionTests.test_c2_a_failing_first_commit_leaves_no_index_folder_or_staged_file"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_act.EpicActionTests.test_c3_feature_done_is_refused_and_planned_commits_the_index",
+              "tests.test_act.EpicActionTests.test_c3_the_current_status_is_no_change_without_a_commit"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_act.EpicActionTests.test_c4_link_commits_the_row_and_required_keeps_the_last_epic"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_act.EpicActionTests.test_c5_a_dirty_epics_path_or_a_task_branch_refuses_every_epic_write"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C6",
+            "tests": [
+              "tests.test_act.EpicChoicesTests.test_c6_epic_status_accepts_exactly_the_snapshot_status_choices"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

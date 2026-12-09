@@ -26,3 +26,19 @@ It lists STATUS_VALUES in order, minus the current status and any refused one, s
 ## D004 (2026-12-09, EV-01): `implementedBy[].commit` is string or null
 
 `registry.close` writes the commit, but `cli.py` already treats a missing one as "no commit", so the schema allows null rather than failing on an old record. Rejected: string only. **Closed.**
+
+## D005 (2026-12-09, EV-02): Epic writes refuse on a dirty registry too, not only link and unlink
+
+R5 says every write is refused "with a dirty registry or epics path"; T3 names the registry only for link and unlink. `check_epic_checkout` refuses all four epic actions on a dirty registry or any dirty path under `epics.folder(project)`, matching R5 and the workstream actions (which all refuse on a dirty registry). Rejected: letting epic-new and epic-status run over a dirty registry, which an orchestrator may be mid-way through writing. **Closed.**
+
+## D006 (2026-12-09, EV-02): `--expect-registry` is optional for epic-new and epic-status, checked when given
+
+D-ACT gives those two only `--expect-epics`, but `epic-status done` on an epic reads the registry (an open linked workstream refuses it). A surface may pass `--expect-registry` and it is compared; link and unlink require it. The argparse `required=True` moved into `act.act` ("<action> needs --expect-registry"), so the workstream actions still require it. Rejected: requiring it for all epic actions (contradicts D-ACT's syntax); ignoring it when given. **Closed.**
+
+## D007 (2026-12-09, EV-02): Flags are scoped per action, refused when misplaced
+
+`-w` is refused on epic-new and epic-status; `--title`/`--summary` outside epic-new, `--status` outside epic-status; `--task`/`--notes`/`--expect-tasks` on an epic action, and `--ref`/`--title`/`--summary`/`--status`/`--expect-epics` on a workstream action, are refused, the way `check_arguments` already refuses `--task` outside unclaim. Rejected: silently ignoring them. **Closed.**
+
+## D008 (2026-12-09, EV-02): The placeholder warning moved to `act.placeholder_warning`, and `ws epic status` calls it
+
+`ws act epic-status` prints it as a second line after the commit line (or after `no change`), with the same text `cmd_epic` printed; `cmd_epic` now calls the same function, so the two can't drift. Rejected: copying the block. **Closed.**

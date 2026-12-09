@@ -1,10 +1,10 @@
 # Session handoff
 
-**State:** 1/10 done on `main` at `787b8d6`, as of 2026-12-09.
+**State:** 2/10 done on `main` at `d06e9c2`, as of 2026-12-09.
 
-**Just landed:** EV-01 (`787b8d601d`)
+**Just landed:** EV-02 (`d06e9c298b`)
 
-**Next:** `ws claim --commit EV-02` (phase 1).
+**Next:** `ws claim --commit EV-03` (phase 1).
 
 **Gotchas:**
-- EV-01: - The schema description for `statusChoices` names `ws epic status`, since `ws act epic-status` does not exist yet; whoever adds the act action may want to update the wording.
+- EV-02: - `schema/snapshot.schema.json` (`statusChoices` description) still names `ws epic status`; it could now name `ws act epic-status` as well. Not in this task's files, so left as is.

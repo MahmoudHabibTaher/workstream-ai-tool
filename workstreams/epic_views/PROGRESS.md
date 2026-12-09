@@ -6,6 +6,10 @@ Created 2026-12-09 from `main` at `4f22b82`.
 
 ---
 
+## 2026-12-09: EV-02: Epic writes through ws act
+
+Merged as `d06e9c298b`. Verified: test pass. [Evidence](evidence/EV-02.md).
+
 ## 2026-12-09: EV-01: Epic facts in the snapshot
 
 Merged as `787b8d601d`. Verified: test pass. [Evidence](evidence/EV-01.md).
