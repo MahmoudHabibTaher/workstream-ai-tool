@@ -839,6 +839,22 @@ def correct_summary(path: Path, task_id: str, text: str, because: str, config: C
     return task
 
 
+def add_files(path: Path, task_id: str, paths: list[str], because: str, config: Config) -> dict:
+    """Widen an open task's `files` with paths, folders or globs, keeping those it has. The
+    decision is named by the caller's commit and in DECISIONS.md: `files` holds paths only."""
+    data = load(path, config)
+    task = find_task(data, task_id)
+    if task.get("status") not in OPEN_STATUSES:
+        raise WsError(f"{task_id} is {task.get('status')}: its files stay as they were")
+    wanted = [p.strip() for p in paths]
+    if not wanted or not all(wanted):
+        raise WsError("--files needs a path, folder or glob")
+    task["files"] = _unique([*task.get("files", []), *wanted])
+    data["updated"] = today()
+    save(path, data)
+    return task
+
+
 def _unique(ids: list[str]) -> list[str]:
     return list(dict.fromkeys(ids))
 

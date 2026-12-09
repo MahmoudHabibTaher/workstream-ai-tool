@@ -577,6 +577,57 @@ class CorrectCaseTests(WsTestCase):
                          ["workstreams/alpha/tasks_list.json"])
 
 
+class AddFilesTests(WsTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.new_ws()
+        self.place([task("X-01", 10, files=["src/a.py"]),
+                    task("X-02", 20, status="deferred"),
+                    task("X-03", 30, status="done", commit="abc1234")])
+        self.ok("decide", "Widen it", "--why", "the diff needs more", "--by", "user", "-w", "alpha")
+        self.queue_path = self.ws_dir / "alpha" / "tasks_list.json"
+
+    def refused(self, needle: str, *argv: str) -> None:
+        before = self.queue_path.read_bytes()
+        self.assertIn(needle, self.fails("update", "-w", "alpha", *argv))
+        self.assertEqual(self.queue_path.read_bytes(), before)
+
+    def test_it_adds_to_the_list_in_order_without_repeats(self) -> None:
+        out = self.ok("update", "-w", "alpha", "X-01", "--files", "tests/", "--files", " src/a.py ",
+                      "--files", "ui/*.ts", "--because", "D001")
+        self.assertIn("updated X-01: files, D001; commit it", out)
+        self.assertEqual(self.by_id("X-01")["files"], ["src/a.py", "tests/", "ui/*.ts"])
+
+    def test_commit_commits_only_the_queue_and_a_repeat_changes_nothing(self) -> None:
+        self.commit_all("tracking")
+        out = self.ok("update", "-w", "alpha", "X-01", "--files", "tests/", "--because", "D001",
+                      "--commit")
+        self.assertIn("committed", out)
+        self.assertEqual(self.git("log", "-1", "--format=%s").strip(), "alpha: X-01 files, D001")
+        self.assertEqual(self.git("show", "--name-only", "--format=", "HEAD").split(),
+                         ["workstreams/alpha/tasks_list.json"])
+        again = self.ok("update", "-w", "alpha", "X-01", "--files", "tests/", "--because", "D001",
+                        "--commit")
+        self.assertIn("X-01: nothing changed", again)
+
+    def test_a_missing_or_unknown_because_is_refused(self) -> None:
+        self.refused("--files needs --because", "X-01", "--files", "tests/")
+        self.refused("no decision D999", "X-01", "--files", "tests/", "--because", "D999")
+
+    def test_an_empty_path_is_refused(self) -> None:
+        self.refused("--files needs a path", "X-01", "--files", " ", "--because", "D001")
+
+    def test_a_done_or_deferred_task_is_refused(self) -> None:
+        self.refused("X-03 is done", "X-03", "--files", "tests/", "--because", "D001")
+        self.refused("X-02 is deferred", "X-02", "--files", "tests/", "--because", "D001")
+
+    def test_it_goes_alone(self) -> None:
+        self.refused("--files goes alone", "X-01", "--files", "tests/", "--notes", "n",
+                     "--because", "D001")
+        self.refused("goes alone", "X-01", "--files", "tests/", "--acceptance", "1", "new",
+                     "--because", "D001")
+
+
 class CorrectSummaryTests(WsTestCase):
     def setUp(self) -> None:
         super().setUp()
@@ -647,7 +698,7 @@ class CorrectSummaryTests(WsTestCase):
                      "--because", "D001")
 
     def test_a_stray_because_or_bare_commit_names_both_flags(self) -> None:
-        self.refused("--because goes with --acceptance, --summary or --case", "X-01",
+        self.refused("--because goes with --acceptance, --summary, --case or --files", "X-01",
                      "--because", "D001", "--notes", "n")
         self.refused("--commit needs a hash, except with only --acceptance, --summary", "X-01",
                      "--commit")

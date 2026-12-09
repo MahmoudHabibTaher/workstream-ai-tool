@@ -504,7 +504,7 @@ def _correct(project: Project, ws: dict, path: Path, args: argparse.Namespace, f
              what: str, change: Callable[[], object]) -> None:
     """Apply a correction that names its decision: `change` writes it, `what` labels it."""
     others = (args.status, args.notes, args.verify, args.mode, args.requires, args.release_impact)
-    corrections = (args.acceptance, args.summary, args.case)
+    corrections = (args.acceptance, args.summary, args.case, args.files)
     several = sum(v is not None for v in corrections) > 1
     if several or any(v is not None for v in others):
         raise Refused(f"{flag} goes alone: run any other change as its own `ws update`")
@@ -538,6 +538,11 @@ def _correct_summary(project: Project, ws: dict, path: Path, args: argparse.Name
                                            project.config))
 
 
+def _add_files(project: Project, ws: dict, path: Path, args: argparse.Namespace) -> None:
+    _correct(project, ws, path, args, "--files", "files",
+             lambda: tasks.add_files(path, args.id, args.files, args.because, project.config))
+
+
 def _correct_case(project: Project, ws: dict, path: Path, args: argparse.Namespace) -> None:
     case_id, text = args.case
     _correct(project, ws, path, args, "--case", f"case {case_id}",
@@ -551,7 +556,7 @@ def _commit_verify_or_notes(project: Project, ws: dict, path: Path,
     others = (args.status, args.mode, args.requires, args.release_impact)
     if any(v is not None for v in others) or (args.verify is None and args.notes is None):
         raise Refused("--commit needs a hash, except with only --acceptance, --summary, --case, "
-                      "--verify or --notes")
+                      "--files, --verify or --notes")
     named = (("verify", args.verify), ("notes", args.notes))
     what = " and ".join(name for name, value in named if value is not None)
     short = _commit_queue(project, ws, path, f"{ws['id']}: {args.id} {what}",
@@ -588,8 +593,11 @@ def cmd_update(args: argparse.Namespace) -> int:
     if args.summary is not None:  # empty text reaches the refusal, rather than a plain update
         _correct_summary(project, ws, path, args)
         return 0
+    if args.files is not None:
+        _add_files(project, ws, path, args)
+        return 0
     if args.because:
-        raise Refused("--because goes with --acceptance, --summary or --case")
+        raise Refused("--because goes with --acceptance, --summary, --case or --files")
     if args.commit is True:
         _commit_verify_or_notes(project, ws, path, args)
         return 0
@@ -1485,7 +1493,7 @@ def build_parser() -> argparse.ArgumentParser:
                                     "`ws settle` marks it done")
     p.add_argument("--commit", nargs="?", const=True,
                    help="record this commit; bare, with only --acceptance, --summary, --case, "
-                        "--verify or --notes, commit the queue")
+                        "--files, --verify or --notes, commit the queue")
     p.add_argument("--notes")
     p.add_argument("--verify", action="append", help="replaces the list; repeatable")
     p.add_argument("--acceptance", nargs=2, metavar=("N", "TEXT"),
@@ -1497,6 +1505,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--case", nargs=2, metavar=("CN", "TEXT"),
                    help="replace that case's text, keeping its id; needs --because")
     p.add_argument("--item", metavar="N", help="with --case: add it to item N as a new case")
+    p.add_argument("--files", action="append", metavar="PATH",
+                   help="add a path, folder or glob to the task's files; repeatable; "
+                        "needs --because")
     p.add_argument("--because", metavar="DNNN", help="the decision that changed it")
     _add_typed_arguments(p)
 

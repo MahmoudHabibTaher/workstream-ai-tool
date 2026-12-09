@@ -5,7 +5,7 @@
       "toolVersion": "0.2.0",
       "hook": false,
       "files": {
-        ".claude/skills/ws-coordinate/SKILL.md": "d9c50211694896b52c9c697c2b2c54a7334bdfd2293e9fb20a77c2e9293a09c3",
+        ".claude/skills/ws-coordinate/SKILL.md": "c111a52599816407833b7fa6ecaffcdd9c22017b901dd5dc4c4aa2f48388bfcb",
         ".claude/skills/ws-plan/SKILL.md": "62deeb04d58c632297b334ebf0d19fbe88de8b67e0a15b4a7a1ec858782e9ad2",
         ".claude/skills/ws-review/SKILL.md": "9fd6ba4f0df86eba25cb38aa05216381129ddedb8ee510713384b7d0094b2654",
         ".claude/skills/ws-run/SKILL.md": "eaa4fed82f54afcef8e76e0be3a30bca94e38aca7ee2c539c309056c4831f9f3",
@@ -16,7 +16,7 @@
       "toolVersion": "0.2.0",
       "hook": false,
       "files": {
-        ".github/skills/ws-coordinate/SKILL.md": "d9c50211694896b52c9c697c2b2c54a7334bdfd2293e9fb20a77c2e9293a09c3",
+        ".github/skills/ws-coordinate/SKILL.md": "c111a52599816407833b7fa6ecaffcdd9c22017b901dd5dc4c4aa2f48388bfcb",
         ".github/skills/ws-plan/SKILL.md": "a68c16155cf22a723763424e49d1e9e75d031300b4b767750a8c55629578bac3",
         ".github/skills/ws-review/SKILL.md": "9fd6ba4f0df86eba25cb38aa05216381129ddedb8ee510713384b7d0094b2654",
         ".github/skills/ws-run/SKILL.md": "2214bff91c6a49d34aa070a490e0d91db8021a003c6f3053a162fb5fd9691d75",
