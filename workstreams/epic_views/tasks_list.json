@@ -754,7 +754,7 @@
             },
             {
               "id": "C2",
-              "case": "New Feature with id, title and summary entered runs ws act epic-new with those as separate arguments and the pinned --expect-epics, and the view shows the new proposed feature"
+              "case": "New Feature with id, title and summary entered runs ws act epic-new with each as its own --ref=, --title= and --summary= argument and the pinned --expect-epics, and the view shows the new proposed feature (changed by D024)"
             },
             {
               "id": "C3",
