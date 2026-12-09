@@ -70,3 +70,23 @@ The epics screen reads `/api/spec` through a new `api.getJsonOrNull`, and `refre
 ## D013 (2026-12-09, user): Widen EV-06, EV-08 and EV-09 files to the test and model files their work needs
 
 EV-06's Open Spec integration check lives in ui/vscode/test/integration/; EV-08's new tab breaks HealthViewTest's exact tab list, and its cases need unittest wrappers in tests/test_jetbrains_files.py; EV-09's stale-write refusal needs revisions.epics in logic/Model.kt and Snapshots.kt. The plan missed these. Rejected: hand-editing the queue past the edit hook. **Closed.**
+
+## D014 (2026-12-09, EV-06): Open Spec is a context-menu entry in the Open group, not inline and not on click
+
+`menus.test.ts` holds every item and title menu entry to the Run, Workstream, Task or Open group, so an inline button (group `inline`) would need that pinned check loosened. Its `when` matches `viewItem =~ /^(epic|feature)( |$)/`, so the later `epicact:<write>` words can be added to the contextValue without changing it. Rejected: an inline button (loosens menus.test.ts); opening the spec on click (a click on an expandable row is expected to expand it). **Closed.**
+
+## D015 (2026-12-09, EV-06): each case runs as its own node test through a Python wrapper
+
+The case command is `make test TESTS={test}`, which runs unittest ids only, so `EpicsLogicCaseTests` runs `node --test --test-name-pattern=^C<n>: test/logic/epics.test.ts` and requires exactly one test to pass (`ℹ pass 1`), so a name that matched nothing fails. Like the existing `LogicTests`, the class skips where node isn't installed. Rejected: linking all three cases to `LogicTests.test_the_logic_modules`, which runs every logic test at once. **Closed.**
+
+## D016 (2026-12-09, EV-06): the integration check is a new `epics` case in runTest.ts
+
+`runTest.ts` builds a project with `ws epic new views`, `ws epic new views/epics` and `ws link -w alpha --feature views/epics`, and `suite.ts` checks the tree and runs Open Spec on both rows. The `project` case also checks the empty-state message. These two files weren't in the task's expected file list. Rejected: adding epics to the `project` case's sample, which would change what its existing checks see. **Closed.**
+
+## D017 (2026-12-09, EV-06): an epic's own linked workstreams are listed after its features
+
+An epic's children are its features, then the workstreams linked to the epic. Since linking a feature also links its epic, a workstream linked to a feature shows twice: under the feature and under the epic. Rejected: hiding an epic's links that a feature already shows, which would mean working out link facts the snapshot doesn't give. **Closed.**
+
+## D018 (2026-12-09, EV-06): a null shown status falls back to the stored status, then `unknown`
+
+The schema allows `status` (shown) to be null. In that case the row shows the snapshot's `storedStatus`, and `unknown` if that is null too. Both are snapshot facts, so nothing is derived. Rejected: showing a blank label, which would hide the only status the snapshot gives. If the scope rule should forbid even this fallback, show `unknown` only. **Open.**

@@ -668,13 +668,52 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-09T06:19:36Z",
       "baseCommit": "d98c8b1addcc0cfe441ae748ac30b6064dbc46bf",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-09T08:35:16Z",
+      "commit": "3ef3d5fee2e10e544dd44558b6f4df1fb96b9919",
+      "verification": {
+        "tree": "bd35d68b2b5207899b5e3fe2e2ad3e09104f2e7f",
+        "at": "2026-12-09T08:35:16Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          },
+          {
+            "key": "make test-vscode",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_vscode_files.EpicsLogicCaseTests.test_c1_an_epic_with_two_features_and_their_links"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_vscode_files.EpicsLogicCaseTests.test_c2_a_done_feature_shows_implemented_by"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_vscode_files.EpicsLogicCaseTests.test_c3_no_epics_gives_the_empty_state"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

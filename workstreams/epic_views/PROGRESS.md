@@ -6,6 +6,10 @@ Created 2026-12-09 from `main` at `4f22b82`.
 
 ---
 
+## 2026-12-09: EV-06: VS Code: Epics view
+
+Merged as `3ef3d5fee2`. Verified: test pass, make test-vscode pass. [Evidence](evidence/EV-06.md).
+
 ## 2026-12-09: EV-04: Web UI: Epics screen and writes
 
 Merged as `9eec7b374c`. Verified: test pass. [Evidence](evidence/EV-04.md).
