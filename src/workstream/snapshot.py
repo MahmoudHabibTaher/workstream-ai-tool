@@ -492,15 +492,33 @@ def epics_facts(project: Project, rows: list[dict]) -> tuple[list[dict], str, st
     except WsError as e:
         return [], revision, str(e)
     shown = epics.derived(index, rows)
+    by_id = {w.get("id"): w for w in rows}
+
+    def offers(ref: str, linked_ids: list[str], *, feature: bool) -> dict:
+        # What a surface may offer on this row, from the rules the writes themselves apply.
+        epic_id, feature_id = epics.parse_ref(ref)
+        removed_epics = [] if feature else [epic_id]
+        unlinkable = [w for w in linked_ids
+                      if registry.unlink_refusal(project, by_id[w], removed_epics) is None]
+        return {"spec": project.rel(epics.spec_path(project, epic_id, feature_id)),
+                "statusChoices": epics.status_choices(index, rows, ref),
+                "linkable": [w.get("id") for w in rows if w.get("id") not in linked_ids],
+                "unlinkable": unlinkable}
+
     out = []
     for epic in index["epics"]:
         features = []
         for f in epic["features"]:
             ref = f"{epic['id']}/{f['id']}"
-            features.append({**_epic_row(f, shown[ref], epics.linked(rows, epic["id"], f["id"])),
-                             "ref": ref})
-        out.append({**_epic_row(epic, shown[epic["id"]], epics.linked(rows, epic["id"])),
-                    "features": features})
+            linked_ids = epics.linked(rows, epic["id"], f["id"])
+            implemented = [{"workstream": w["id"], "commit": w["closed"].get("commit")}
+                           for w in epics.implemented_by(rows, ref)]
+            features.append({**_epic_row(f, shown[ref], linked_ids), "ref": ref,
+                             **offers(ref, linked_ids, feature=True),
+                             "implementedBy": implemented})
+        linked_ids = epics.linked(rows, epic["id"])
+        out.append({**_epic_row(epic, shown[epic["id"]], linked_ids), "features": features,
+                    **offers(epic["id"], linked_ids, feature=False)})
     return out, revision, None
 
 

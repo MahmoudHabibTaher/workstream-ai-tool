@@ -238,12 +238,16 @@ class SnapshotEpicsSchemaTests(unittest.TestCase):
     def a_feature(**fields) -> dict:
         return {"id": "login", "ref": "core/login", "title": "Login", "summary": "s",
                 "created": "2026-12-08", "status": "active", "storedStatus": "planned",
-                "workstreams": ["w1"], **fields}
+                "workstreams": ["w1"], "spec": "epics/core/login.md",
+                "statusChoices": ["proposed", "dropped"], "linkable": ["w2"],
+                "unlinkable": ["w1"], "implementedBy": [], **fields}
 
     def an_epic(self, **fields) -> dict:
         return {"id": "core", "title": "Core", "summary": "s", "created": "2026-12-08",
                 "status": "active", "storedStatus": "proposed", "workstreams": ["w1"],
-                "features": [self.a_feature()], **fields}
+                "features": [self.a_feature()], "spec": "epics/core/EPIC.md",
+                "statusChoices": ["planned", "dropped"], "linkable": ["w2"],
+                "unlinkable": ["w1"], **fields}
 
     def check(self, epics_: object, revisions: object | None = None) -> list[str]:
         schema = load_schema("snapshot")
@@ -270,6 +274,12 @@ class SnapshotEpicsSchemaTests(unittest.TestCase):
                     [self.an_epic(features=[{k: v for k, v in self.a_feature().items()
                                              if k != "ref"}])],
                     [{k: v for k, v in self.an_epic().items() if k != "features"}],
+                    [{k: v for k, v in self.an_epic().items() if k != "statusChoices"}],
+                    [self.an_epic(linkable="w2")],
+                    [self.an_epic(features=[self.a_feature(
+                        implementedBy=[{"workstream": "w1"}])])],
+                    [self.an_epic(features=[self.a_feature(
+                        implementedBy=[{"workstream": "w1", "commit": "c", "x": 1}])])],
                     "core"):
             with self.subTest(bad=bad):
                 self.assertTrue(self.check(bad))
@@ -277,12 +287,36 @@ class SnapshotEpicsSchemaTests(unittest.TestCase):
     def test_the_rows_name_the_index_keys_the_code_copies(self) -> None:
         defs = load_schema("snapshot")["$defs"]
         added = {"status", "storedStatus", "workstreams"}
-        self.assertEqual(set(defs["feature"]["properties"]), set(epics.ROW_KEYS) | added | {"ref"})
+        offers = {"spec", "statusChoices", "linkable", "unlinkable"}  # EV-01
+        self.assertEqual(set(defs["feature"]["properties"]),
+                         set(epics.ROW_KEYS) | added | offers | {"ref", "implementedBy"})
         self.assertEqual(set(defs["epic"]["properties"]),
-                         set(epics.ROW_KEYS) | added | {"features"})
+                         set(epics.ROW_KEYS) | added | offers | {"features"})
+        # The CLI always writes every offer key, so each is required (T7 of epic_views).
+        self.assertLessEqual(offers | {"implementedBy"}, set(defs["feature"]["required"]))
+        self.assertLessEqual(offers, set(defs["epic"]["required"]))
         row = snapshot._epic_row({"id": "x", "title": "t", "summary": "s", "status": "planned",
                                   "created": "2026-12-08", "stray": 1}, "active", ["w1"])
         self.assertEqual(set(row), set(epics.ROW_KEYS) | added)
+
+
+class SnapshotWithEpicsSchemaTests(WsTestCase):
+    def test_ev01_a_snapshot_of_a_project_with_epics_validates_at_version_1(self) -> None:
+        for ref in ("core", "core/login", "core/signup", "solo"):
+            self.ok("epic", "new", ref, "--title", ref, "--summary", "s")
+        self.new_ws("w1", None, "--feature", "core/login")
+        self.new_ws("w2", None, "--epic", "solo")
+        data = registry.load(self.project())
+        data["workstreams"][0].update(status="done", closed={
+            "commit": "abc1234", "pruned": False, "features": {"done": ["core/login"]}})
+        registry.save(self.project(), data)
+        epics.mark_done(self.project(), ["core/login"])
+        snap = json.loads(self.ok("snapshot", "--stale-hours", "100000"))
+        self.assertEqual(snap["snapshotVersion"], 1)
+        login = snap["epics"][0]["features"][0]
+        self.assertEqual(login["implementedBy"], [{"workstream": "w1", "commit": "abc1234"}])
+        schema = load_schema("snapshot")
+        self.assertEqual(problems(snap, schema, schema), [])
 
 
 class EpicsSchemaTests(WsTestCase):

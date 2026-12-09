@@ -236,13 +236,25 @@ def link(project: Project, ws_id: str, epic_refs: list[str] | None = None,
         new_epics = [e for e in have_epics if e not in epic_refs]
         new_features = [f for f in have_features if f not in gone_features]
         changed = [e for e in have_epics if e in epic_refs] + gone_features
-        if project.config.epics_required and have_epics and not new_epics:
-            raise Refused(f"this project has {REQUIRED_HINT}, so {ws_id} must keep an epic: "
-                          "link the new one before removing the last")
+        refusal = unlink_refusal(project, ws, epic_refs)
+        if refusal:
+            raise Refused(refusal)
     ws["epics"], ws["features"] = new_epics, new_features
     if changed:
         save(project, data)
     return ws, changed
+
+
+def unlink_refusal(project: Project, ws: dict, epic_refs: list[str]) -> str | None:
+    """Why `link(..., remove=True)` would refuse to take these epics (and any features) off a
+    row that holds them, or None if it would accept. Removing features alone never takes an
+    epic, so only the epics count. The snapshot offers each unlink this accepts."""
+    have_epics = list(ws.get("epics") or [])
+    if (project.config.epics_required and have_epics
+            and all(e in epic_refs for e in have_epics)):
+        return (f"this project has {REQUIRED_HINT}, so {ws.get('id')} must keep an epic: "
+                "link the new one before removing the last")
+    return None
 
 
 def link_problems(project: Project, ws: dict, index: dict | None = None) -> list[str]:
