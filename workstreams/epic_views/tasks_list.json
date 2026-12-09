@@ -740,7 +740,8 @@
         "ui/vscode/package.json",
         "ui/vscode/test/logic/menus.test.ts",
         "ui/vscode/test/integration/suite.ts",
-        "tests/test_vscode_files.py"
+        "tests/test_vscode_files.py",
+        "ui/vscode/src/views/epics.ts"
       ],
       "docs": [],
       "acceptance": [
