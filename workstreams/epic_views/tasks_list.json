@@ -776,7 +776,9 @@
         "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/WorkstreamsView.kt",
         "ui/jetbrains/src/test/kotlin/dev/workstream/jetbrains/SnapshotsTest.kt",
         "ui/jetbrains/src/test/kotlin/dev/workstream/jetbrains/EpicsViewTest.kt",
-        "ui/jetbrains/README.md"
+        "ui/jetbrains/README.md",
+        "ui/jetbrains/src/test/kotlin/dev/workstream/jetbrains/HealthViewTest.kt",
+        "tests/test_jetbrains_files.py"
       ],
       "docs": [],
       "acceptance": [
