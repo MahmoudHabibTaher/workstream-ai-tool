@@ -6,6 +6,10 @@ Created 2026-12-09 from `main` at `4f22b82`.
 
 ---
 
+## 2026-12-09: EV-08: JetBrains: Epics tab
+
+Merged as `0171a23a68`. Verified: test pass, make test-jetbrains pass. [Evidence](evidence/EV-08.md).
+
 ## 2026-12-09: EV-06: VS Code: Epics view
 
 Merged as `3ef3d5fee2`. Verified: test pass, make test-vscode pass. [Evidence](evidence/EV-06.md).

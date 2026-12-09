@@ -90,3 +90,15 @@ An epic's children are its features, then the workstreams linked to the epic. Si
 ## D018 (2026-12-09, EV-06): a null shown status falls back to the stored status, then `unknown`
 
 The schema allows `status` (shown) to be null. In that case the row shows the snapshot's `storedStatus`, and `unknown` if that is null too. Both are snapshot facts, so nothing is derived. Rejected: showing a blank label, which would hide the only status the snapshot gives. If the scope rule should forbid even this fallback, show `unknown` only. **Open.**
+
+## D019 (2026-12-09, EV-08): The Epics tab sits second in the tool window, after Workstreams, and HealthViewTest's tab list says so
+
+The tool window's tabs are now `Workstreams, Epics, Review, Health, Budget`, so epics sit next to the workstreams they link. `HealthViewTest.testBudgetRunsAuditOnFirstSelectionAndOnRefreshButNotOnAFileChangeReload` asserts the exact tab list, so I updated that one line in a file outside the brief's list. Rejected: putting Epics last, which would still change that assertion. **Closed.**
+
+## D020 (2026-12-09, EV-08): The detail is plain lines in a read-only JBTextArea, with Open Spec on the tab's toolbar and on double-click
+
+Each line comes from `logic.epicDetail`: ref and title, `Status: <shown> · stored <stored>`, summary, `Spec: <path>`, linked workstreams, an epic's features and a feature's `Implemented by <ws> (<commit or "no commit">)`, which is the wording `ws epic show` uses. A tree row shows the stored status only when it differs from the shown one. The spec path is resolved against the snapshot's `repoRoot`. The tab has no writes and no `revisions.epics` yet: those are EV-09's. Rejected: a TaskPane-style link pane, which would mean refactoring WorkstreamsView.kt, whose appends `test_jetbrains_files.py` pins. **Closed.**
+
+## D021 (2026-12-09, EV-08): each case links to a unittest that runs its Kotlin test through Gradle
+
+The case command is `make test TESTS={test}`, so it runs unittest ids only. `tests.test_jetbrains_files.EpicsCaseTests` runs `./gradlew test` once in `setUpClass`, filtered by `--tests` to the four named Kotlin tests, after deleting the two reports. Each case then requires its own testcase in the Gradle XML report with no failure, error or skipped child, so a filter that matched nothing, a skip or a failure all fail the case. The class skips without a JDK or the local IDE that build.gradle.kts uses, as `make test-jetbrains` is local-only. EV-06 (P2 there) did the same for node. The cost: on a machine that has both, a plain `make test` now runs that one Gradle invocation. tests/test_jetbrains_files.py wasn't in the task's expected file list. Rejected: one Gradle run per case, which costs four runs in `make test`; linking Kotlin ids directly, which the case command can't run. **Closed.**

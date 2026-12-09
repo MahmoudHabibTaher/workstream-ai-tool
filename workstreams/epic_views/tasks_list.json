@@ -858,13 +858,59 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-09T06:19:36Z",
       "baseCommit": "d98c8b1addcc0cfe441ae748ac30b6064dbc46bf",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-09T08:48:42Z",
+      "commit": "0171a23a681ea3e5fef873f0ea8b5af7735ec7b5",
+      "verification": {
+        "tree": "ce39b98864f5296d35724e9a0fe69435161c452d",
+        "at": "2026-12-09T08:48:42Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          },
+          {
+            "key": "make test-jetbrains",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_jetbrains_files.EpicsCaseTests.test_c1_an_epic_with_two_features_parses"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_jetbrains_files.EpicsCaseTests.test_c2_a_done_feature_shows_implemented_by"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_jetbrains_files.EpicsCaseTests.test_c3_open_spec_opens_the_features_spec"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_jetbrains_files.EpicsCaseTests.test_c4_no_epics_shows_the_empty_state"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

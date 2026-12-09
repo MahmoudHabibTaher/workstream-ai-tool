@@ -1,15 +1,14 @@
 # Session handoff
 
-**State:** 5/10 done on `main` at `3ef3d5f`, as of 2026-12-09.
+**State:** 6/10 done on `main` at `0171a23`, as of 2026-12-09.
 
-**Just landed:** EV-06 (`3ef3d5fee2`)
-
-**Still in progress:** EV-08 (coordinator)
+**Just landed:** EV-08 (`0171a23a68`)
 
 **Open decisions:**
 - D018: a null shown status falls back to the stored status, then `unknown` (waiting: EV-07, EV-10)
 
-**Next:** `ws claim --commit EV-05 EV-07` (phase 2).
+**Next:** `ws claim --commit EV-05 EV-07 EV-09` (phase 2).
 
 **Gotchas:**
-- EV-06: - The view's empty-state message is set with `TreeView.message` (from `EPICS_EMPTY` in logic/epics.ts), because a `viewsWelcome` entry can't take its text from the logic module. With no project the view shows the usual no-project welcome.
+- EV-08: - T14's flake happened again. On the first `ws verify` after the D013 unblock, `make test-jetbrains` failed with `ReviewViewTest > testABinaryFileOpensNoDiffAndSaysSo FAILED` / `java.lang.AssertionError at ReviewViewTest.kt:138` (93 tests, 1 failed). That test is outside this task's files. The rerun passed: `PASS test`, `PASS make test-jetbrains`, `PASS cases 4/4`, `OK`.
+- EV-09 will need `revisions.epics` in `Snapshots.revisions`/`Revisions` so that its confirm can pin it. This task left that out because it makes no writes.
