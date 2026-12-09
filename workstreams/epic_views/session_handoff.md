@@ -1,14 +1,15 @@
 # Session handoff
 
-**State:** 6/10 done on `main` at `0171a23`, as of 2026-12-09.
+**State:** 7/10 done on `main` at `5119f7f`, as of 2026-12-09.
 
-**Just landed:** EV-08 (`0171a23a68`)
+**Just landed:** EV-09 (`5119f7f206`)
 
-**Open decisions:**
-- D018: a null shown status falls back to the stored status, then `unknown` (waiting: EV-07, EV-10)
+**Still in progress:** EV-07 (coordinator)
 
-**Next:** `ws claim --commit EV-05 EV-07 EV-09` (phase 2).
+**Next:** `ws claim --commit EV-05` (phase 2).
 
 **Gotchas:**
-- EV-08: - T14's flake happened again. On the first `ws verify` after the D013 unblock, `make test-jetbrains` failed with `ReviewViewTest > testABinaryFileOpensNoDiffAndSaysSo FAILED` / `java.lang.AssertionError at ReviewViewTest.kt:138` (93 tests, 1 failed). That test is outside this task's files. The rerun passed: `PASS test`, `PASS make test-jetbrains`, `PASS cases 4/4`, `OK`.
-- EV-09 will need `revisions.epics` in `Snapshots.revisions`/`Revisions` so that its confirm can pin it. This task left that out because it makes no writes.
+- EV-09: - The list popup (`EpicChooser`) is replaced in tests, since a JBPopup waits for a person; the
+  real popup is only exercised by the owner's hand check (D001).
+- `schema/snapshot.schema.json`'s `statusChoices` description still names only `ws epic status`
+  (carried from EV-02).

@@ -116,3 +116,55 @@ The Epic group goes on the Epics tab's toolbar and popup, with the tab's selecti
 ## D024 (2026-12-09, user): Widen EV-07 files to ui/vscode/src/views/epics.ts; C2 passes ref, title and summary as --flag=value arguments
 
 A row's epic write commands show only if its contextValue names them, and only getTreeItem in views/epics.ts sets that; the plan missed it, as D013 found for EV-06. ws act rejects a split value starting with a dash, so each value is joined to its flag, still one argument each. Rejected: moving contextValue elsewhere (no other place sets it); keeping C2's 'separate arguments' wording, which contradicts the code. **Closed.**
+
+## D025 (2026-12-09, EV-09): The Epic group sits on the Epics tab's toolbar and tree popup and under Tools > Workstreams, not on the Workstreams tab
+
+The tab provides `EPIC_ITEM` (the selected epic or feature) and `EPIC_DRAWN` (the revisions it
+drew from), and every epic action is off without `EPIC_DRAWN`, so no epic write is offered from a
+workstream's screens (out of scope). `Workstreams.Menu` now holds the five groups and
+`Workstreams.Registry.Popup` still the four; WsActionsTest and test_the_plugin_xml assert both.
+This needed `EpicsView.kt` (toolbar, `PopupHandler`, `uiDataSnapshot`, `drawn`) and
+`Workstreams.kt` (`actEpic`, beside `act`), neither in the expected file list. Rejected: finding
+the panel from the context component in WsActions.kt to avoid touching EpicsView.kt, which still
+leaves the group off the tab's own toolbar; running act from WsActions.kt on a pooled thread to
+avoid touching Workstreams.kt, which would duplicate `act`'s notify-then-reload. The plan
+missed these two files as D013 found for Model.kt and Snapshots.kt: widening EV-09's files to
+them unblocks the task with no code change. If only EpicsView.kt is allowed, the `actEpic` call
+can move into WsActions.kt (a pooled thread, then `Workstreams.refresh()`). Settled by D023, which widened the files as proposed. **Closed.**
+
+## D026 (2026-12-09, EV-09): The write pins the revisions the tab was drawn with, taken when the flow opens
+
+`EpicsPanel.drawn` is `Snapshots.revisions` of the snapshot its tree was last drawn from (now with
+`epics`); the action reads it from the data context when it starts and passes it to
+`runActEpic`, as `ActAction` pins its node's. The confirm says the write will be refused when the
+service's latest snapshot has a different registry or epics revision (`epicMoved`). Every epic
+write sends `--expect-registry` as well as `--expect-epics` (D006 allows it for epic-new and
+epic-status), so R5's "registry changed" refusal holds for all four. A snapshot with no
+`revisions.epics` sends no `--expect-epics`, and act refuses for the lack of it. Rejected: pinning
+the service's snapshot at confirm time, which could be newer than the tree the person read. **Closed.**
+
+## D027 (2026-12-09, EV-09): Title and summary go as `--title=` and `--summary=`
+
+One argv element each, as `launchArgv` sends `--prompt=`, so a text starting with `-` is still
+the value (argparse would read `--title -x` as a missing value). C2's summary starts with `-` and
+holds `<b>`, and the test checks it reaches the index as typed. Rejected: `"--title", title`. **Closed.**
+
+## D028 (2026-12-09, EV-09): New Feature is offered on any epic, New Epic wherever the tab drew a snapshot
+
+The snapshot carries no offer for a new ref (as D012 found for the web), so these two aren't
+gated further and `ws act` decides. Set Status, Link and Unlink are on only when the row's
+`statusChoices`, `linkable` or `unlinkable` is non-empty, and the list popup holds exactly that
+list. Rejected: offering New Feature on a feature (for its epic), which the tree's shape doesn't
+call for. **Closed.**
+
+## D029 (2026-12-09, EV-09): EV-09's case wrappers share EV-08's single Gradle run
+
+`_GradleCases` holds `run_case`; `EpicsCaseTests` (EV-08) and `EpicWriteCaseTests` (EV-09) each
+name their cases, and a module-level `_gradle_cases()` runs Gradle once, filtered to all eight
+Kotlin tests, after deleting their reports. So `make test` still makes one Gradle invocation where
+a JDK and the local IDE exist. Rejected: a second class-level Gradle run. **Closed.**
+
+## D030 (2026-12-09, EV-09): The plugin version goes to 0.3.0
+
+The Epics tab (EV-08) and its writes are new features, so the minor version moves. Rejected:
+0.2.2, a patch bump for new features. **Closed.**
