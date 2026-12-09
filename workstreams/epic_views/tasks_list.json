@@ -1,0 +1,810 @@
+{
+  "schemaVersion": 3,
+  "source": "workstreams/epic_views/PLAN.md",
+  "updated": "2026-12-09",
+  "protocolVersion": "1",
+  "tier": "standard",
+  "tasks": [
+    {
+      "id": "EV-01",
+      "phase": 1,
+      "priority": 10,
+      "title": "Epic facts in the snapshot",
+      "kind": "behaviour",
+      "findings": [
+        "R1",
+        "R3",
+        "R4",
+        "R6",
+        "T6",
+        "T7",
+        "D-FACTS"
+      ],
+      "summary": "Add spec, statusChoices, linkable and unlinkable to every epic and feature row, and implementedBy to features, from rules factored out of epics.set_status and registry.link; extend the schema; snapshotVersion stays 1.",
+      "files": [
+        "src/workstream/snapshot.py",
+        "src/workstream/epics.py",
+        "src/workstream/registry.py",
+        "schema/snapshot.schema.json",
+        "tests/test_snapshot.py",
+        "tests/test_epics.py",
+        "tests/test_schema.py"
+      ],
+      "docs": [
+        "docs/decisions/0024-epics.md",
+        "workstreams/epics/DECISIONS.md"
+      ],
+      "acceptance": [
+        {
+          "text": "Epic and feature rows in ws snapshot carry the offers, tested in tests/test_snapshot.py",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A proposed feature with no links: statusChoices is planned and dropped, linkable lists every workstream id, unlinkable is empty, spec is epics/<epic>/<feature>.md"
+            },
+            {
+              "id": "C2",
+              "case": "A feature a workstream closed as done: statusChoices is empty and implementedBy names that workstream and its close commit"
+            },
+            {
+              "id": "C3",
+              "case": "An epic with features never offers done; an epic with no features and no open linked workstream offers done, and its spec is epics/<epic>/EPIC.md"
+            },
+            {
+              "id": "C4",
+              "case": "Under [epics] required, a workstream whose only epic is this one is linked but absent from the epic's unlinkable; a workstream with a second epic is present"
+            }
+          ]
+        },
+        {
+          "text": "ws epic status and ws link --remove refuse exactly what the snapshot leaves out, tested in tests/test_epics.py",
+          "cases": [
+            {
+              "id": "C5",
+              "case": "For each stored status of a feature and an epic, setting every status other than the current one succeeds if and only if it is in that row's statusChoices"
+            },
+            {
+              "id": "C6",
+              "case": "For each linked workstream, ws link --remove succeeds if and only if the workstream is in the row's unlinkable"
+            }
+          ]
+        },
+        {
+          "text": "A snapshot of a project with epics validates against schema/snapshot.schema.json with snapshotVersion 1 (tests/test_schema.py)"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EV-02",
+      "phase": 1,
+      "priority": 20,
+      "title": "Epic writes through ws act",
+      "kind": "behaviour",
+      "findings": [
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5",
+        "T12",
+        "T13",
+        "D-ACT"
+      ],
+      "summary": "Add act.act_epic and EPIC_ACTIONS (epic-new, epic-status, link, unlink) with --ref, --title, --summary, --status and --expect-epics: integration branch only, refuse on a dirty registry or epics path or a stale hash, add a new spec before committing, restore everything on refusal.",
+      "files": [
+        "src/workstream/act.py",
+        "src/workstream/cli.py",
+        "tests/test_act.py"
+      ],
+      "docs": [
+        "docs/decisions/0016-native-ide-ui.md"
+      ],
+      "acceptance": [
+        {
+          "text": "ws act's epic actions write, commit and refuse as designed, tested in tests/test_act.py",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "On main, epic-new for core/login with the drawn --expect-epics writes the spec and index row as ws epic new does and makes one commit holding both, with message 'epic core/login: epic-new (ws act)'"
+            },
+            {
+              "id": "C2",
+              "case": "epic-new in a project with no epics.json and --expect-epics '' succeeds; with a hash taken before another epic was added it is refused as a stale view, and no spec file, epic folder or commit is left"
+            },
+            {
+              "id": "C3",
+              "case": "epic-status --status done on a feature is refused with set_status's message and nothing changes; --status planned on a proposed feature commits the index"
+            },
+            {
+              "id": "C4",
+              "case": "link -w w1 --ref core/login commits w1's row with core and core/login; under required, unlink -w w1 --ref core when core is w1's only epic is refused"
+            },
+            {
+              "id": "C5",
+              "case": "Any epic write with a dirty file under epics/, or run on a task branch, is refused and HEAD does not move"
+            }
+          ]
+        },
+        {
+          "text": "For every status a snapshot row offers, ws act epic-status succeeds, and for every status it leaves out other than the current one it is refused (tests/test_act.py)",
+          "cases": [
+            {
+              "id": "C6",
+              "case": "Over proposed, planned, dropped and done features and epics with and without features, act acceptance equals snapshot statusChoices"
+            }
+          ]
+        },
+        {
+          "text": "act.ACTIONS is still pause, resume, unclaim, sync, and act.EPIC_ACTIONS is epic-new, epic-status, link, unlink (tests/test_act.py)"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EV-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EV-03",
+      "phase": 1,
+      "priority": 30,
+      "title": "ws serve: epic writes and specs",
+      "kind": "behaviour",
+      "findings": [
+        "R1",
+        "R5",
+        "T8",
+        "D-SERVE"
+      ],
+      "summary": "/api/act routes EPIC_ACTIONS to act.act_epic under the same cookie, write checks and lock; GET /api/spec?ref= serves a spec resolved from the ref, never a client path.",
+      "files": [
+        "src/workstream/serve.py",
+        "tests/test_serve.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "The server's epic routes behave as designed, tested in tests/test_serve.py",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "POST /api/act {action: epic-new, ref, title, summary, expectEpics} with the cookie returns 200 with the commit line"
+            },
+            {
+              "id": "C2",
+              "case": "The same POST without the cookie returns 401 and writes nothing"
+            },
+            {
+              "id": "C3",
+              "case": "A stale expectEpics returns 409 with ws act's refusal text"
+            },
+            {
+              "id": "C4",
+              "case": "GET /api/spec?ref=core/login returns the spec's text; an unknown ref or one like ../x returns an error status and reads no file"
+            }
+          ]
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EV-02"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EV-04",
+      "phase": 2,
+      "priority": 40,
+      "title": "Web UI: Epics screen and writes",
+      "kind": "behaviour",
+      "findings": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "T10",
+        "T13",
+        "D-VIEWS"
+      ],
+      "summary": "An Epics nav link and epics.js screen (#/epics, #/epics/<ref>): the tree, a ref page with the rendered spec, links and Implemented by, and the four writes from the row's offers through api.js actEpic with revisions pinned when the box opens.",
+      "files": [
+        "src/workstream/assets/web/app.js",
+        "src/workstream/assets/web/api.js",
+        "src/workstream/assets/web/logic.js",
+        "src/workstream/assets/web/epics.js",
+        "ui/web/tests/logic.test.mjs",
+        "tests/test_web.py",
+        "ui/web/README.md"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "The Epics screen's logic is tested in ui/web/tests/logic.test.mjs (run by tests/test_web.py)",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "#/epics and #/epics/core/login parse to the epics screen and that ref; unknown refs show a not-found line"
+            },
+            {
+              "id": "C2",
+              "case": "A feature whose statusChoices is empty offers no status write; one with planned and dropped offers exactly those"
+            },
+            {
+              "id": "C3",
+              "case": "The link choice lists exactly the row's linkable ids, and unlink exactly its unlinkable ids"
+            },
+            {
+              "id": "C4",
+              "case": "A confirm opened before the snapshot refreshes sends the expectRegistry and expectEpics it was opened with"
+            }
+          ]
+        },
+        {
+          "text": "tests/test_web.py still passes its scans: only api.js POSTs, no markup sinks, every import resolves"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EV-03"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EV-05",
+      "phase": 2,
+      "priority": 50,
+      "title": "Pane: Epics screens and writes",
+      "kind": "behaviour",
+      "findings": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "T9",
+        "T10",
+        "T11",
+        "D-VIEWS"
+      ],
+      "summary": "An Epics button on the Registry screen; epics and epic screens; text through $.ui.ask, choices as Button screens from the row's offers; each write runs ws act with revisions pinned at confirm open. Bump the View shape and the plugin version.",
+      "files": [
+        "ui/mod/types/index.d.ts",
+        "ui/mod/hooks/data.ts",
+        "ui/mod/hooks/register.tsx",
+        "ui/mod/hooks/views/epics.tsx",
+        "ui/mod/hooks/views/registry.tsx",
+        "ui/mod/tests/epics.test.tsx",
+        "tests/test_mod_files.py",
+        "ui/mod/.claude-plugin/plugin.json",
+        "ui/mod/README.md"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "The pane's Epics screens are tested in ui/mod/tests/epics.test.tsx (make test-mod)",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "The Registry screen's Epics button opens the tree, each row showing its shown status and linked workstreams"
+            },
+            {
+              "id": "C2",
+              "case": "A feature's page shows its spec text and an Implemented by line for each closing workstream"
+            },
+            {
+              "id": "C3",
+              "case": "New feature: three answered asks send one ws act epic-new with --ref, --title, --summary and the --expect-epics held when the first ask opened; a dismissed ask sends nothing"
+            },
+            {
+              "id": "C4",
+              "case": "The link screen lists only linkable workstreams; confirming one sends ws act link -w <ws> --ref <ref> with the pinned revisions"
+            },
+            {
+              "id": "C5",
+              "case": "A refused act shows its line, and the screen redraws from a fresh snapshot"
+            }
+          ]
+        },
+        {
+          "text": "tests/test_mod_files.py holds the new act argv literals and its forbidden-word scan passes"
+        }
+      ],
+      "verify": [
+        "test",
+        "make test-mod"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EV-02"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EV-06",
+      "phase": 2,
+      "priority": 60,
+      "title": "VS Code: Epics view",
+      "kind": "behaviour",
+      "findings": [
+        "R1",
+        "T7",
+        "T10",
+        "D-VIEWS"
+      ],
+      "summary": "An Epics tree view in the workstreams container (epic, feature, linked workstream) from the snapshot's epics, with shown status, Implemented by, and an Open Spec command opening the row's spec path; an empty state when there are none.",
+      "files": [
+        "ui/vscode/package.json",
+        "ui/vscode/src/extension.ts",
+        "ui/vscode/src/logic/epics.ts",
+        "ui/vscode/src/views/epics.ts",
+        "ui/vscode/test/logic/epics.test.ts",
+        "tests/test_vscode_files.py",
+        "ui/vscode/README.md"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "The Epics tree's logic is tested in ui/vscode/test/logic/epics.test.ts (run by make test)",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A snapshot with one epic and two features gives an epic node with two feature children, each labelled with its shown status, and linked workstreams under each"
+            },
+            {
+              "id": "C2",
+              "case": "A done feature's item shows 'Implemented by <ws> (<commit>)'"
+            },
+            {
+              "id": "C3",
+              "case": "A snapshot with no epics gives the empty-state message and no nodes"
+            }
+          ]
+        },
+        {
+          "text": "make test-vscode passes, including an integration check that Open Spec opens the row's spec path"
+        },
+        {
+          "text": "tests/test_vscode_files.py lists the new view id in the workstreams container"
+        }
+      ],
+      "verify": [
+        "test",
+        "make test-vscode"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EV-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EV-07",
+      "phase": 2,
+      "priority": 70,
+      "title": "VS Code: epic writes",
+      "kind": "behaviour",
+      "findings": [
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "T10",
+        "T11",
+        "T13",
+        "D-VIEWS"
+      ],
+      "summary": "New Epic, New Feature, Set Status, Link and Unlink on the Epics view: input boxes for text, quick picks fed only from statusChoices, linkable and unlinkable, a modal confirm pinning revisions, runAct with the epic argv. Bump the extension version.",
+      "files": [
+        "ui/vscode/src/cli.ts",
+        "ui/vscode/src/commands.ts",
+        "ui/vscode/src/logic/actions.ts",
+        "ui/vscode/package.json",
+        "ui/vscode/test/logic/menus.test.ts",
+        "ui/vscode/test/integration/suite.ts",
+        "tests/test_vscode_files.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "Epic writes are tested in ui/vscode/test/logic/menus.test.ts and ui/vscode/test/integration/suite.ts",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A feature item offers in its menu only the epic writes its row allows; a done feature offers no Set Status"
+            },
+            {
+              "id": "C2",
+              "case": "New Feature with id, title and summary entered runs ws act epic-new with those as separate arguments and the pinned --expect-epics, and the view shows the new proposed feature"
+            },
+            {
+              "id": "C3",
+              "case": "Cancelling any input box or pick runs nothing"
+            },
+            {
+              "id": "C4",
+              "case": "Confirming a link after epics.json changed from a shell shows ws act's stale-view refusal and HEAD does not move"
+            }
+          ]
+        },
+        {
+          "text": "tests/test_vscode_files.py pins the new commands' when clauses and the cli.ts act argv"
+        }
+      ],
+      "verify": [
+        "test",
+        "make test-vscode"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EV-02",
+        "EV-06"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EV-08",
+      "phase": 2,
+      "priority": 80,
+      "title": "JetBrains: Epics tab",
+      "kind": "behaviour",
+      "findings": [
+        "R1",
+        "T7",
+        "T13",
+        "T14",
+        "D-VIEWS"
+      ],
+      "summary": "An Epics tab in the tool window: a tree of epics and features from the snapshot beside the selected ref's detail (shown and stored status, summary, linked workstreams, Implemented by), and opening the row's spec in the editor.",
+      "files": [
+        "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/Snapshots.kt",
+        "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/logic/Format.kt",
+        "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/EpicsView.kt",
+        "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/WorkstreamsView.kt",
+        "ui/jetbrains/src/test/kotlin/dev/workstream/jetbrains/SnapshotsTest.kt",
+        "ui/jetbrains/src/test/kotlin/dev/workstream/jetbrains/EpicsViewTest.kt",
+        "ui/jetbrains/README.md"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "The Epics tab is tested in SnapshotsTest.kt and EpicsViewTest.kt (make test-jetbrains)",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A snapshot with one epic and two features parses into one epic with two features carrying status, storedStatus, spec and offers"
+            },
+            {
+              "id": "C2",
+              "case": "Selecting a done feature shows its detail with 'Implemented by <ws> (<commit>)'"
+            },
+            {
+              "id": "C3",
+              "case": "Open Spec on a feature opens its spec path in the editor"
+            },
+            {
+              "id": "C4",
+              "case": "A snapshot with no epics shows the empty state"
+            }
+          ]
+        }
+      ],
+      "verify": [
+        "test",
+        "make test-jetbrains"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EV-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EV-09",
+      "phase": 2,
+      "priority": 90,
+      "title": "JetBrains: epic writes",
+      "kind": "behaviour",
+      "findings": [
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "T10",
+        "T11",
+        "T13",
+        "T14",
+        "D-VIEWS"
+      ],
+      "summary": "New Epic, New Feature, Set Status, Link and Unlink in a fifth action group, Epic: text through Text.ask, choices from the row's offers, a confirm pinning revisions, Cli.runActEpic. Bump the plugin version.",
+      "files": [
+        "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/Cli.kt",
+        "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/WsActions.kt",
+        "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/logic/Actions.kt",
+        "ui/jetbrains/src/main/resources/META-INF/plugin.xml",
+        "ui/jetbrains/src/test/kotlin/dev/workstream/jetbrains/WsActionsTest.kt",
+        "tests/test_jetbrains_files.py",
+        "ui/jetbrains/build.gradle.kts"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "Epic writes are tested in WsActionsTest.kt (make test-jetbrains)",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "On a done feature, Set Status is disabled; on a proposed one its choices are exactly the row's statusChoices"
+            },
+            {
+              "id": "C2",
+              "case": "A confirmed New Feature with id, title and summary is one ws act epic-new commit and the tab shows the new proposed feature"
+            },
+            {
+              "id": "C3",
+              "case": "Cancelling an input dialog or choice runs nothing"
+            },
+            {
+              "id": "C4",
+              "case": "Confirming a link after epics.json changed from a shell is refused as stale and HEAD does not move"
+            }
+          ]
+        },
+        {
+          "text": "tests/test_jetbrains_files.py pins the ordered action ids with the Epic group and the Cli.kt epic argv"
+        }
+      ],
+      "verify": [
+        "test",
+        "make test-jetbrains"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EV-02",
+        "EV-08"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EV-10",
+      "phase": 3,
+      "priority": 100,
+      "title": "Prove it by hand in all four, and the record",
+      "kind": "docs",
+      "findings": [
+        "R7",
+        "T9",
+        "T14",
+        "D-PROOF"
+      ],
+      "summary": "Build the D-PROOF sample from a wheel; the owner checks the pane, web UI, VS Code and IntelliJ; write docs/decisions/0025-epic-views.md with what was built, what was seen per surface and what stays open.",
+      "files": [
+        "docs/decisions/0025-epic-views.md",
+        "README.md"
+      ],
+      "docs": [
+        "docs/decisions/0019-ui-redesign.md",
+        "docs/decisions/0024-epics.md"
+      ],
+      "acceptance": [
+        {
+          "text": "make test, make test-mod, make test-vscode and make test-jetbrains pass on the merged tree"
+        },
+        {
+          "text": "The owner saw, in each of the pane, web UI, VS Code and IntelliJ: the tree, a spec opened, a feature created, a status set with a done feature offering none, a link and an unlink with the last epic not offered, and a stale write refused with HEAD unmoved",
+          "kind": "manual"
+        },
+        {
+          "text": "docs/decisions/0025-epic-views.md has a per-surface table of what was seen, and lists the pane's unpinned confirm for the existing four writes as left open"
+        }
+      ],
+      "verify": [
+        "test",
+        "make test-mod",
+        "make test-vscode",
+        "make test-jetbrains"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EV-04",
+        "EV-05",
+        "EV-07",
+        "EV-09"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "foreground",
+      "requires": [
+        "user"
+      ],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    }
+  ],
+  "scope": {
+    "inScope": [
+      "src/workstream/act.py",
+      "src/workstream/cli.py",
+      "src/workstream/snapshot.py",
+      "src/workstream/epics.py",
+      "src/workstream/registry.py",
+      "src/workstream/serve.py",
+      "schema/snapshot.schema.json",
+      "src/workstream/assets/web/",
+      "ui/mod/",
+      "ui/vscode/",
+      "ui/jetbrains/",
+      "ui/web/",
+      "tests/",
+      "docs/decisions/0025-epic-views.md"
+    ],
+    "outOfScope": [
+      "marking a feature done outside ws close",
+      "editing spec text in a UI",
+      "closing or creating a workstream from a UI",
+      "linking from a workstream's own screens",
+      "the pane's existing confirm pinning",
+      "0024's open CLI items",
+      "Copilot evals"
+    ],
+    "rule": "Every write is a ws act action, and every fact or choice a surface shows comes from the snapshot or a CLI command; no surface works out a status or decides what is allowed."
+  },
+  "plan": {
+    "approvedBy": "user",
+    "approvedAt": "2026-12-09",
+    "sha256": "ce32744813964848c75a690bd52cb6aad778244560da8ac349497e76170c9f65"
+  }
+}

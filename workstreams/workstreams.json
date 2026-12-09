@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-12-08",
+  "updated": "2026-12-09",
   "workstreams": [
     {
       "id": "project_adaptation",
@@ -823,6 +823,35 @@
           "leftOpen": []
         }
       }
+    },
+    {
+      "id": "epic_views",
+      "title": "Epics in the views",
+      "summary": "Every UI surface shows epics and features and creates, sets status on and links them through guarded ws act writes.",
+      "status": "planned",
+      "taskPrefix": "EV",
+      "path": "workstreams/epic_views",
+      "tier": "standard",
+      "created": "2026-12-09",
+      "startedAt": null,
+      "completedAt": null,
+      "baseCommit": "4f22b82",
+      "dependsOn": [],
+      "epics": [
+        "views"
+      ],
+      "features": [
+        "views/epics"
+      ],
+      "progress": {
+        "total": 10,
+        "todo": 10,
+        "in-progress": 0,
+        "blocked": 0,
+        "done": 0,
+        "deferred": 0
+      },
+      "notes": ""
     }
   ]
 }
