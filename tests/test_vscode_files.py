@@ -21,6 +21,7 @@ REPO = Path(__file__).resolve().parent.parent
 PACKAGE = REPO / "ui" / "vscode"
 SRC = PACKAGE / "src"
 NODE = shutil.which("node")
+VSCODE_APP = Path("/Applications/Visual Studio Code.app/Contents/MacOS/Code")
 FORBIDDEN = re.compile(
     r"\b(develop|subsonic|cargo|gradle|npm|manage_workstreams|python3"
     r"|dispatch-tasks|coordinate-workstream|claude|copilot|anthropic|openai|codex)\b"
@@ -218,6 +219,36 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(items, [r"view == workstreams.epics && viewItem =~ /^(epic|feature)( |$)/"])
         self.assertIn("await vscode.commands.executeCommand('vscode.open', uri)", (SRC / "views" / "epics.ts").read_text())
 
+    def test_the_epic_writes_show_only_where_offered(self) -> None:
+        """epic_views D-VIEWS: each epic write keys on the `epicact:<write>` word the Epics view's
+        item carries from its row's `statusChoices`, `linkable` and `unlinkable`; New Feature is on
+        an epic, New Epic on the view's title (with a project) and a root. None is in the palette."""
+        contributes = json.loads((PACKAGE / "package.json").read_text())["contributes"]
+        commands = {c["command"] for c in contributes["commands"]}
+        hidden = {m["command"] for m in contributes["menus"]["commandPalette"] if m["when"] == "false"}
+        epic_items = {m["command"]: m["when"] for m in contributes["menus"]["view/item/context"]
+                      if m["group"].startswith("5_epic")}
+        self.assertEqual(epic_items, {
+            "workstreams.newEpic": "view == workstreams.epics && viewItem == root",
+            "workstreams.newFeature": "view == workstreams.epics && viewItem =~ /^epic( |$)/",
+            "workstreams.setEpicStatus": "view == workstreams.epics && viewItem =~ /(^| )epicact:epic-status( |$)/",
+            "workstreams.linkWorkstream": "view == workstreams.epics && viewItem =~ /(^| )epicact:link( |$)/",
+            "workstreams.unlinkWorkstream": "view == workstreams.epics && viewItem =~ /(^| )epicact:unlink( |$)/",
+        })
+        epic_titles = [(m["command"], m["when"]) for m in contributes["menus"]["view/title"] if m["group"].startswith("5_epic")]
+        self.assertEqual(epic_titles, [("workstreams.newEpic", "view == workstreams.epics && workstreams.hasProject")])
+        for command in epic_items:
+            self.assertIn(command, commands)
+            self.assertIn(command, hidden)
+        self.assertIn("item.contextValue = epicContextValue(node.kind, epicWrites(epicRowOf(this.store.snapshots[node.root], node.ref)))",
+                      (SRC / "views" / "epics.ts").read_text())
+        # Plan T11: epic writes have their own path and stay out of WRITES.
+        actions = (SRC / "logic" / "actions.ts").read_text()
+        self.assertIn("export const WRITES = ['pause', 'resume', 'sync', 'unclaim'] as const", actions)
+        self.assertIn("export const EPIC_WRITES = ['epic-status', 'link', 'unlink'] as const", actions)
+        self.assertIn("await runEpicAct(cli, root, ask, pinned)", (SRC / "commands.ts").read_text())
+        self.assertEqual(json.loads((PACKAGE / "package.json").read_text())["version"], "0.3.0")
+
     def test_gate_and_range_lines_keep_the_web_uis_cases(self) -> None:
         """The ported gateSummary, rangeLine and statLine are tested with the web UI's own
         asserts, line for line."""
@@ -266,6 +297,47 @@ class EpicsLogicCaseTests(unittest.TestCase):
         self.run_case("C3")
 
 
+@unittest.skipUnless(NODE, "no node here; the extension's logic is checked where there is one")
+class EpicWritesMenuCaseTests(unittest.TestCase):
+    """epic_views EV-07's C1, a node test in test/logic/menus.test.ts run alone; exactly one runs."""
+
+    def test_c1_a_feature_offers_only_its_rows_epic_writes(self) -> None:
+        done = subprocess.run([NODE, "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "--test",
+                               "--test-name-pattern=^C1: ", "test/logic/menus.test.ts"],
+                              cwd=PACKAGE, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout[-3000:] + done.stderr[-1000:])
+        self.assertRegex(done.stdout, r"(?m)^ℹ pass 1$")
+        self.assertRegex(done.stdout, r"(?m)^ℹ fail 0$")
+
+
+@unittest.skipUnless(NODE and VSCODE_APP.is_file(), "needs node and VS Code installed, as make test-vscode does")
+class EpicWritesIntegrationCaseTests(unittest.TestCase):
+    """epic_views EV-07's C2 to C4 run inside VS Code, in suite.ts's `epics` case. One build and
+    run takes all three; the suite stops at its first failure and prints `case C<n> ok` only after
+    a case's asserts pass, so each case needs its own line."""
+
+    out = ""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        built = subprocess.run(["npm", "run", "build"], cwd=PACKAGE, capture_output=True, text=True)
+        ran = subprocess.run([NODE or "node", "out/test/integration/runTest.js"], cwd=PACKAGE,
+                             capture_output=True, text=True) if built.returncode == 0 else built
+        cls.out = ran.stdout + ran.stderr
+
+    def run_case(self, case: str) -> None:
+        self.assertRegex(type(self).out, rf"(?m)^case {case} ok$", type(self).out[-3000:])
+
+    def test_c2_new_feature_runs_epic_new_and_shows_it_proposed(self) -> None:
+        self.run_case("C2")
+
+    def test_c3_cancelling_any_box_or_pick_runs_nothing(self) -> None:
+        self.run_case("C3")
+
+    def test_c4_a_stale_link_is_refused_and_head_stays(self) -> None:
+        self.run_case("C4")
+
+
 class TheCliAnswersTheExtensionTests(WsTestCase):
     def setUp(self) -> None:
         super().setUp()
@@ -291,7 +363,11 @@ class TheCliAnswersTheExtensionTests(WsTestCase):
                      "['launch', 'check', '-w', wsId, '--kind', kind, ...(agent ? ['--agent', agent] : []), '--json']",
                      "['launch', 'agents', '--json']",
                      "['launch', 'argv', '-w', wsId, '--agent', ask.agent, '--prompt-kind', ask.kind, `--prompt=${ask.prompt}`]",
-                     "args.push('--effort', ask.effort)", "args.push('--permissions', ask.permissions)", "args.push('--json')"):
+                     "args.push('--effort', ask.effort)", "args.push('--permissions', ask.permissions)", "args.push('--json')",
+                     "['act', confirm.action, `--ref=${confirm.ref}`]", "args.push('-w', confirm.workstream)",
+                     "args.push(`--title=${confirm.title}`)", "args.push(`--summary=${confirm.summary}`)",
+                     "args.push('--status', confirm.status)",
+                     "args.push('--expect-registry', revisions.registry, `--expect-epics=${revisions.epics ?? ''}`)"):
             self.assertIn(line, source)
         self.assertEqual(self.ok("root").strip(), str(self.root))
         self.assertEqual(json.loads(self.ok("snapshot"))["snapshotVersion"], 1)
@@ -325,6 +401,18 @@ class TheCliAnswersTheExtensionTests(WsTestCase):
             self.assertEqual(built["argv"][-1], "-x edited")
         self.assertIn("alpha: pause", self.ok("act", "pause", "-w", "alpha", "--expect-registry", registry,
                                               "--expect-tasks", tasks))
+        # runEpicAct's argv for each epic write, from a project with no epics index (`""`), with
+        # a title and summary that start with a dash.
+        def revs() -> tuple[str, str]:
+            got = json.loads(self.ok("snapshot"))["revisions"]
+            return got["registry"], got.get("epics") or ""
+        reg, eps = revs()
+        self.assertIn("epic core: epic-new", self.ok("act", "epic-new", "--ref=core", "--title=-Core", "--summary=-a $(x)",
+                                                      "--expect-registry", reg, f"--expect-epics={eps}"))
+        for argv in (("link", "--ref=core", "-w", "alpha"), ("unlink", "--ref=core", "-w", "alpha"),
+                     ("epic-status", "--ref=core", "--status", "planned")):
+            reg, eps = revs()
+            self.assertIn(f"epic core: {argv[0]}", self.ok("act", *argv, "--expect-registry", reg, f"--expect-epics={eps}"))
 
 
 if __name__ == "__main__":

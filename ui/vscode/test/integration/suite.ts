@@ -12,6 +12,7 @@ import type { Step } from '../../src/launchFlow.ts'
 import { EPICS_EMPTY } from '../../src/logic/epics.ts'
 import type { HealthNode } from '../../src/logic/health.ts'
 import type { ReviewNode } from '../../src/logic/review.ts'
+import type { EpicsViewNode } from '../../src/views/epics.ts'
 import type { WorkstreamNode } from '../../src/views/workstreams.ts'
 
 const BRANCH_CLI = ['python3', '-B', '-m', 'workstream']
@@ -51,6 +52,7 @@ export async function run(): Promise<void> {
   } else if (which === 'epics') {
     assert.deepEqual(api.shown, [])
     await epicsView(api, started.roots[0])
+    await epicWrites(api, started.roots[0])
   } else if (which === 'review') {
     assert.deepEqual(api.shown, [])
     await reviewQueue(api, started.roots[0])
@@ -281,6 +283,11 @@ async function graphAndOverview(api: Api, root: string): Promise<void> {
   console.log(`overview: ${label(doc)} opened ${editor.uri.fsPath}`)
 }
 
+// The input box and quick pick answers a workstream write never asks for: asking fails the run.
+const unasked = {
+  text: async (): Promise<string | undefined> => assert.fail('no input box was expected'),
+  pick: async (): Promise<string | undefined> => assert.fail('no quick pick was expected'),
+}
 const git = (root: string, ...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
 const context = (i: Item | undefined) => String(i?.item.contextValue ?? '')
 
@@ -341,7 +348,7 @@ async function writes(api: Api, root: string): Promise<void> {
   // 1. A confirmed pause from a title menu (no item passed) commits through ws act against the
   // drawn revisions, and the tree shows paused.
   const asked: string[] = []
-  api.ui = { confirm: async text => { asked.push(`${text.message} | ${text.detail}`); return true }, reason: async () => undefined }
+  api.ui = { ...unasked, confirm: async text => { asked.push(`${text.message} | ${text.detail}`); return true }, reason: async () => undefined }
   const before = git(root, 'rev-parse', 'HEAD')
   const ranBefore = api.ran.length
   await vscode.commands.executeCommand('workstreams.pause')
@@ -367,6 +374,7 @@ async function writes(api: Api, root: string): Promise<void> {
   let head = ''
   let status = ''
   api.ui = {
+    ...unasked,
     confirm: async text => {
       asked.push(`${text.message} | ${text.detail}`)
       const reg = JSON.parse(readFileSync(registryFile, 'utf8')) as { workstreams: { id: string; summary?: string }[] }
@@ -393,7 +401,7 @@ async function writes(api: Api, root: string): Promise<void> {
   console.log(`stale: shown ${JSON.stringify(api.shown.at(-1))}; HEAD ${git(root, 'log', '-1', '--format=%h %s')} unchanged; status ${JSON.stringify(status)}; tree ${line(after.alpha)}`)
 
   // A box opened on a row drawn before the latest reload says the write will be refused.
-  api.ui = { confirm: async text => { asked.push(`${text.message} | ${text.detail}`); return true }, reason: async () => undefined }
+  api.ui = { ...unasked, confirm: async text => { asked.push(`${text.message} | ${text.detail}`); return true }, reason: async () => undefined }
   await vscode.commands.executeCommand('workstreams.resume', paused.alpha.node)
   assert.match(asked.at(-1) ?? '', /This has changed since the tree drew it, so the write will be refused\./)
   assert.match(api.shown.at(-1) ?? '', /^refused: stale view/)
@@ -419,7 +427,7 @@ async function launches(api: Api, root: string): Promise<void> {
   const config = vscode.workspace.getConfiguration('workstreams')
   const reasons: string[] = []
   let answer: string | undefined
-  api.ui = { confirm: async () => false, reason: async id => { reasons.push(id); return answer } }
+  api.ui = { ...unasked, confirm: async () => false, reason: async id => { reasons.push(id); return answer } }
   // The flow's quick picks, answered by script: a step's answer is the id of the choice to take,
   // null is Escape, and a step with no answer takes the first choice, as Enter would. `offered`
   // holds each pick's step and its choices' labels in the order shown.
@@ -731,7 +739,7 @@ async function healthAndBudget(api: Api, root: string): Promise<void> {
   assert.ok(tree)
   await api.settled()
   const asked: string[] = []
-  api.ui = { confirm: async text => { asked.push(`${text.message} | ${text.detail}`); return true }, reason: async () => undefined }
+  api.ui = { ...unasked, confirm: async text => { asked.push(`${text.message} | ${text.detail}`); return true }, reason: async () => undefined }
 
   // 1. A-1's stale claim is in the Health tree, offering unclaim, and in the Problems panel at
   // line 1 of alpha's tasks file.
@@ -949,7 +957,7 @@ async function epicsView(api: Api, root: string): Promise<void> {
   assert.match(String(feature.item.description), /^(planned|proposed|active)$/)
   assert.deepEqual(feature.children.map(label), ['alpha'])
   for (const [item, spec] of [[top[0], 'EPIC.md'], [feature, 'epics.md']] as const) {
-    assert.equal(item.item.contextValue, (item.node as { kind: string }).kind)
+    assert.match(String(item.item.contextValue), new RegExp(`^${(item.node as { kind: string }).kind}( |$)`))
     await vscode.commands.executeCommand('workstreams.openSpec', item.node)
     const expected = realpathSync(join(root, 'epics', 'views', spec))
     assert.equal(realpathSync(api.specs.at(-1)?.fsPath ?? ''), expected)
@@ -960,4 +968,127 @@ async function epicsView(api: Api, root: string): Promise<void> {
     assert.equal(editor.document.getText(), readFileSync(expected, 'utf8'))
     console.log(`Open Spec opened ${editor.document.uri.fsPath}`)
   }
+}
+
+type EpicItem = Item<EpicsViewNode>
+const epicItems = async (api: Api) => {
+  assert.ok(api.epics)
+  const top = (await walk(api.epics)) as EpicItem[]
+  return { epic: top[0], features: top[0].children.filter(c => c.node.kind === 'feature') }
+}
+const acts = (api: Api, from: number) => api.ran.slice(from).filter(argv => argv[BRANCH_CLI.length] === 'act')
+
+// epic_views EV-07: the Epics view's writes, each one `ws act` with the epic argv, asked through
+// input boxes and quick picks fed from the row, confirmed in a modal that pins the revisions.
+async function epicWrites(api: Api, root: string): Promise<void> {
+  await api.settled()
+  let drawn = await epicItems(api)
+  // The snapshot offers the epic a status and an unlink (alpha), nothing to link.
+  assert.equal(context(drawn.epic), 'epic epicact:epic-status epicact:unlink')
+  assert.equal(context(byName(drawn.features, 'epics: Epic tree')), 'feature epicact:epic-status epicact:unlink')
+
+  // C3: cancelling any input box or pick, or the confirm, runs nothing.
+  const head0 = git(root, 'rev-parse', 'HEAD')
+  const ran0 = api.ran.length
+  const asked: string[] = []
+  let picks: string[][] = []
+  for (const [command, node] of [['workstreams.newFeature', drawn.epic.node], ['workstreams.newEpic', undefined]] as const) {
+    for (const cancelAt of [0, 1, 2]) {
+      let n = 0
+      api.ui = {
+        ...unasked,
+        confirm: async () => assert.fail('a cancelled box reached the confirm'),
+        reason: async () => undefined,
+        text: async ask => { asked.push(ask.prompt); return n++ === cancelAt ? undefined : 'x' },
+      }
+      await vscode.commands.executeCommand(command, node)
+      assert.equal(n, cancelAt + 1, `${command} asked past the cancelled box`)
+    }
+  }
+  api.ui = {
+    ...unasked,
+    confirm: async () => assert.fail('a cancelled pick reached the confirm'),
+    reason: async () => undefined,
+    pick: async ask => { picks.push(ask.choices); return undefined },
+  }
+  await vscode.commands.executeCommand('workstreams.setEpicStatus', drawn.epic.node)
+  await vscode.commands.executeCommand('workstreams.unlinkWorkstream', drawn.epic.node)
+  // The picks held exactly the row's lists.
+  assert.deepEqual(picks, [['planned', 'dropped'], ['alpha']])
+  let declined = 0
+  api.ui = { ...unasked, confirm: async () => { declined++; return false }, reason: async () => undefined, pick: async ask => ask.choices[0] }
+  await vscode.commands.executeCommand('workstreams.setEpicStatus', drawn.epic.node)
+  assert.equal(declined, 1)
+  assert.deepEqual(acts(api, ran0), [])
+  assert.equal(git(root, 'rev-parse', 'HEAD'), head0)
+  assert.equal(git(root, 'status', '--porcelain'), '')
+  console.log(`cancelled: asked ${JSON.stringify(asked)}, picks ${JSON.stringify(picks)}, act ran ${acts(api, ran0).length} times, HEAD ${git(root, 'log', '-1', '--format=%h %s')}`)
+  console.log('case C3 ok')
+
+  // C2: New Feature with an id, title and summary runs epic-new with each as its own argument and
+  // the pinned revisions, commits, and the view shows the feature as proposed.
+  const snap = api.store?.snapshots[root]
+  assert.ok(snap)
+  const pinned = snap.revisions
+  assert.match(String(pinned.epics), /^[0-9a-f]{64}$/)
+  const answers = ['new', '-New things', 'a $(shell) "quoted" summary']
+  const prompts: string[] = []
+  const confirmed: string[] = []
+  api.ui = {
+    ...unasked,
+    confirm: async text => { confirmed.push(`${text.message} | ${text.detail}`); return true },
+    reason: async () => undefined,
+    text: async ask => { prompts.push(ask.prompt); return answers[prompts.length - 1] },
+  }
+  const ran1 = api.ran.length
+  await vscode.commands.executeCommand('workstreams.newFeature', drawn.epic.node)
+  assert.deepEqual(confirmed, ['New feature views/new? | This commits "epic views/new: epic-new" on main.'])
+  const made = acts(api, ran1)
+  assert.deepEqual(made, [[...BRANCH_CLI, 'act', 'epic-new', '--ref=views/new', '--title=-New things', '--summary=a $(shell) "quoted" summary',
+    '--expect-registry', pinned.registry, `--expect-epics=${String(pinned.epics)}`]])
+  assert.equal(git(root, 'rev-parse', 'HEAD~1'), head0)
+  assert.equal(git(root, 'log', '-1', '--format=%s'), 'epic views/new: epic-new (ws act)')
+  drawn = await until('views/new in the tree', async () => {
+    const got = await epicItems(api)
+    return got.features.some(f => label(f) === 'new: -New things' && String(f.item.description) === 'proposed') ? got : undefined
+  })
+  const added = byName(drawn.features, 'new: -New things')
+  console.log(`new feature: ran ${JSON.stringify(made[0].slice(BRANCH_CLI.length))}; HEAD ${git(root, 'log', '-1', '--format=%h %s')}; shown ${JSON.stringify(api.shown.at(-1))}; tree ${line(added)} ${JSON.stringify(context(added))}`)
+  console.log('case C2 ok')
+
+  // C4: a link confirmed after epics.json changed from a shell shows act's stale-view refusal,
+  // and HEAD stays at the shell's commit.
+  assert.equal(context(added), 'feature epicact:epic-status epicact:link')
+  const index = join(root, 'epics', 'epics.json')
+  let head = ''
+  let status = ''
+  picks = []
+  api.ui = {
+    ...unasked,
+    reason: async () => undefined,
+    pick: async ask => { picks.push(ask.choices); return ask.choices[0] },
+    confirm: async text => {
+      confirmed.push(`${text.message} | ${text.detail}`)
+      const data = JSON.parse(readFileSync(index, 'utf8')) as { epics: { id: string; summary: string }[] }
+      data.epics[0].summary = 'edited from a shell'
+      writeFileSync(index, JSON.stringify(data, null, 2) + '\n')
+      git(root, 'commit', '-qam', 'epics from a shell')
+      head = git(root, 'rev-parse', 'HEAD')
+      status = git(root, 'status', '--porcelain')
+      return true
+    },
+  }
+  const ran2 = api.ran.length
+  await vscode.commands.executeCommand('workstreams.linkWorkstream', added.node)
+  assert.deepEqual(picks, [['alpha']])
+  assert.equal(confirmed.at(-1), 'Link alpha to views/new? | This commits "epic views/new: link alpha" on main.')
+  const link = acts(api, ran2)
+  assert.equal(link.length, 1)
+  assert.deepEqual(link[0].slice(BRANCH_CLI.length, BRANCH_CLI.length + 5), ['act', 'link', '--ref=views/new', '-w', 'alpha'])
+  assert.match(api.shown.at(-1) ?? '', /^refused: stale view: the epics index changed since it was drawn/)
+  assert.equal(git(root, 'rev-parse', 'HEAD'), head)
+  assert.equal(git(root, 'log', '-1', '--format=%s'), 'epics from a shell')
+  assert.equal(git(root, 'status', '--porcelain'), status)
+  console.log(`stale link: shown ${JSON.stringify(api.shown.at(-1))}; HEAD ${git(root, 'log', '-1', '--format=%h %s')} unchanged`)
+  console.log('case C4 ok')
 }
