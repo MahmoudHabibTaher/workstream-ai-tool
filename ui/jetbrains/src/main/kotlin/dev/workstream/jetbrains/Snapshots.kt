@@ -120,7 +120,7 @@ object Snapshots {
     fun revisions(snap: JsonObject): Revisions? = snap.obj("revisions")?.let { r ->
         val registry = r.str("registry") ?: return@let null
         val tasks = r.obj("tasks")?.entrySet()?.filter { it.value.isJsonPrimitive }?.associate { it.key to it.value.asString } ?: mapOf()
-        Revisions(registry, tasks)
+        Revisions(registry, tasks, r.str("epics"))
     }
 
     fun integrationBranch(snap: JsonObject): String? = snap.str("integrationBranch")

@@ -74,6 +74,75 @@ fun confirmText(ws: String, action: String, task: String?, branch: String, behin
     return ConfirmText("${action.replaceFirstChar { it.uppercase() }} ${task ?: ws}?", lines)
 }
 
+// --- the Epic group (D-VIEWS): its own targeting, a ref and text, never in WRITES (plan T11) ---
+
+/** The Epic group's writes, in menu order. */
+const val NEW_EPIC = "new-epic"
+const val NEW_FEATURE = "new-feature"
+const val SET_STATUS = "epic-status"
+const val LINK = "link"
+const val UNLINK = "unlink"
+val EPIC_WRITES = listOf(NEW_EPIC, NEW_FEATURE, SET_STATUS, LINK, UNLINK)
+
+/** The choices a write offers on this item, exactly as its row printed them; null for a write that takes text. */
+fun epicChoices(item: EpicItem?, write: String): List<String>? = when (write) {
+    SET_STATUS -> item?.statusChoices ?: listOf()
+    LINK -> item?.linkable ?: listOf()
+    UNLINK -> item?.unlinkable ?: listOf()
+    else -> null
+}
+
+/**
+ * Whether the Epics tab, drawn from a snapshot with these revisions, offers this write on the
+ * selected item. The snapshot carries no offer for a new ref, so New Epic is on wherever the tab
+ * is and New Feature on any epic, and `ws act` decides; the others need a choice the row printed.
+ */
+fun epicOffered(item: EpicItem?, drawn: Revisions?, write: String): Boolean {
+    if (drawn == null) return false
+    return when (write) {
+        NEW_EPIC -> true
+        NEW_FEATURE -> item is Epic
+        else -> !epicChoices(item, write).isNullOrEmpty()
+    }
+}
+
+/** What act commits, without its ` (ws act)` tail, as commitLine is for a workstream's write. */
+fun epicCommitLine(confirm: EpicConfirm): String {
+    val detail = if (confirm.action == SET_STATUS) confirm.status else confirm.ws
+    return "epic ${confirm.ref}: ${confirm.action}${if (detail != null) " $detail" else ""}"
+}
+
+/** Whether the tab is behind the latest snapshot: its registry or epics index moved, so act will refuse. */
+fun epicMoved(pinned: Revisions, latest: Revisions?): Boolean {
+    if (latest == null) return false
+    return latest.registry != pinned.registry || latest.epics != pinned.epics
+}
+
+fun epicConfirmText(confirm: EpicConfirm, branch: String, behind: Boolean): ConfirmText {
+    val lines = mutableListOf("This commits \"${epicCommitLine(confirm)}\" on $branch.")
+    if (confirm.title != null) lines += "Title: ${confirm.title}"
+    if (confirm.summary != null) lines += "Summary: ${confirm.summary}"
+    if (behind) lines += "This has changed since the tab drew it, so the write will be refused."
+    val title = when (confirm.action) {
+        "epic-new" -> "Create ${confirm.ref}?"
+        SET_STATUS -> "Set ${confirm.ref} to ${confirm.status}?"
+        LINK -> "Link ${confirm.ws} to ${confirm.ref}?"
+        UNLINK -> "Unlink ${confirm.ws} from ${confirm.ref}?"
+        else -> "${confirm.action} ${confirm.ref}?"
+    }
+    return ConfirmText(title, lines)
+}
+
+/** The questions a new epic or feature asks, in order: its id, title and summary. */
+fun newRefQuestions(epic: String?): List<String> {
+    val what = if (epic == null) "epic" else "feature of $epic"
+    return listOf(
+        "The new $what's id${if (epic == null) "" else "; its ref is $epic/<id>"}.",
+        "The new $what's title.",
+        "The new $what's summary: one or two sentences on the outcome.",
+    )
+}
+
 fun launchTitle(kind: String, ws: String): String = "${kind.replaceFirstChar { it.uppercase() }} $ws"
 
 /** The question a launch asks first, by the field its offer names. */

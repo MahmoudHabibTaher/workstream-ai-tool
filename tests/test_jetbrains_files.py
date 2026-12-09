@@ -235,11 +235,17 @@ class PackageTests(unittest.TestCase):
                          ["dev.workstream.jetbrains.ChatSessionTarget", "dev.workstream.jetbrains.PromptPopupTarget"])
         self.assertEqual(re.findall(r'<action id="Workstreams\.(\w+)"', xml),
                          ["Run", "Coordinate", "Close", "Abandon", "Pause", "Resume", "Sync", "Unclaim",
-                          "OpenPlan", "OpenProgress", "OpenDecisions", "OpenHandoff", "OpenTasks"])
-        # The four groups (D-MENUS) hide when empty, and go under Tools > Workstreams.
+                          "OpenPlan", "OpenProgress", "OpenDecisions", "OpenHandoff", "OpenTasks",
+                          "NewEpic", "NewFeature", "SetEpicStatus", "Link", "Unlink"])
+        # The four groups (D-MENUS) and the Epics tab's fifth, Epic (D-VIEWS), hide when empty, and
+        # go under Tools > Workstreams; a workstream's own popup holds only the four.
         self.assertEqual(re.findall(r'<group id="Workstreams\.(\w+)" class="dev\.workstream\.jetbrains\.WsGroup" popup="true"', xml),
-                         ["RunGroup", "WorkstreamGroup", "TaskGroup", "OpenGroup"])
+                         ["RunGroup", "WorkstreamGroup", "TaskGroup", "OpenGroup", "EpicGroup"])
         self.assertIn('<add-to-group group-id="ToolsMenu" anchor="last"/>', xml)
+        popups = re.findall(r'<group id="Workstreams\.(Registry\.Popup|Menu)"[^>]*>(.*?)</group>', xml, re.S)
+        self.assertEqual([(name, re.findall(r'<reference ref="Workstreams\.(\w+)"/>', body)) for name, body in popups],
+                         [("Registry.Popup", ["RunGroup", "WorkstreamGroup", "TaskGroup", "OpenGroup"]),
+                          ("Menu", ["RunGroup", "WorkstreamGroup", "TaskGroup", "OpenGroup", "EpicGroup"])])
 
     def test_the_build_targets_262(self) -> None:
         build = (PACKAGE / "build.gradle.kts").read_text()
@@ -297,33 +303,52 @@ EPIC_CASES = {
     "C3": ("EpicsViewTest", "testOpenSpecOnAFeatureOpensItsSpecInTheEditor"),
     "C4": ("EpicsViewTest", "testASnapshotWithNoEpicsShowsTheEmptyState"),
 }
+# epic_views EV-09's cases, the Epic group's writes.
+EPIC_WRITE_CASES = {
+    "C1": ("WsActionsTest", "testSetStatusIsOffOnADoneFeatureAndOffersExactlyTheRowsChoicesOnAProposedOne"),
+    "C2": ("WsActionsTest", "testAConfirmedNewFeatureIsOneEpicNewCommitAndTheTabShowsItProposed"),
+    "C3": ("WsActionsTest", "testCancellingAnInputDialogOrAChoiceRunsNothing"),
+    "C4": ("WsActionsTest", "testALinkConfirmedAfterTheEpicsIndexChangedFromAShellIsRefusedAsStale"),
+}
 REPORTS = PACKAGE / "build" / "test-results" / "test"
+_GRADLE: list[subprocess.CompletedProcess[str]] = []
 
 
-@unittest.skipUnless(_has_jdk() and _local_ide(), "no JDK or local IDE here; the plugin's tests run where there are both")
-class EpicsCaseTests(unittest.TestCase):
-    """epic_views EV-08's cases, each a Kotlin test, so a case links to a unittest id. One Gradle
-    run takes all four by name; each case then needs its own test in the report, run and passed,
-    so a filter that matched nothing, a skip or a failure fails it."""
-
-    ran: subprocess.CompletedProcess[str] | None = None
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        for name in {c for c, _ in EPIC_CASES.values()}:
+def _gradle_cases() -> subprocess.CompletedProcess[str]:
+    """One Gradle run, for every case class in this module, filtered by name to their Kotlin tests,
+    after deleting their reports, so a report found afterwards is this run's."""
+    if not _GRADLE:
+        named = list(EPIC_CASES.values()) + list(EPIC_WRITE_CASES.values())
+        for name in {c for c, _ in named}:
             (REPORTS / f"TEST-dev.workstream.jetbrains.{name}.xml").unlink(missing_ok=True)
-        filters = [arg for c, m in EPIC_CASES.values() for arg in ("--tests", f"dev.workstream.jetbrains.{c}.{m}")]
-        cls.ran = subprocess.run([str(PACKAGE / "gradlew"), "test", *filters], cwd=PACKAGE, capture_output=True, text=True)
+        filters = [arg for c, m in named for arg in ("--tests", f"dev.workstream.jetbrains.{c}.{m}")]
+        _GRADLE.append(subprocess.run([str(PACKAGE / "gradlew"), "test", *filters], cwd=PACKAGE,
+                                      capture_output=True, text=True))
+    return _GRADLE[0]
+
+
+class _GradleCases(unittest.TestCase):
+    """Cases that are each a Kotlin test, so a case links to a unittest id. One Gradle run takes
+    every case by name; each case then needs its own test in the report, run and passed, so a
+    filter that matched nothing, a skip or a failure fails it. It holds no tests itself."""
+
+    CASES: dict[str, tuple[str, str]] = {}
 
     def run_case(self, case: str) -> None:
-        name, method = EPIC_CASES[case]
+        name, method = self.CASES[case]
         report = REPORTS / f"TEST-dev.workstream.jetbrains.{name}.xml"
-        ran = type(self).ran
-        assert ran is not None
+        ran = _gradle_cases()
         self.assertTrue(report.is_file(), ran.stdout[-3000:] + ran.stderr[-2000:])
         cases = [c for c in ET.parse(report).getroot().iter("testcase") if c.get("name") == method]
         self.assertEqual(len(cases), 1, f"{name}.{method} didn't run")
         self.assertEqual([child.tag for child in cases[0]], [], f"{name}.{method} didn't pass")
+
+
+@unittest.skipUnless(_has_jdk() and _local_ide(), "no JDK or local IDE here; the plugin's tests run where there are both")
+class EpicsCaseTests(_GradleCases):
+    """epic_views EV-08's cases."""
+
+    CASES = EPIC_CASES
 
     def test_c1_an_epic_with_two_features_parses(self) -> None:
         self.run_case("C1")
@@ -335,6 +360,25 @@ class EpicsCaseTests(unittest.TestCase):
         self.run_case("C3")
 
     def test_c4_no_epics_shows_the_empty_state(self) -> None:
+        self.run_case("C4")
+
+
+@unittest.skipUnless(_has_jdk() and _local_ide(), "no JDK or local IDE here; the plugin's tests run where there are both")
+class EpicWriteCaseTests(_GradleCases):
+    """epic_views EV-09's cases, the Epic group's writes, run the same way, in the same Gradle run."""
+
+    CASES = EPIC_WRITE_CASES
+
+    def test_c1_set_status_is_off_on_a_done_feature(self) -> None:
+        self.run_case("C1")
+
+    def test_c2_a_new_feature_is_one_epic_new_commit(self) -> None:
+        self.run_case("C2")
+
+    def test_c3_cancelling_runs_nothing(self) -> None:
+        self.run_case("C3")
+
+    def test_c4_a_stale_link_is_refused(self) -> None:
         self.run_case("C4")
 
 
@@ -365,10 +409,14 @@ class TheCliAnswersThePluginTests(WsTestCase):
                      'listOf("launch", "agents", "--json")',
                      'mutableListOf("launch", "argv", "-w", wsId, "--agent", agent, "--prompt-kind", kind, "--json")',
                      'args.addAll(listOf("--task", task))', 'args.addAll(listOf("--effort", effort))',
-                     'args.addAll(listOf("--permissions", permissions))', 'args.add("--prompt=$prompt")'):
+                     'args.addAll(listOf("--permissions", permissions))', 'args.add("--prompt=$prompt")',
+                     'mutableListOf("act", confirm.action, "--ref", confirm.ref)',
+                     'args.addAll(listOf("-w", confirm.ws))', 'args.add("--title=${confirm.title}")',
+                     'args.add("--summary=${confirm.summary}")', 'args.addAll(listOf("--status", confirm.status))',
+                     'args.addAll(listOf("--expect-epics", revisions.epics))'):
             self.assertIn(line, source)
-        # Ten calls, one per line above that starts an argv: none goes around this test.
-        self.assertEqual(len(re.findall(r"(?<!fun )\bws\(", source)), 10)
+        # Eleven calls, one per line above that starts an argv: none goes around this test.
+        self.assertEqual(len(re.findall(r"(?<!fun )\bws\(", source)), 11)
         self.assertIn('OLD("old"), NEW("new")', (KOTLIN / "logic" / "Model.kt").read_text())
         self.assertEqual(self.ok("root").strip(), str(self.root))
         self.assertEqual(json.loads(self.ok("snapshot"))["snapshotVersion"], 1)
@@ -387,6 +435,31 @@ class TheCliAnswersThePluginTests(WsTestCase):
                       "--expect-tasks", tasks)
         self.assertIn("alpha: pause", self.ok("act", "pause", "-w", "alpha", "--expect-registry", registry,
                                               "--expect-tasks", tasks))
+
+    def test_the_epic_argvs_cli_kt_builds(self) -> None:
+        """runActEpic's argv for each epic write, as Cli.kt builds it: the ref, `-w` for a link,
+        the title and summary as `--title=`/`--summary=` (a `-` kept), the status, and both
+        revisions of the snapshot, `revisions.epics` "" before there is an index."""
+        def revisions() -> tuple[str, str]:
+            got = json.loads(self.ok("snapshot"))["revisions"]
+            return got["registry"], got["epics"]
+
+        def act(*argv: str) -> str:
+            registry, epics = revisions()
+            return self.ok("act", *argv, "--expect-registry", registry, "--expect-epics", epics)
+
+        self.assertEqual(revisions()[1], "")
+        self.assertIn("epic core: epic-new (ws act)", act("epic-new", "--ref", "core", "--title=Core", "--summary=-The core"))
+        self.assertIn("epic core/api: epic-new (ws act)", act("epic-new", "--ref", "core/api", "--title=API", "--summary=Serves"))
+        feature = next(f for e in json.loads(self.ok("snapshot"))["epics"] for f in e["features"] if f["ref"] == "core/api")
+        self.assertEqual(feature["summary"], "Serves")
+        self.assertIn("planned", feature["statusChoices"])
+        self.assertIn("alpha", feature["linkable"])
+        self.assertIn("epic core/api: epic-status planned (ws act)", act("epic-status", "--ref", "core/api", "--status", "planned"))
+        self.assertIn("epic core/api: link alpha (ws act)", act("link", "--ref", "core/api", "-w", "alpha"))
+        self.assertIn("epic core/api: unlink alpha (ws act)", act("unlink", "--ref", "core/api", "-w", "alpha"))
+        epic = next(e for e in json.loads(self.ok("snapshot"))["epics"] if e["id"] == "core")
+        self.assertEqual(epic["summary"], "-The core")
 
     def test_the_launch_argvs_cli_kt_builds(self) -> None:
         """The launch dialog's three calls (D-DIALOG): the checks, the presets and the argv, with

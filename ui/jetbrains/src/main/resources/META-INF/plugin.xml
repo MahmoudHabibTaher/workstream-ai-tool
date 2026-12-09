@@ -37,7 +37,8 @@
 
   <!-- Run, Workstream, Task and Open (D-MENUS): each action is enabled only where the selected node or
        its snapshot offers it, and a group with none hides. The toolbar, Tools > Workstreams and the
-       list's, table's and Health tree's popup menus show the same four groups. -->
+       list's, table's and Health tree's popup menus show the same four groups; Tools > Workstreams also
+       holds the Epics tab's Epic group. -->
   <actions>
     <group id="Workstreams.RunGroup" class="dev.workstream.jetbrains.WsGroup" popup="true" text="Run"
            description="Hand this workstream to an agent" icon="AllIcons.Actions.Execute">
@@ -103,6 +104,31 @@
         <override-text place="GoToAction" text="Workstreams: Tasks File"/>
       </action>
     </group>
+    <!-- Epic (D-VIEWS): the Epics tab's writes, each one ws act, on its toolbar and tree popup. The
+         choices come only from the selected row's statusChoices, linkable and unlinkable. -->
+    <group id="Workstreams.EpicGroup" class="dev.workstream.jetbrains.WsGroup" popup="true" text="Epic"
+           description="Create, set the status of, link or unlink an epic or feature through ws act" icon="AllIcons.Nodes.Folder">
+      <action id="Workstreams.NewEpic" class="dev.workstream.jetbrains.NewEpicAction" text="New Epic…"
+              description="Create an epic, as proposed, through ws act">
+        <override-text place="GoToAction" text="Workstreams: New Epic…"/>
+      </action>
+      <action id="Workstreams.NewFeature" class="dev.workstream.jetbrains.NewFeatureAction" text="New Feature…"
+              description="Create a feature of this epic, as proposed, through ws act">
+        <override-text place="GoToAction" text="Workstreams: New Feature…"/>
+      </action>
+      <action id="Workstreams.SetEpicStatus" class="dev.workstream.jetbrains.SetEpicStatusAction" text="Set Status…"
+              description="Set this epic's or feature's stored status through ws act">
+        <override-text place="GoToAction" text="Workstreams: Set Epic Status…"/>
+      </action>
+      <action id="Workstreams.Link" class="dev.workstream.jetbrains.LinkAction" text="Link…"
+              description="Link a workstream to this epic or feature through ws act">
+        <override-text place="GoToAction" text="Workstreams: Link to Epic…"/>
+      </action>
+      <action id="Workstreams.Unlink" class="dev.workstream.jetbrains.UnlinkAction" text="Unlink…"
+              description="Unlink a workstream from this epic or feature through ws act">
+        <override-text place="GoToAction" text="Workstreams: Unlink from Epic…"/>
+      </action>
+    </group>
     <group id="Workstreams.Registry.Popup" text="Workstreams">
       <reference ref="Workstreams.RunGroup"/>
       <reference ref="Workstreams.WorkstreamGroup"/>
@@ -114,6 +140,7 @@
       <reference ref="Workstreams.WorkstreamGroup"/>
       <reference ref="Workstreams.TaskGroup"/>
       <reference ref="Workstreams.OpenGroup"/>
+      <reference ref="Workstreams.EpicGroup"/>
       <add-to-group group-id="ToolsMenu" anchor="last"/>
     </group>
   </actions>

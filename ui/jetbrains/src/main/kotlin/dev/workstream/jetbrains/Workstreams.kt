@@ -33,6 +33,7 @@ import com.intellij.util.messages.Topic
 import dev.workstream.jetbrains.logic.BudgetRow
 import dev.workstream.jetbrains.logic.Confirm
 import dev.workstream.jetbrains.logic.Entry
+import dev.workstream.jetbrains.logic.EpicConfirm
 import dev.workstream.jetbrains.logic.Finding
 import dev.workstream.jetbrains.logic.Loaded
 import dev.workstream.jetbrains.logic.Review
@@ -161,6 +162,14 @@ class Workstreams(private val project: Project, private val scope: CoroutineScop
     fun act(ws: String, confirm: Confirm, pinned: Revisions): Job = scope.launch(Dispatchers.IO) {
         val at = root ?: return@launch
         val acted = cli().runAct(at, ws, confirm, pinned)
+        Text.notify(project, acted.line, if (acted.refused) NotificationType.ERROR else NotificationType.INFORMATION)
+        reload()
+    }
+
+    /** The confirmed epic write, off the EDT, as `act` is: one notification, then a reload. */
+    fun actEpic(confirm: EpicConfirm, pinned: Revisions): Job = scope.launch(Dispatchers.IO) {
+        val at = root ?: return@launch
+        val acted = cli().runActEpic(at, confirm, pinned)
         Text.notify(project, acted.line, if (acted.refused) NotificationType.ERROR else NotificationType.INFORMATION)
         reload()
     }
