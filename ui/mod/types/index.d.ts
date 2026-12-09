@@ -47,6 +47,51 @@ export type ActAction = 'pause' | 'resume' | 'unclaim' | 'sync'
 
 export type Confirm = { action: ActAction; task: string | null }
 
+// An epic write: its own path, not an ActAction (T11). It carries a ref and text, and the
+// revisions held when the flow opened, which ws act compares (R5).
+export type EpicAction = 'epic-new' | 'epic-status' | 'link' | 'unlink'
+
+export type EpicRevisions = { registry: string; epics: string }
+
+export type EpicConfirm = {
+  action: EpicAction
+  ref: string
+  workstream: string | null
+  title: string | null
+  summary: string | null
+  status: string | null
+  revisions: EpicRevisions
+}
+
+// A choice screen drawn as Buttons from one row's own list (T9).
+export type EpicPickKind = 'status' | 'link' | 'unlink'
+
+export type EpicPick = { kind: EpicPickKind; ref: string; revisions: EpicRevisions }
+
+export type ImplementedBy = { workstream: string; commit: string | null }
+
+// One epic or feature as the snapshot gives it. `status` is the shown status, which may be
+// null; the pane then shows `storedStatus`, then `unknown` (D022), and works out nothing.
+export type EpicFacts = {
+  id: string
+  title?: string
+  summary?: string
+  status: string | null
+  storedStatus: string | null
+  workstreams: string[]
+  spec: string
+  statusChoices: string[]
+  linkable: string[]
+  unlinkable: string[]
+}
+
+export type Feature = EpicFacts & { ref: string; implementedBy: ImplementedBy[] }
+
+export type Epic = EpicFacts & { features: Feature[] }
+
+// An epic's or feature's spec text, read for its page.
+export type SpecText = { ref: string; text: string | null; error: string | null }
+
 export type FindingAction = {
   action: ActAction
   workstream: string | null
@@ -67,7 +112,9 @@ export type Snapshot = {
   repoRoot: string
   integrationBranch: string
   registry: RegistryRow[]
-  revisions: { registry: string; tasks: Record<string, string> }
+  revisions: { registry: string; tasks: Record<string, string>; epics?: string }
+  // The epics index, each epic with its features; absent from a CLI older than epics.
+  epics?: Epic[]
   watch: string[]
   health: Finding[]
   git: { branch?: string; error?: string }
@@ -146,9 +193,13 @@ export type Feed = { tab: FeedTab; text: string | null; error: string | null }
 export type Sub = 'tasks' | 'graph' | 'overview'
 
 export type View = {
-  screen: 'registry' | 'detail' | 'task' | 'feed' | 'health' | 'review'
+  screen: 'registry' | 'detail' | 'task' | 'feed' | 'health' | 'review' | 'epics' | 'epic'
   sub: Sub
   confirm: Confirm | null
+  // The epic or feature whose page is open, a choice screen over it, and a pending epic write.
+  ref: string | null
+  pick: EpicPick | null
+  epicConfirm: EpicConfirm | null
   ws: string | null
   // The task whose page is open, or whose review is.
   task: string | null
@@ -165,6 +216,7 @@ declare module 'claude-code' {
       feed: Shaped<Feed | null>
       review: Shaped<ReviewScreen | null>
       preflight: Shaped<Preflight | null>
+      spec: Shaped<SpecText | null>
       root: string | null
       error: string | null
       actError: string | null

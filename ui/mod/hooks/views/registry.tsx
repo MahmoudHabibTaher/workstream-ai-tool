@@ -11,6 +11,7 @@ export type RegistryProps = {
   onToggleDone: () => void
   onRefresh: () => void
   onOpen: (id: string) => void
+  onEpics: () => void
 }
 
 export function visibleRows(snapshot: Snapshot, showDone: boolean): RegistryRow[] {
@@ -71,6 +72,9 @@ export function Registry(ui: any, props: RegistryProps) {
         ui,
         <Button key="refresh" onPress={props.onRefresh}>
           Refresh
+        </Button>,
+        <Button key="epics" onPress={props.onEpics}>
+          Epics
         </Button>,
         <Button key="toggle-done" onPress={props.onToggleDone}>
           {view.showDone ? 'Hide done' : `Show done (${closed.length})`}
