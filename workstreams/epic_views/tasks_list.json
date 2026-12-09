@@ -342,7 +342,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/ev-03",
       "blockedBy": [
         "EV-02"
       ],
@@ -353,10 +353,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-09T06:08:30Z",
+      "baseCommit": "b46ef1ac52674488b1d3aa703c696a6dab9d05ee",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
