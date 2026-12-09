@@ -6,6 +6,10 @@ Created 2026-12-09 from `main` at `4f22b82`.
 
 ---
 
+## 2026-12-09: EV-10: Prove it by hand in all four, and the record
+
+Merged as `4c048eba38`. Verified: test pass, make test-mod pass, make test-vscode pass, make test-jetbrains pass. [Evidence](evidence/EV-10.md).
+
 ## 2026-12-09: EV-05: Pane: Epics screens and writes
 
 Merged as `825115323d`. Verified: test pass, make test-mod pass. [Evidence](evidence/EV-05.md).

@@ -1197,13 +1197,39 @@
         "user"
       ],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-09T10:08:19Z",
       "baseCommit": "a09fd95d2eab228df2896cd10c10b7c4939ad5dd",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-09T14:09:02Z",
+      "commit": "4c048eba38e318fd9680e80bacaaeb11a0995fd9",
+      "verification": {
+        "tree": "9c0c66ee87e4e50e4a252cdc0be3a0db823eee52",
+        "at": "2026-12-09T14:08:55Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          },
+          {
+            "key": "make test-mod",
+            "exit": 0,
+            "verdict": "pass"
+          },
+          {
+            "key": "make test-vscode",
+            "exit": 0,
+            "verdict": "pass"
+          },
+          {
+            "key": "make test-jetbrains",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     }
   ],
