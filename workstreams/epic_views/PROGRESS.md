@@ -6,6 +6,10 @@ Created 2026-12-09 from `main` at `4f22b82`.
 
 ---
 
+## 2026-12-09: EV-04: Web UI: Epics screen and writes
+
+Merged as `9eec7b374c`. Verified: test pass. [Evidence](evidence/EV-04.md).
+
 ## 2026-12-09: EV-03: ws serve: epic writes and specs
 
 Merged as `29edea597b`. Verified: test pass. [Evidence](evidence/EV-03.md).

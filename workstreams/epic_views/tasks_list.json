@@ -470,13 +470,54 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-09T06:19:36Z",
       "baseCommit": "d98c8b1addcc0cfe441ae748ac30b6064dbc46bf",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-09T06:33:00Z",
+      "commit": "9eec7b374cae8943212f82b54cf4b7d2ace89ef1",
+      "verification": {
+        "tree": "9226585abfbd412bcfced4b35af22ea223bb5e41",
+        "at": "2026-12-09T06:32:42Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_web.PageLogicTests.test_epics_c1_routes_and_unknown_refs"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_web.PageLogicTests.test_epics_c2_status_choices"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_web.PageLogicTests.test_epics_c3_link_and_unlink_choices"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_web.PageLogicTests.test_epics_c4_confirm_keeps_its_hashes"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

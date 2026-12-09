@@ -58,3 +58,11 @@ client made. **Closed.**
 to be text or absent; which apply to which action is left to `act.check_epic_arguments`
 (D007), so a misplaced one comes back as a 409 with ws act's text. Rejected: re-checking the
 per-action flags in serve.py, which would let the two drift. **Closed.**
+
+## D011 (2026-12-09, EV-04): A spec read's 404 is an answer, so an unknown ref draws the snapshot's not-found line
+
+The epics screen reads `/api/spec` through a new `api.getJsonOrNull`, and `refresh` accepts a screen's fetch as either a URL or a function. On a 404 the spec is null and the page draws `epicLookup`'s "No epic or feature called <ref> in the epics index." from the snapshot, instead of the whole page turning into the error box. Rejected: fetching the spec as a plain URL, where D009's 404 would replace the page with the server's error and the not-found line would never show. **Closed.**
+
+## D012 (2026-12-09, EV-04): Epic writes go through the existing confirm overlay, with inputs in it
+
+`askEpic` opens `epicConfirm`'s box (revisions copied when it opens, as `ask` pins them). A new epic or feature takes an id, title and summary as inputs; status, link and unlink take a select holding exactly the row's choices. Typing only rewrites the commit line's text in place, so the box's redraw fingerprint (and a live update) never rebuilds it under the cursor. The moved-warning compares the registry and epics hashes for an epic box. New epic (tree) and New feature (an epic's page) are always shown: the snapshot carries no offer for epic-new, and ws act decides. Rejected: a separate form screen, which D-VIEWS doesn't call for. **Closed.**
