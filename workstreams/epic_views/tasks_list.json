@@ -940,7 +940,9 @@
         "tests/test_jetbrains_files.py",
         "ui/jetbrains/build.gradle.kts",
         "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/logic/Model.kt",
-        "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/Snapshots.kt"
+        "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/Snapshots.kt",
+        "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/EpicsView.kt",
+        "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/Workstreams.kt"
       ],
       "docs": [],
       "acceptance": [
