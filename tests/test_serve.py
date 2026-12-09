@@ -66,6 +66,17 @@ class ServeTestCase(WsTestCase):
         status, _, data = self.request("POST", "/api/act", body=body, headers=sent, cookie=cookie)
         return status, json.loads(data)
 
+    def new_epic(self, ref: str) -> None:
+        self.ok("epic", "new", ref, "--title", f"{ref} title", "--summary", f"{ref} summary")
+        self.commit_all(f"epic {ref}")
+
+    def act_epic(self, action: str = "epic-new", *, cookie: bool = True, **fields
+                 ) -> tuple[int, dict]:
+        body = {"action": action, **fields}
+        sent = {"Origin": f"http://{self.host}", "Content-Type": "application/json"}
+        status, _, data = self.request("POST", "/api/act", body=body, headers=sent, cookie=cookie)
+        return status, json.loads(data)
+
     def state(self) -> tuple[str, str, bytes]:
         return (self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"),
                 self.registry.read_bytes())
@@ -221,6 +232,70 @@ class WriteTests(ServeTestCase):
         data = self.assert_refused(409, action="close")
         self.assertIn("action must be one of", data["refused"])
 
+    def test_c1_epic_new_with_the_cookie_commits(self) -> None:
+        self.new_epic("core")
+        before = self.git("rev-parse", "HEAD")
+        status, data = self.act_epic(ref="core/login", title="Login", summary="Sign in",
+                                     expectEpics=self.get_json("/api/snapshot")["revisions"]["epics"])
+        self.assertEqual(status, 200, data)
+        self.assertIn("epic core/login: epic-new (ws act)", data["line"])
+        self.assertNotEqual(self.git("rev-parse", "HEAD"), before)
+        self.assertEqual(self.git("log", "-1", "--format=%s").strip(),
+                         "epic core/login: epic-new (ws act)")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.assertTrue((self.root / "epics" / "core" / "login.md").is_file())
+        epic = next(e for e in self.get_json("/api/snapshot")["epics"] if e["id"] == "core")
+        self.assertIn("login", json.dumps(epic))
+
+    def test_c2_epic_new_without_the_cookie_writes_nothing(self) -> None:
+        self.new_epic("core")
+        drawn = self.get_json("/api/snapshot")["revisions"]["epics"]
+        before = self.state()
+        status, data = self.act_epic(cookie=False, ref="core/login", title="Login",
+                                     summary="Sign in", expectEpics=drawn)
+        self.assertEqual(status, 401, data)
+        self.assertEqual(self.state(), before)
+        self.assertFalse((self.root / "epics" / "core" / "login.md").exists())
+
+    def test_c3_a_stale_expect_epics_is_refused_with_acts_text(self) -> None:
+        self.new_epic("core")
+        drawn = self.get_json("/api/snapshot")["revisions"]["epics"]
+        self.new_epic("other")  # what someone else did since it was drawn
+        before = self.state()
+        status, data = self.act_epic(ref="core/login", title="Login", summary="Sign in",
+                                     expectEpics=drawn)
+        self.assertEqual(status, 409, data)
+        self.assertIn("stale view: the epics index", data["refused"])
+        self.assertEqual(self.state(), before)
+        self.assertFalse((self.root / "epics" / "core" / "login.md").exists())
+
+    def test_epic_writes_need_ref_and_expect_epics_and_text_fields(self) -> None:
+        for fields in ({"title": "T", "summary": "s", "expectEpics": ""},
+                       {"ref": "core", "title": "T", "summary": "s"},
+                       {"ref": "core", "title": ["T"], "summary": "s", "expectEpics": ""}):
+            with self.subTest(fields=fields):
+                before = self.state()
+                status, _ = self.act_epic(**fields)
+                self.assertEqual(status, 400)
+                self.assertEqual(self.state(), before)
+
+    def test_epic_acts_own_refusals_come_through(self) -> None:
+        before = self.state()
+        status, data = self.act_epic(ref="core", workstream=WS_ID, title="T", summary="s",
+                                     expectEpics="")
+        self.assertEqual(status, 409, data)
+        self.assertIn("-w applies only to link and unlink", data["refused"])
+        self.assertEqual(self.state(), before)
+
+    def test_link_goes_through_act_epic(self) -> None:
+        self.new_epic("core")
+        revisions = self.get_json("/api/snapshot")["revisions"]
+        status, data = self.act_epic("link", ref="core", workstream=WS_ID,
+                                     expectRegistry=revisions["registry"],
+                                     expectEpics=revisions["epics"])
+        self.assertEqual(status, 200, data)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
 
 class StaticTests(ServeTestCase):
     def test_the_page_comes_with_its_policy(self) -> None:
@@ -270,6 +345,30 @@ class ReadTests(ServeTestCase):
         for name in ("../../.workstream/config.toml", "PLAN.md", "/etc/passwd"):
             status, _, _ = self.request("GET", f"/api/doc?w={WS_ID}&name={name}")
             self.assertEqual(status, 400, name)
+
+    def test_c4_a_spec_is_asked_for_by_ref_never_by_path(self) -> None:
+        self.new_epic("core")
+        self.new_epic("core/login")
+        spec = self.root / "epics" / "core" / "login.md"
+        self.assertEqual(self.get_json("/api/spec?ref=core/login")["text"], spec.read_text())
+        self.assertEqual(self.get_json("/api/spec?ref=core")["text"],
+                         (self.root / "epics" / "core" / "EPIC.md").read_text())
+        real_read = Path.read_text
+        read: list[Path] = []
+
+        def spy(path: Path, *args, **kwargs) -> str:
+            read.append(path)
+            return real_read(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "read_text", spy):
+            for ref, expected in (("core/nope", 404), ("nope", 404), ("../x", 400),
+                                  ("core/../../x", 400), ("/etc/passwd", 400),
+                                  ("core/login.md", 400), ("", 400)):
+                with self.subTest(ref=ref):
+                    status, _, data = self.request("GET", f"/api/spec?ref={ref}")
+                    self.assertEqual(status, expected, data)
+                    self.assertIn("error", json.loads(data))
+        self.assertFalse([p for p in read if p.suffix == ".md"], read)
 
     def test_a_missing_document_reads_as_none(self) -> None:
         (self.ws_dir / WS_ID / "PLAN.md").unlink()
