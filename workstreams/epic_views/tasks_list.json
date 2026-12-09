@@ -624,7 +624,8 @@
         "ui/vscode/src/views/epics.ts",
         "ui/vscode/test/logic/epics.test.ts",
         "tests/test_vscode_files.py",
-        "ui/vscode/README.md"
+        "ui/vscode/README.md",
+        "ui/vscode/test/integration/"
       ],
       "docs": [],
       "acceptance": [
