@@ -2,7 +2,7 @@
 // truth: the pane draws what it returns and writes only through `ws act`.
 import type { EngineInterface } from 'claude-code'
 
-import type { Check, Confirm, ReviewData, Snapshot } from '../types'
+import type { Check, Confirm, EpicConfirm, ReviewData, Snapshot } from '../types'
 
 const WS = 'ws'
 const NO_WS = 'ws is not on the PATH this app runs commands with. Install it, then run /workstreams again.'
@@ -45,6 +45,33 @@ export async function runAct(
   if (tasks) argv.push('--expect-tasks', tasks)
   try {
     const ran = await $.process.run(argv, { cwd: root, timeoutMs: 60_000 })
+    if (ran.exitCode === 0) return { line: ran.stdout.trim(), refused: false }
+    return { line: ran.stderr.trim() || `act exited ${ran.exitCode}`, refused: true }
+  } catch (err) {
+    return { line: `act did not run: ${String(err)}`, refused: true }
+  }
+}
+
+// An epic write's argv. Each value is joined to its flag, so text starting with a dash stays
+// one value (D024). Both revisions held when the flow opened go every time (D006, D026).
+export function epicArgv(confirm: EpicConfirm): string[] {
+  const argv = [WS, 'act', confirm.action]
+  if (confirm.workstream) argv.push('-w', confirm.workstream)
+  argv.push(`--ref=${confirm.ref}`)
+  if (confirm.title !== null) argv.push(`--title=${confirm.title}`)
+  if (confirm.summary !== null) argv.push(`--summary=${confirm.summary}`)
+  if (confirm.status !== null) argv.push(`--status=${confirm.status}`)
+  argv.push(`--expect-registry=${confirm.revisions.registry}`, `--expect-epics=${confirm.revisions.epics}`)
+  return argv
+}
+
+export async function runActEpic(
+  $: EngineInterface,
+  root: string,
+  confirm: EpicConfirm,
+): Promise<{ line: string; refused: boolean }> {
+  try {
+    const ran = await $.process.run(epicArgv(confirm), { cwd: root, timeoutMs: 60_000 })
     if (ran.exitCode === 0) return { line: ran.stdout.trim(), refused: false }
     return { line: ran.stderr.trim() || `act exited ${ran.exitCode}`, refused: true }
   } catch (err) {

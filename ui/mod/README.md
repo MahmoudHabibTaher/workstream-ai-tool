@@ -40,6 +40,8 @@ Then run `/reload-plugins` in a running session, or start a new one.
 
 **Writes.** Pause, Resume, Unclaim and Sync first ask, naming the commit and the integration branch. Confirm runs `ws act` with the hashes of what the pane drew, and `ws act` alone decides. A refusal, say on a dirty tracking path or a stale view, shows in red and nothing is committed.
 
+**Epics.** The Registry's Epics button opens the epic tree: each epic and feature with its status and linked workstreams. A row opens its page, with the spec, the links and, for a feature, Implemented by. New epic and New feature ask for an id, a title and a summary in the question dialog (type each under Other; Cancel or closing it sends nothing). Set status, Link and Unlink list only what the snapshot offers for that row. Every epic write names its commit before it runs, and sends the registry and epics hashes held when it started, so a change made meanwhile is refused.
+
 **Feed.** Handoff, Progress, Decisions and Plan as Markdown, about 120 lines a page. Decisions opens on its last page.
 
 While the pane is open it checks the mtimes of the files the snapshot lists under `watch` every 3 seconds, and reads the snapshot again when one changes.

@@ -5,8 +5,22 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
-import type { Confirm, Feed, FeedTab, Launch, Preflight, ReviewScreen, Snapshot, View } from '../types'
-import { launchCheck, loadReview, loadSnapshot, readText, resolveRoot, runAct, taskPrompt } from './data'
+import type {
+  Confirm,
+  EpicConfirm,
+  EpicPick,
+  EpicRevisions,
+  Feed,
+  FeedTab,
+  Launch,
+  Preflight,
+  ReviewScreen,
+  Snapshot,
+  SpecText,
+  View,
+} from '../types'
+import { launchCheck, loadReview, loadSnapshot, readText, resolveRoot, runAct, runActEpic, taskPrompt } from './data'
+import { EpicConfirmBox, EpicPage, Epics, findRef, PickScreen } from './views/epics'
 import { Detail, launchFill } from './views/detail'
 import { RUN_TASK, TaskPage } from './views/task'
 import { FeedScreen, lastPage } from './views/feed'
@@ -18,12 +32,25 @@ import { GAP } from './views/style'
 const PANE = 'workstreams'
 const TITLE = 'Workstreams'
 const POLL_MS = 3000
-const INITIAL_VIEW: View = { screen: 'registry', sub: 'tasks', ws: null, task: null, tab: 'handoff', page: 0, showDone: false, confirm: null }
+const INITIAL_VIEW: View = {
+  screen: 'registry',
+  sub: 'tasks',
+  ws: null,
+  task: null,
+  tab: 'handoff',
+  page: 0,
+  showDone: false,
+  confirm: null,
+  ref: null,
+  pick: null,
+  epicConfirm: null,
+}
 
 // Bump a shape tag whenever its value's fields change: a stored value under
 // another tag is then read as the initial one.
-const view = atom({ plugin: 'workstreams-pane', key: 'view' } as const, INITIAL_VIEW, { shape: 'view-6' })
-const snapshot = atom({ plugin: 'workstreams-pane', key: 'snapshot' } as const, null as Snapshot | null, { shape: 'snapshot-4' })
+const view = atom({ plugin: 'workstreams-pane', key: 'view' } as const, INITIAL_VIEW, { shape: 'view-7' })
+const snapshot = atom({ plugin: 'workstreams-pane', key: 'snapshot' } as const, null as Snapshot | null, { shape: 'snapshot-5' })
+const spec = atom({ plugin: 'workstreams-pane', key: 'spec' } as const, null as SpecText | null, { shape: 'spec-1' })
 const feed = atom({ plugin: 'workstreams-pane', key: 'feed' } as const, null as Feed | null, { shape: 'feed-1' })
 const review = atom({ plugin: 'workstreams-pane', key: 'review' } as const, null as ReviewScreen | null, { shape: 'review-1' })
 const preflight = atom({ plugin: 'workstreams-pane', key: 'preflight' } as const, null as Preflight | null, { shape: 'preflight-1' })
@@ -97,6 +124,92 @@ async function confirmAct($: EngineInterface, ws: string, confirm: Confirm) {
   await update($, actError, () => (refused ? line : null))
   if (!refused) await $.ui.toast(line)
   await refresh($, at, ws)
+}
+
+// The revisions an epic write expects: the snapshot's when its flow opened (R5, T9).
+function pinned(snap: Snapshot): EpicRevisions {
+  return { registry: snap.revisions.registry, epics: snap.revisions.epics ?? '' }
+}
+
+async function openEpics($: EngineInterface) {
+  const at = await read($, root)
+  if (!at || !(await refresh($, at, null))) return
+  await update($, actError, () => null)
+  await update($, view, v => ({ ...v, screen: 'epics' as const, ws: null, task: null, ref: null, pick: null }))
+}
+
+// The spec path is the snapshot's, repo-relative; the page holds until it is read.
+async function loadSpec($: EngineInterface, ref: string) {
+  const snap = await read($, snapshot)
+  const found = snap ? findRef(snap, ref) : null
+  if (!snap || !found) return
+  const path = `${snap.repoRoot}/${(found.feature ?? found.epic).spec}`
+  const loaded = await readText($, path)
+  await update($, spec, () => ({ ref, ...loaded }))
+}
+
+async function openRef($: EngineInterface, ref: string) {
+  await update($, actError, () => null)
+  await loadSpec($, ref)
+  await update($, view, v => ({ ...v, screen: 'epic' as const, ref, pick: null }))
+}
+
+// ui.ask's labels end the flow; the answer is the text typed under "Other". A dismissal rejects.
+const ASK_LABELS = ['Cancel', 'Not now']
+
+async function askText($: EngineInterface, question: string, header: string): Promise<string | null> {
+  let answer: string
+  try {
+    answer = await $.ui.ask(question, { options: ASK_LABELS, header })
+  } catch {
+    return null
+  }
+  const text = answer.trim()
+  return !text || ASK_LABELS.includes(text) ? null : text
+}
+
+// Three asks, then the confirm; the revisions are those held when the first ask opened (C3).
+async function newRef($: EngineInterface, epic: string | null) {
+  const snap = await read($, snapshot)
+  if (!snap) return
+  await update($, actError, () => null)
+  const revisions = pinned(snap)
+  const what = epic ? `feature under ${epic}` : 'epic'
+  const id = await askText($, `What is the new ${what}'s id? Type it under Other.`, 'Id')
+  if (id === null) return
+  const title = await askText($, `What is ${id}'s title? Type it under Other.`, 'Title')
+  if (title === null) return
+  const summary = await askText($, `What is ${id}'s one-line summary? Type it under Other.`, 'Summary')
+  if (summary === null) return
+  const ref = epic ? `${epic}/${id}` : id
+  const confirm: EpicConfirm = { action: 'epic-new', ref, workstream: null, title, summary, status: null, revisions }
+  await update($, view, v => ({ ...v, epicConfirm: confirm }))
+}
+
+async function startPick($: EngineInterface, kind: EpicPick['kind'], ref: string) {
+  const snap = await read($, snapshot)
+  if (!snap) return
+  await update($, actError, () => null)
+  await update($, view, v => ({ ...v, pick: { kind, ref, revisions: pinned(snap) } }))
+}
+
+function pickConfirm(pick: EpicPick, value: string): EpicConfirm {
+  const base = { ref: pick.ref, workstream: null, title: null, summary: null, status: null, revisions: pick.revisions }
+  if (pick.kind === 'status') return { ...base, action: 'epic-status', status: value }
+  return { ...base, action: pick.kind, workstream: value }
+}
+
+// As confirmAct: a success toasts, a refusal stays on screen, and both re-snapshot (C5).
+async function confirmEpic($: EngineInterface, confirm: EpicConfirm) {
+  const at = await read($, root)
+  await update($, view, v => ({ ...v, epicConfirm: null }))
+  if (!at) return
+  const { line, refused } = await runActEpic($, at, confirm)
+  await update($, actError, () => (refused ? line : null))
+  if (!refused) await $.ui.toast(line)
+  await refresh($, at, null)
+  const v = await read($, view)
+  if (v.screen === 'epic' && v.ref) await loadSpec($, v.ref)
 }
 
 // Checks first, and fills the box only when no blocking check failed. A row's launch carries
@@ -230,6 +343,7 @@ export const register: Register = on => {
     const refusal = await read($, actError)
     const reviewing = await read($, review)
     const pf = await read($, preflight)
+    const specText = await read($, spec)
     const leave = () => void update($, actError, () => null)
     const toRegistry = () => {
       leave()
@@ -263,8 +377,21 @@ export const register: Register = on => {
             },
             onCancel: () => void update($, view, v => ({ ...v, confirm: null })),
           })}
+        {state.epicConfirm &&
+          EpicConfirmBox(ui, {
+            confirm: state.epicConfirm,
+            branch: snap?.integrationBranch ?? 'the integration branch',
+            moved:
+              !!snap &&
+              (snap.revisions.registry !== state.epicConfirm.revisions.registry ||
+                (snap.revisions.epics ?? '') !== state.epicConfirm.revisions.epics),
+            onConfirm: () => {
+              if (state.epicConfirm) void confirmEpic($, state.epicConfirm)
+            },
+            onCancel: () => void update($, view, v => ({ ...v, epicConfirm: null })),
+          })}
         {!snap && !failed && <Text dimColor>Run /workstreams to load the registry.</Text>}
-        {!state.confirm && (
+        {!state.confirm && !state.epicConfirm && (
           <Box flexDirection="column">
         {snap &&
           state.screen === 'registry' &&
@@ -276,6 +403,42 @@ export const register: Register = on => {
               if (at) void refresh($, at, null)
             },
             onOpen: id => void openWorkstream($, id),
+            onEpics: () => void openEpics($),
+          })}
+        {snap &&
+          state.screen === 'epics' &&
+          Epics(ui, {
+            snapshot: snap,
+            onBack: toRegistry,
+            onOpen: ref => void openRef($, ref),
+            onNewEpic: () => void newRef($, null),
+          })}
+        {snap &&
+          state.screen === 'epic' &&
+          state.ref &&
+          !state.pick &&
+          EpicPage(ui, {
+            snapshot: snap,
+            ref: state.ref,
+            spec: specText,
+            onBack: () => {
+              leave()
+              void update($, view, v => ({ ...v, screen: 'epics' as const, ref: null }))
+            },
+            onNewFeature: epic => void newRef($, epic),
+            onPick: (kind, ref) => void startPick($, kind, ref),
+          })}
+        {snap &&
+          state.screen === 'epic' &&
+          state.pick &&
+          PickScreen(ui, {
+            snapshot: snap,
+            pick: state.pick,
+            onChoose: value => {
+              const pick = state.pick
+              if (pick) void update($, view, v => ({ ...v, pick: null, epicConfirm: pickConfirm(pick, value) }))
+            },
+            onCancel: () => void update($, view, v => ({ ...v, pick: null })),
           })}
         {snap &&
           state.screen === 'detail' &&
