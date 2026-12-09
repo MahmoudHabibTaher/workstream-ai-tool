@@ -76,6 +76,11 @@ The launch dialog also keeps your last target, agent, effort and permissions.
 
   **Show Done** adds the done and abandoned workstreams; **Refresh** reads the snapshot again. The
   list and the selection survive a reload, and the splitters keep their place.
+- **Epics tab.** The snapshot's epics, each with its features, as a tree: each row with its shown
+  status, and the stored one beside it when they differ. On the right, the selected epic or
+  feature: its shown and stored status, summary, spec, linked workstreams and, for a feature
+  closed as done, `Implemented by <ws> (<commit>)`. **Open Spec**, or a double-click, opens its
+  spec in the editor. With no epics it says to start one with `ws epic new <epic>`.
 - **Review tab.** The `ws review --queue`: **On a branch**, then **Landed**. A task opens to its
   range, its gate summary and gates, each acceptance item with its proof, its Evidence, then Files.
   A file opens in the diff viewer with both sides from `ws review --show`, each titled with its
@@ -131,7 +136,7 @@ and a group with nothing offered is hidden. Find Action lists each as "Workstrea
   the ports of the VS Code extension's `waveLine`, `badgesOf`, `lanes`, `splitRows`, `gateSummary`,
   `rangeLine`, `statLine` and its Review tree, plus the builders for the Workstreams tab's rows,
   task pane, graph and overview.
-- `WorkstreamsView.kt` (the Workstreams tab), `LaunchDialog.kt`, `Launch.kt` (where a launch goes)
+- `WorkstreamsView.kt` (the Workstreams tab), `EpicsView.kt` (the Epics tab), `LaunchDialog.kt`, `Launch.kt` (where a launch goes)
   and `ChatTargets.kt`, the one file allowed to name another plugin's classes (0019).
 - `src/main/resources/META-INF/plugin.xml`, plus `workstreams-terminal.xml`, which loads only when
   the Terminal plugin is there.

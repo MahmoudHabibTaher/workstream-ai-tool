@@ -153,3 +153,88 @@ fun gateSummary(gates: List<Gate>): Badge {
     if (warnings > 0) return Badge("Would land, with $warnings warning${if (warnings == 1) "" else "s"}", "warn")
     return Badge("Every check passes", "good")
 }
+
+/** A closed workstream whose close record marks a feature done, and its close commit (D004: maybe none). */
+data class ImplementedBy(val workstream: String, val commit: String?)
+
+/**
+ * An epic or a feature as the snapshot printed it. Its shown status, stored status and offers
+ * (`statusChoices`, `linkable`, `unlinkable`) are the CLI's: nothing here works one out.
+ */
+sealed interface EpicItem {
+    /** `<epic>` for an epic, `<epic>/<feature>` for a feature. */
+    val ref: String
+    val id: String
+    val title: String?
+    val summary: String?
+    val status: String?
+    val storedStatus: String?
+    val workstreams: List<String>
+    /** The spec file, repo-relative. */
+    val spec: String?
+    val statusChoices: List<String>
+    val linkable: List<String>
+    val unlinkable: List<String>
+}
+
+data class Feature(
+    override val id: String,
+    override val ref: String,
+    override val title: String? = null,
+    override val summary: String? = null,
+    override val status: String? = null,
+    override val storedStatus: String? = null,
+    override val workstreams: List<String> = listOf(),
+    override val spec: String? = null,
+    override val statusChoices: List<String> = listOf(),
+    override val linkable: List<String> = listOf(),
+    override val unlinkable: List<String> = listOf(),
+    val implementedBy: List<ImplementedBy> = listOf(),
+) : EpicItem
+
+data class Epic(
+    override val id: String,
+    override val title: String? = null,
+    override val summary: String? = null,
+    override val status: String? = null,
+    override val storedStatus: String? = null,
+    override val workstreams: List<String> = listOf(),
+    override val spec: String? = null,
+    override val statusChoices: List<String> = listOf(),
+    override val linkable: List<String> = listOf(),
+    override val unlinkable: List<String> = listOf(),
+    val features: List<Feature> = listOf(),
+) : EpicItem {
+    override val ref: String get() = id
+}
+
+/** The Epics tab's empty state when the snapshot lists no epics: how to start one. */
+const val HOW_TO_START_AN_EPIC = "To start one, run ws epic new <epic>."
+
+/** What `ws epic show` says of a feature's implementer, a missing commit as `no commit`. */
+fun implementedLine(by: ImplementedBy): String = "Implemented by ${by.workstream} (${by.commit ?: "no commit"})"
+
+/** A tree row's label: a feature by its id under its epic, an epic by its ref, each with its title. */
+fun epicLabel(item: EpicItem): String {
+    val name = if (item is Feature) item.id else item.ref
+    return item.title?.ifEmpty { null }?.let { "$name: $it" } ?: name
+}
+
+/** The shown status, and the stored one beside it when the two differ. */
+fun epicStatusLine(item: EpicItem): String {
+    val shown = item.status ?: "none"
+    val stored = item.storedStatus ?: "none"
+    return if (shown == stored) shown else "$shown (stored $stored)"
+}
+
+/** The selected ref's detail, a line each, as the Epics tab shows it. */
+fun epicDetail(item: EpicItem): List<String> {
+    val lines = mutableListOf(item.title?.ifEmpty { null }?.let { "${item.ref}: $it" } ?: item.ref)
+    lines += "Status: ${item.status ?: "none"} · stored ${item.storedStatus ?: "none"}"
+    item.summary?.ifEmpty { null }?.let { lines += it }
+    item.spec?.ifEmpty { null }?.let { lines += "Spec: $it" }
+    lines += if (item.workstreams.isEmpty()) "Workstreams: none linked" else "Workstreams: ${item.workstreams.joinToString(", ")}"
+    if (item is Epic) lines += if (item.features.isEmpty()) "Features: none" else "Features: ${item.features.joinToString(", ") { it.id }}"
+    if (item is Feature) item.implementedBy.forEach { lines += implementedLine(it) }
+    return lines
+}

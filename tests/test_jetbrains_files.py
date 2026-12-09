@@ -8,8 +8,11 @@ local. These need neither, and they're what would notice a command the plugin ca
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from tests.helpers import WsTestCase, task
@@ -269,6 +272,70 @@ class PackageTests(unittest.TestCase):
         self.assertIn("\tcd ui/jetbrains && ./gradlew test\n", make)
         self.assertIn("\tcd ui/jetbrains && ./gradlew buildPlugin\n", make)
         self.assertIn("\tcd ui/jetbrains && ./gradlew verifyPlugin\n", make)
+
+
+def _local_ide() -> Path | None:
+    """The IDE the plugin's Gradle tests run on, as build.gradle.kts finds it: the `localIdea`
+    property in ~/.gradle/gradle.properties, else ~/Applications/IntelliJ IDEA.app."""
+    props = Path.home() / ".gradle" / "gradle.properties"
+    found = re.search(r"(?m)^localIdea\s*=\s*(.+)$", props.read_text()) if props.is_file() else None
+    ide = Path(found.group(1).strip()) if found else Path.home() / "Applications" / "IntelliJ IDEA.app"
+    return ide if ide.exists() else None
+
+
+def _has_jdk() -> bool:
+    if os.environ.get("JAVA_HOME"):
+        return True
+    helper = Path("/usr/libexec/java_home")
+    return helper.is_file() and subprocess.run([str(helper)], capture_output=True).returncode == 0
+
+
+# epic_views EV-08's cases, each one Gradle test of the plugin's (class, method).
+EPIC_CASES = {
+    "C1": ("SnapshotsTest", "anEpicWithTwoFeaturesParsesWithTheirStatusesSpecsAndOffers"),
+    "C2": ("EpicsViewTest", "testSelectingADoneFeatureShowsItsDetailWithImplementedBy"),
+    "C3": ("EpicsViewTest", "testOpenSpecOnAFeatureOpensItsSpecInTheEditor"),
+    "C4": ("EpicsViewTest", "testASnapshotWithNoEpicsShowsTheEmptyState"),
+}
+REPORTS = PACKAGE / "build" / "test-results" / "test"
+
+
+@unittest.skipUnless(_has_jdk() and _local_ide(), "no JDK or local IDE here; the plugin's tests run where there are both")
+class EpicsCaseTests(unittest.TestCase):
+    """epic_views EV-08's cases, each a Kotlin test, so a case links to a unittest id. One Gradle
+    run takes all four by name; each case then needs its own test in the report, run and passed,
+    so a filter that matched nothing, a skip or a failure fails it."""
+
+    ran: subprocess.CompletedProcess[str] | None = None
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        for name in {c for c, _ in EPIC_CASES.values()}:
+            (REPORTS / f"TEST-dev.workstream.jetbrains.{name}.xml").unlink(missing_ok=True)
+        filters = [arg for c, m in EPIC_CASES.values() for arg in ("--tests", f"dev.workstream.jetbrains.{c}.{m}")]
+        cls.ran = subprocess.run([str(PACKAGE / "gradlew"), "test", *filters], cwd=PACKAGE, capture_output=True, text=True)
+
+    def run_case(self, case: str) -> None:
+        name, method = EPIC_CASES[case]
+        report = REPORTS / f"TEST-dev.workstream.jetbrains.{name}.xml"
+        ran = type(self).ran
+        assert ran is not None
+        self.assertTrue(report.is_file(), ran.stdout[-3000:] + ran.stderr[-2000:])
+        cases = [c for c in ET.parse(report).getroot().iter("testcase") if c.get("name") == method]
+        self.assertEqual(len(cases), 1, f"{name}.{method} didn't run")
+        self.assertEqual([child.tag for child in cases[0]], [], f"{name}.{method} didn't pass")
+
+    def test_c1_an_epic_with_two_features_parses(self) -> None:
+        self.run_case("C1")
+
+    def test_c2_a_done_feature_shows_implemented_by(self) -> None:
+        self.run_case("C2")
+
+    def test_c3_open_spec_opens_the_features_spec(self) -> None:
+        self.run_case("C3")
+
+    def test_c4_no_epics_shows_the_empty_state(self) -> None:
+        self.run_case("C4")
 
 
 class TheCliAnswersThePluginTests(WsTestCase):

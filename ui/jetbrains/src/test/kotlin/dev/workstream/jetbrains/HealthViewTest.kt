@@ -179,7 +179,7 @@ class HealthViewTest : SampleTestCase() {
         Disposer.register(testRootDisposable, window.disposable)
         WorkstreamsToolWindow().createToolWindowContent(project, window)
         val manager = window.contentManager
-        assertEquals(listOf("Workstreams", "Review", "Health", "Budget"), manager.contents.map { it.displayName })
+        assertEquals(listOf("Workstreams", "Epics", "Review", "Health", "Budget"), manager.contents.map { it.displayName })
         val tab = manager.findContent(BUDGET_TAB)
         val panel = tab.component as BudgetPanel
         waitFor(1_000) { false }

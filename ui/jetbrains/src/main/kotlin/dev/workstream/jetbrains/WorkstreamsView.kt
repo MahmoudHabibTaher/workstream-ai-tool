@@ -522,11 +522,13 @@ class RefreshAction : AnAction("Refresh", "Read the snapshot again", AllIcons.Ac
     }
 }
 
-/** One tool window, Workstreams: its Workstreams, Review, Health and Budget tabs. */
+/** One tool window, Workstreams: its Workstreams, Epics, Review, Health and Budget tabs. */
 class WorkstreamsToolWindow : ToolWindowFactory, DumbAware {
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
         val workstreams = Disposer.newDisposable(toolWindow.disposable, "Workstreams List")
         addTab(toolWindow, WorkstreamsPanel(project, workstreams), WORKSTREAMS_TAB, workstreams)
+        val epics = Disposer.newDisposable(toolWindow.disposable, "Workstreams Epics")
+        addTab(toolWindow, EpicsPanel(project, epics), EPICS_TAB, epics)
         val review = Disposer.newDisposable(toolWindow.disposable, "Workstreams Review")
         addTab(toolWindow, ReviewPanel(project, review), "Review", review)
         val health = Disposer.newDisposable(toolWindow.disposable, "Workstreams Health")
