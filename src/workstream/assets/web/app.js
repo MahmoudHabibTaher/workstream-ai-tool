@@ -1,20 +1,21 @@
 // The page: read the address, fetch what that screen draws, draw it, and fetch again when the
 // server says something changed. A redraw only happens when what came back differs, so a live
 // update can't take away someone's place on the page.
-import { act, getJson, urls } from './api.js'
+import { act, actEpic, getJson, urls } from './api.js'
 import * as budget from './budget.js'
 import * as doc from './doc.js'
+import * as epics from './epics.js'
 import { button, h, link, mono } from './dom.js'
 import * as health from './health.js'
 import * as lanes from './lanes.js'
-import { commitLine, hrefs, parseRoute } from './logic.js'
+import { commitLine, epicCommitLine, epicConfirm, epicDetail, epicRef, epicRequest, hrefs, parseRoute } from './logic.js'
 import * as queue from './queue.js'
 import * as registry from './registry.js'
 import * as review from './review.js'
 import { unseenCount } from './seen.js'
 import * as task from './task.js'
 
-const SCREENS = { registry, lanes, task, doc, queue, review, health, budget }
+const SCREENS = { registry, lanes, task, doc, queue, review, health, budget, epics }
 const SAFETY_REFETCH_MS = 60_000
 
 const state = {
@@ -24,7 +25,7 @@ const state = {
   data: {},
   error: null,
   flash: null, // { kind, text }: stays until replaced or dismissed
-  confirm: null, // { ws, action, task, revisions }: revisions are pinned when the box opens
+  confirm: null, // { ws, action, task, revisions } or epicConfirm's { epic, fields, revisions }: revisions are pinned when the box opens
   live: false,
   ui: {},
   drawn: '',
@@ -48,6 +49,7 @@ function context() {
       draw()
     },
     ask,
+    askEpic,
     copy,
     go: href => {
       location.hash = href
@@ -85,16 +87,24 @@ function ask({ ws, action, task }) {
   drawOverlay()
 }
 
+// An epic write's box: { action, ref?, parent?, field?, choices? }, the choices from the row's offers.
+function askEpic(write) {
+  state.confirm = epicConfirm({ ...write, revisions: drawnRevisions() })
+  setFlash()
+  drawOverlay()
+}
+
 function drawnRevisions() {
   return state.data.ws?.revisions ?? state.snapshot.revisions
 }
 
 async function confirmWrite() {
+  const box = state.confirm
   const { ws, action, task: id, revisions } = state.confirm
   state.confirm = null
   drawOverlay()
   try {
-    const result = await act({ action, ws, task: id, revisions })
+    const result = box.epic ? await actEpic({ ...epicRequest(box), revisions }) : await act({ action, ws, task: id, revisions })
     if (result.refused) setFlash('bad', `Refused: ${result.refused}`)
     else setFlash('good', result.line)
   } catch (err) {
@@ -112,10 +122,11 @@ async function refresh() {
   const wanted = screen.fetches(route, state.ui)
   try {
     // A workstream's snapshot holds everything the whole one does, so a screen with one needs no other.
+    // A screen asks for a url, or for a read of its own (a spec, whose 404 is an answer).
     const [snapshot, queueData, ...values] = await Promise.all([
       wanted.ws ? null : getJson(urls.snapshot()),
       getJson(urls.queue()),
-      ...Object.values(wanted).map(getJson),
+      ...Object.values(wanted).map(want => (typeof want === 'function' ? want() : getJson(want))),
     ])
     if (mine !== sequence) return
     state.data = Object.fromEntries(Object.keys(wanted).map((key, i) => [key, values[i]]))
@@ -179,6 +190,7 @@ function drawTop() {
         h('a', { href: hrefs.registry(), class: on(['registry', 'lanes', 'task', 'doc']) }, 'Queues'),
         h('a', { href: hrefs.queue(), class: on(['queue', 'review']) }, 'Review', unseen > 0 && h('span', { class: 'count' }, unseen)),
         h('a', { href: hrefs.health(), class: on(['health']) }, 'Health', errors > 0 ? h('span', { class: 'count bad' }, errors) : warnings > 0 && h('span', { class: 'count warn' }, warnings)),
+        h('a', { href: hrefs.epics(), class: on(['epics']) }, 'Epics'),
         h('a', { href: hrefs.budget(), class: on(['budget']) }, 'Budget'),
       ),
       h(
@@ -211,11 +223,14 @@ function drawOverlay() {
     return
   }
   const latest = state.snapshot?.revisions
-  const moved = Boolean(latest && (latest.registry !== box.revisions.registry || latest.tasks[box.ws] !== box.revisions.tasks[box.ws]))
-  const drawn = JSON.stringify([box.ws, box.action, box.task, moved])
+  const moved = Boolean(latest && (box.epic
+    ? latest.registry !== box.revisions.registry || (latest.epics ?? '') !== (box.revisions.epics ?? '')
+    : latest.registry !== box.revisions.registry || latest.tasks[box.ws] !== box.revisions.tasks[box.ws]))
+  const drawn = JSON.stringify([box.ws, box.action, box.task, box.epic, moved])
   if (drawn === state.overlayDrawn) return
   state.overlayDrawn = drawn
   const yes = button('Confirm', confirmWrite, { class: 'primary', key: 'confirm-yes' })
+  const line = h('strong', null, box.epic ? epicCommitLine(epicRef(box), box.epic.action, epicDetail(box)) : commitLine(box.ws, box.action, box.task))
   overlay.replaceChildren(
     h(
       'div',
@@ -224,13 +239,40 @@ function drawOverlay() {
         'div',
         { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Confirm this write' },
         h('h2', null, 'Confirm this write'),
-        h('p', null, 'This commits ', h('strong', null, commitLine(box.ws, box.action, box.task)), ` on ${state.snapshot.integrationBranch}.`),
+        box.epic && epicFields(box, line),
+        h('p', null, 'This commits ', line, ` on ${state.snapshot.integrationBranch}.`),
         moved && h('p', { class: 'note warn' }, 'This has changed since you opened this box, so the write will be refused.'),
         h('div', { class: 'toolbar' }, yes, button('Cancel', cancelConfirm, { key: 'confirm-no' })),
       ),
     ),
   )
-  yes.focus()
+  ;(overlay.querySelector('input, select') ?? yes).focus()
+}
+
+// An epic box's inputs: an id, title and summary for a new epic or feature, or one of the row's
+// offered choices. Typing changes only the commit line's text, never the box.
+function epicFields(box, line) {
+  const { epic, fields } = box
+  const relabel = () => {
+    line.textContent = epicCommitLine(epicRef(box), epic.action, epicDetail(box))
+  }
+  const input = (name, label) =>
+    h('p', null, h('label', null, h('span', null, `${label} `), h('input', { type: 'text', value: fields[name] ?? '', key: `epic-${name}`, oninput: event => {
+      fields[name] = event.target.value
+      relabel()
+    } })))
+  if (epic.action === 'epic-new') {
+    return h('div', null, input('id', epic.parent ? `Feature id, under ${epic.parent}` : 'Epic id'), input('title', 'Title'), input('summary', 'Summary'))
+  }
+  return h(
+    'p',
+    null,
+    h('span', null, epic.field === 'status' ? `Status for ${epic.ref} ` : `Workstream to ${epic.action} ${epic.action === 'link' ? 'to' : 'from'} ${epic.ref} `),
+    h('select', { key: `epic-${epic.field}`, onchange: event => {
+      fields[epic.field] = event.target.value
+      relabel()
+    } }, epic.choices.map(choice => h('option', { value: choice, selected: choice === fields[epic.field] }, choice))),
+  )
 }
 
 function cancelConfirm() {

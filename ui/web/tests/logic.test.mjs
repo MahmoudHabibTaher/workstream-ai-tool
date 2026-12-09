@@ -4,10 +4,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
-  ageOf, badgesOf, blockedLine, commitLine, fileNote, findingsFor, gateSummary, hrefs, lanes, neighbourFile, neighbours, offers, parseDiff,
+  ageOf, badgesOf, blockedLine, commitLine, epicCommitLine, epicConfirm, epicLookup, epicRequest, epicWrites, fileNote, findingsFor, gateSummary, hrefs, lanes, neighbourFile, neighbours, offers, parseDiff,
   parseRoute, percent, rangeLine, splitRows, statLine, statusActions, waveLine,
 } from '../../../src/workstream/assets/web/logic.js'
 import { waveNotes } from '../../../src/workstream/assets/web/lanes.js'
+import { actEpic } from '../../../src/workstream/assets/web/api.js'
 
 const task = (id, fields) => ({ id, phase: 1, priority: 10, status: 'todo', blockedBy: [], mode: 'background', ...fields })
 
@@ -173,4 +174,80 @@ test('moving through the queue and the files stops at the ends', () => {
   assert.equal(neighbourFile(files, 'a', 1), 'b')
   assert.equal(neighbourFile(files, 'b', 1), null)
   assert.equal(neighbourFile(files, 'a', -1), null)
+})
+
+// --- epics ---------------------------------------------------------------------------------
+
+const feature = (id, fields) => ({ id, ref: `core/${id}`, status: 'proposed', statusChoices: [], linkable: [], unlinkable: [], ...fields })
+const epicsIndex = [{ id: 'core', title: 'Core', status: 'active', statusChoices: [], linkable: [], unlinkable: [], features: [feature('login')] }]
+
+test('C1: the epics addresses parse to the epics screen and its ref, and an unknown ref reads as not found', () => {
+  assert.deepEqual(parseRoute('#/epics'), { screen: 'epics', ref: null })
+  assert.deepEqual(parseRoute('#/epics/core'), { screen: 'epics', ref: 'core' })
+  assert.deepEqual(parseRoute('#/epics/core/login'), { screen: 'epics', ref: 'core/login' })
+  assert.equal(parseRoute(hrefs.epics('core/login')).ref, 'core/login')
+  assert.equal(hrefs.epics(), '#/epics')
+  assert.equal(epicLookup(epicsIndex, 'core/login').row.id, 'login')
+  assert.equal(epicLookup(epicsIndex, 'core/login').epic.id, 'core')
+  assert.equal(epicLookup(epicsIndex, 'core').row.id, 'core')
+  for (const ref of ['nope', 'core/nope', 'nope/login', 'core/login/x']) {
+    const found = epicLookup(epicsIndex, ref)
+    assert.equal(found.row, undefined, ref)
+    assert.equal(found.notFound, `No epic or feature called ${ref} in the epics index.`)
+  }
+})
+
+test('C2: a status write is offered with exactly the statusChoices, and not at all when there are none', () => {
+  const statusWrite = row => epicWrites(row).find(w => w.action === 'epic-status')
+  assert.equal(statusWrite(feature('done-one', { status: 'done', statusChoices: [] })), undefined)
+  assert.deepEqual(statusWrite(feature('x', { statusChoices: ['planned', 'dropped'] })).choices, ['planned', 'dropped'])
+  assert.deepEqual(epicWrites(feature('none')), [])
+})
+
+test('C3: link offers exactly the linkable ids and unlink exactly the unlinkable ones', () => {
+  const row = feature('x', { linkable: ['b', 'c'], unlinkable: ['a'], workstreams: ['a', 'd'] })
+  const by = action => epicWrites(row).find(w => w.action === action)
+  assert.deepEqual(by('link').choices, ['b', 'c'])
+  assert.deepEqual(by('unlink').choices, ['a'])
+  assert.equal(by('link').field, 'workstream')
+  const box = epicConfirm({ action: 'unlink', ref: 'core/x', ...by('unlink'), revisions: { registry: 'r', tasks: {}, epics: 'e' } })
+  assert.deepEqual(box.epic.choices, ['a'])
+  assert.deepEqual(epicRequest(box), { action: 'unlink', ref: 'core/x', workstream: 'a' })
+  assert.equal(epicWrites(feature('y', { linkable: [], unlinkable: ['a'] })).some(w => w.action === 'link'), false)
+})
+
+test('C4: a confirm opened before the snapshot refreshes sends the hashes it was opened with', async () => {
+  let snapshot = { revisions: { registry: 'reg-1', tasks: { w: 't-1' }, epics: 'epics-1' } }
+  const box = epicConfirm({ action: 'epic-status', ref: 'core/login', field: 'status', choices: ['planned', 'dropped'], revisions: snapshot.revisions })
+  // A live update: in place, and then as a new snapshot.
+  snapshot.revisions.registry = 'reg-2'
+  snapshot.revisions.epics = 'epics-2'
+  snapshot = { revisions: { registry: 'reg-3', tasks: {}, epics: 'epics-3' } }
+  box.fields.status = 'dropped'
+  const sent = []
+  const realFetch = globalThis.fetch
+  globalThis.fetch = async (url, init) => {
+    sent.push({ url, init })
+    return { status: 200, json: async () => ({ line: 'committed' }) }
+  }
+  try {
+    assert.deepEqual(await actEpic({ ...epicRequest(box), revisions: box.revisions }), { line: 'committed' })
+  } finally {
+    globalThis.fetch = realFetch
+  }
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].url, '/api/act')
+  assert.equal(sent[0].init.method, 'POST')
+  assert.deepEqual(JSON.parse(sent[0].init.body), {
+    action: 'epic-status', ref: 'core/login', status: 'dropped', expectRegistry: 'reg-1', expectEpics: 'epics-1',
+  })
+})
+
+test('an epic write names the commit ws act makes, and a new one sends its typed id, title and summary', () => {
+  assert.equal(epicCommitLine('core/login', 'link', 'auth'), 'epic core/login: link auth')
+  assert.equal(epicCommitLine('core', 'epic-new', null), 'epic core: epic-new')
+  const box = epicConfirm({ action: 'epic-new', parent: 'core', revisions: { registry: 'r', tasks: {}, epics: '' } })
+  Object.assign(box.fields, { id: ' signup ', title: 'Sign up', summary: 'New accounts' })
+  assert.deepEqual(epicRequest(box), { action: 'epic-new', ref: 'core/signup', title: 'Sign up', summary: 'New accounts' })
+  assert.equal(box.revisions.epics, '')
 })

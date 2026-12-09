@@ -83,11 +83,14 @@ class TheUiDecidesNothingTests(unittest.TestCase):
         self.assertIn("'/api/act'", api)
         self.assertIn("expectRegistry: revisions.registry", api)
         self.assertIn("expectTasks: revisions.tasks[ws]", api)
+        self.assertIn("expectEpics: revisions.epics", api)
+        self.assertEqual(api.count("method: 'POST'"), 1)
 
     def test_the_guards_hashes_are_taken_when_the_box_opens(self) -> None:
         app = script_text("app.js")
         ask = app[app.index("function ask("):app.index("function drawnRevisions")]
         self.assertIn("revisions: drawnRevisions()", ask)
+        self.assertEqual(ask.count("revisions: drawnRevisions()"), 2)
         confirm = app[app.index("async function confirmWrite"):app.index("// --- fetching")]
         self.assertIn("revisions } = state.confirm", confirm)
         self.assertNotIn("state.snapshot", confirm)
@@ -152,6 +155,28 @@ class PageLogicTests(unittest.TestCase):
         self.assertTrue(tests)
         done = subprocess.run([NODE, "--test", *tests], cwd=REPO, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stdout[-3000:] + done.stderr[-1000:])
+
+    # The Epics screen's cases, one id each, so a case's link runs only its own Node test. Each
+    # must find and pass exactly one test: a pattern matching nothing would pass vacuously.
+    def run_case(self, case: str) -> None:
+        done = subprocess.run(
+            [NODE, "--test", f"--test-name-pattern=^{case}: ", str(TESTS / "logic.test.mjs")],
+            cwd=REPO, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout[-3000:] + done.stderr[-1000:])
+        self.assertRegex(done.stdout, r"(?m)^ℹ pass 1$", done.stdout[-3000:])
+        self.assertRegex(done.stdout, r"(?m)^ℹ fail 0$", done.stdout[-3000:])
+
+    def test_epics_c1_routes_and_unknown_refs(self) -> None:
+        self.run_case("C1")
+
+    def test_epics_c2_status_choices(self) -> None:
+        self.run_case("C2")
+
+    def test_epics_c3_link_and_unlink_choices(self) -> None:
+        self.run_case("C3")
+
+    def test_epics_c4_confirm_keeps_its_hashes(self) -> None:
+        self.run_case("C4")
 
 
 if __name__ == "__main__":

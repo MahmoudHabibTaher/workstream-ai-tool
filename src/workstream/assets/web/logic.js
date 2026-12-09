@@ -162,6 +162,67 @@ export function neighbourFile(files, current, step) {
   return files[at + step]?.path ?? null
 }
 
+// --- epics ---------------------------------------------------------------------------------
+
+// The snapshot's row for a ref, with its epic, or the line to show when the index has none.
+export function epicLookup(epics, ref) {
+  const [epicId, featureId, ...extra] = ref.split('/')
+  const epic = extra.length ? null : epics.find(e => e.id === epicId)
+  const row = featureId === undefined ? epic : epic?.features.find(f => f.id === featureId)
+  if (!row) return { notFound: `No epic or feature called ${ref} in the epics index.` }
+  return { epic, row }
+}
+
+// The writes a row offers, each with exactly the choices the snapshot lists for it. A write
+// with no choices isn't offered; ws act still decides.
+export function epicWrites(row) {
+  return [
+    { action: 'epic-status', field: 'status', choices: row.statusChoices ?? [] },
+    { action: 'link', field: 'workstream', choices: row.linkable ?? [] },
+    { action: 'unlink', field: 'workstream', choices: row.unlinkable ?? [] },
+  ].filter(write => write.choices.length > 0)
+}
+
+// An epic write's confirm box. The revisions are copied when it opens, so a refresh that comes
+// in while it's open can't change what the write's guard holds.
+export function epicConfirm({ action, ref, parent, field, choices, revisions }) {
+  return {
+    epic: { action, ref: ref ?? null, parent: parent ?? null, field: field ?? null, choices: choices ? [...choices] : [] },
+    fields: field && choices?.length ? { [field]: choices[0] } : {},
+    revisions: { registry: revisions.registry, tasks: { ...revisions.tasks }, epics: revisions.epics },
+  }
+}
+
+// The ref a box writes to: a new epic or feature takes its id from what was typed.
+export function epicRef(box) {
+  const { epic, fields } = box
+  if (epic.action !== 'epic-new') return epic.ref
+  const id = (fields.id ?? '').trim()
+  return epic.parent ? `${epic.parent}/${id}` : id
+}
+
+// What /api/act gets for a box: only the fields its action takes.
+export function epicRequest(box) {
+  const { action } = box.epic
+  const request = { action, ref: epicRef(box) }
+  if (action === 'epic-new') Object.assign(request, { title: box.fields.title ?? '', summary: box.fields.summary ?? '' })
+  if (action === 'epic-status') request.status = box.fields.status
+  if (action === 'link' || action === 'unlink') request.workstream = box.fields.workstream
+  return request
+}
+
+// The commit `ws act` makes for an epic write, as act.epic_commit_message words it.
+export function epicCommitLine(ref, action, detail) {
+  return `epic ${ref || '<id>'}: ${action}${detail ? ` ${detail}` : ''}`
+}
+
+export function epicDetail(box) {
+  const { action } = box.epic
+  if (action === 'epic-status') return box.fields.status
+  if (action === 'link' || action === 'unlink') return box.fields.workstream
+  return null
+}
+
 // --- the address ---------------------------------------------------------------------------
 
 export function parseRoute(hash) {
@@ -170,6 +231,7 @@ export function parseRoute(hash) {
   if (first === 'review') return { screen: 'queue' }
   if (first === 'health') return { screen: 'health' }
   if (first === 'budget') return { screen: 'budget' }
+  if (first === 'epics') return { screen: 'epics', ref: parts.length > 1 ? parts.slice(1).join('/') : null }
   if (first !== 'w' || !ws) return { screen: 'registry' }
   if (kind === 'doc' && DOC_NAMES.includes(id)) return { screen: 'doc', ws, doc: id }
   if (kind === 'review' && id) return { screen: 'review', ws, task: id, file: rest.length ? rest.join('/') : null }
@@ -184,6 +246,7 @@ export const hrefs = {
   queue: () => '#/review',
   health: () => '#/health',
   budget: () => '#/budget',
+  epics: ref => (ref ? `#/epics/${ref.split('/').map(part).join('/')}` : '#/epics'),
   lanes: ws => `#/w/${part(ws)}`,
   task: (ws, task) => `#/w/${part(ws)}/t/${part(task)}`,
   doc: (ws, doc) => `#/w/${part(ws)}/doc/${doc}`,

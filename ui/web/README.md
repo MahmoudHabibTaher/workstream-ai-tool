@@ -1,6 +1,6 @@
 # Web UI
 
-The project's workstreams in a browser: the registry, wave lanes, task detail, review, health and context budget. It's `ws serve`, plain files and the Python standard library, so there's nothing to install beyond `ws`, and no Node.
+The project's workstreams in a browser: the registry, wave lanes, task detail, review, health, epics and context budget. It's `ws serve`, plain files and the Python standard library, so there's nothing to install beyond `ws`, and no Node.
 
 ```bash
 ws serve
@@ -23,11 +23,13 @@ That opens the page. `--no-open` only prints its address, and `--port` picks the
 
 **Health.** Findings by level, with only the actions each one lists, and Sync where a row's progress is out of date. On any branch but the integration one, it says writes are disabled, and `ws act` refuses them.
 
+**Epics.** Every epic with its features, each one's shown status (and the stored one where they differ), the workstreams linked to it and, for a feature, "Implemented by <ws> (<commit>)". Opening one, at `#/epics/<epic>` or `#/epics/<epic>/<feature>`, shows its spec rendered, its links and the writes its row offers. A ref the index doesn't hold says so.
+
 **Budget.** What each role costs against its limit, from `ws audit context`, including each open task's brief. It re-measures while it's open, which takes a few seconds.
 
 ## Writes
 
-Pause, Resume, Unclaim and Sync are the only writes, and each asks first, naming the commit and the branch. The box keeps the hashes of what you were looking at when it opened. If something changes while it's open, it warns you, and pressing Confirm is refused by `ws act` with nothing changed.
+Pause, Resume, Unclaim and Sync are the workstream writes. The Epics screen adds four: a new epic or feature (an id, title and summary typed into the box), setting a stored status, and linking or unlinking a workstream. A status, link or unlink is offered only when the snapshot lists choices for it (`statusChoices`, `linkable`, `unlinkable`), and the box offers exactly those. Each write asks first, naming the commit and the branch. The box keeps the hashes of what you were looking at when it opened (the registry's, and the task queue's or the epics index's). If something changes while it's open, it warns you, and pressing Confirm is refused by `ws act` with nothing changed.
 
 Landing, closing and abandoning aren't writes here. Their buttons copy a command or a prompt for your own terminal or agent, and nothing is sent. The page can't start an agent.
 
