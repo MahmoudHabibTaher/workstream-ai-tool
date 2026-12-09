@@ -108,3 +108,7 @@ The case command is `make test TESTS={test}`, so it runs unittest ids only. `tes
 Closes: D018.
 
 Both are snapshot facts, so the view derives nothing; a blank label would hide the only status the snapshot gives. Rejected: unknown only. **Closed.**
+
+## D023 (2026-12-09, user): Widen EV-09 files to EpicsView.kt and Workstreams.kt
+
+The Epic group goes on the Epics tab's toolbar and popup, with the tab's selection and revisions, so EpicsView.kt must change; Workstreams.kt gains actEpic beside act. The plan missed both, as D013 found for Model.kt and Snapshots.kt. Rejected: moving actEpic into WsActions.kt, another worker round for no gain. **Closed.**
