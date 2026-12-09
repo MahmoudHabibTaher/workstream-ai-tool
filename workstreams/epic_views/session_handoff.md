@@ -1,11 +1,11 @@
 # Session handoff
 
-**State:** 8/10 done on `main` at `886944e`, as of 2026-12-09.
+**State:** 9/10 done on `main` at `8251153`, as of 2026-12-09.
 
-**Just landed:** EV-07 (`886944e504`)
+**Just landed:** EV-05 (`825115323d`)
 
-**Next:** `ws claim --commit EV-05` (phase 2).
+**Next:** `ws claim --commit EV-10` (phase 3).
 
 **Gotchas:**
-- EV-07: - `ui/vscode/package-lock.json` still says `0.2.0` at its top level; the earlier 0.2.0 bump changed both files. It isn't in this task's files, and `npm ci` doesn't check the root version.
-- `ws act epic-new`'s placeholder warning didn't show in the extension's message (the run showed only `committed 1241640: epic views/new: epic-new (ws act)`), so it seems to go to stderr, which a successful act doesn't show. Not changed here.
+- EV-05: - **T9's known gap is unchanged:** the pane's existing four writes (pause, resume, unclaim, sync) still send the latest snapshot's revisions from `confirmAct`, not the ones held when the confirm opened. This was out of scope.
+- **Schema wording:** the `statusChoices` description in `schema/snapshot.schema.json` still names `ws epic status`, not `ws act epic-status` (carried over from EV-02).

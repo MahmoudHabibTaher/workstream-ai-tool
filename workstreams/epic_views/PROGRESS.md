@@ -6,6 +6,10 @@ Created 2026-12-09 from `main` at `4f22b82`.
 
 ---
 
+## 2026-12-09: EV-05: Pane: Epics screens and writes
+
+Merged as `825115323d`. Verified: test pass, make test-mod pass. [Evidence](evidence/EV-05.md).
+
 ## 2026-12-09: EV-07: VS Code: epic writes
 
 Merged as `886944e504`. Verified: test pass, make test-vscode pass. [Evidence](evidence/EV-07.md).

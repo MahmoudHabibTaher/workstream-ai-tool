@@ -182,3 +182,23 @@ The snapshot carries no offer for epic-new (D012), so these key on the item kind
 ## D033 (2026-12-09, EV-07): The integration cases C2 to C4 run through a unittest wrapper that builds and runs the whole VS Code suite once
 
 Case commands run unittest ids (D015), so `EpicWritesIntegrationCaseTests` runs `npm run build` and `runTest.js` once, then requires a `case C<n> ok` line, which suite.ts prints only after that case's asserts pass. It skips where node or VS Code isn't installed. This adds about 40s to `make test` on a machine with VS Code. Rejected: changing runTest.ts to run only the `epics` case, which isn't in this task's files. **Closed.**
+
+## D034 (2026-12-09, EV-05): The asks offer `Cancel` and `Not now`, and the text comes from "Other"
+
+`$.ui.ask` takes 2 to 4 option labels and pads fewer with Yes and No. So the id, title and summary asks offer `Cancel` and `Not now`. Picking either one, an empty answer, or dismissing the ask ends the flow and sends nothing. Rejected: padding the asks with Yes and No, which reads as a confirmation rather than a request for text. **Closed.**
+
+## D035 (2026-12-09, EV-05): A choice flow pins the revisions when its choice screen opens
+
+The list on a choice screen (statuses, or workstreams to link or unlink) comes from the snapshot on screen at that moment. So the revisions are pinned then, and the confirm carries them. A new epic or feature pins its revisions at the first ask, as C3 requires. Rejected: pinning when the confirm opens, which could be newer than the list the person chose from. **Closed.**
+
+## D036 (2026-12-09, EV-05): Every epic write sends `--expect-registry` and `--expect-epics`, each joined to its flag
+
+This matches D006, D024 and D026 on the other surfaces. `epicArgv` passes every value as `--flag=value`, so a title starting with `-` stays one value. Rejected: passing `--flag value` as two arguments, which `ws act` refuses for a value that starts with a dash. **Closed.**
+
+## D037 (2026-12-09, EV-05): New epic is always shown on the tree, and New feature on every epic's page
+
+The snapshot carries no offer for `epic-new`, and `ws act` decides, as D012 settled for the web UI. Set status, Link and Unlink are shown only when the row's own list is non-empty. Rejected: having the pane judge whether an id is free, which the scope rule forbids. **Closed.**
+
+## D038 (2026-12-09, EV-05): The cases run as one `claude plugin test` run, read by unittest wrappers
+
+`claude plugin test` has no name filter. So `tests.test_mod_files.EpicsCaseTests` runs it once and checks each case's own lines. It is skipped where the `claude` CLI is missing. On a machine that has the CLI, a plain `make test` now runs the pane's suite once, in about 1 second. Rejected: linking cases to `make test-mod`, which the case command can't run by name. **Closed.**

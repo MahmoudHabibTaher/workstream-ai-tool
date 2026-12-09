@@ -595,13 +595,66 @@
       "mode": "foreground",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-09T09:51:17Z",
       "baseCommit": "4ab3e79951f5f0d184ccfbfc51f3393f1d5bb0b4",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-09T10:07:49Z",
+      "commit": "825115323df867524c253556eab113c482de1be4",
+      "verification": {
+        "tree": "b58ae50de7ad3d9f4ff1757057923bb057c77721",
+        "at": "2026-12-09T10:07:42Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          },
+          {
+            "key": "make test-mod",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_mod_files.EpicsCaseTests.test_c1_the_epics_button_opens_the_tree"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_mod_files.EpicsCaseTests.test_c2_a_feature_page_shows_its_spec_and_implemented_by"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_mod_files.EpicsCaseTests.test_c3_three_asks_send_one_pinned_epic_new"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_mod_files.EpicsCaseTests.test_c4_link_lists_only_linkable_workstreams"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_mod_files.EpicsCaseTests.test_c5_a_refusal_shows_and_the_screen_redraws"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
