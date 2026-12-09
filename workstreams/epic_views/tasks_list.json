@@ -973,7 +973,7 @@
         "test",
         "make test-jetbrains"
       ],
-      "branch": "",
+      "branch": "task/ev-09",
       "blockedBy": [
         "EV-02",
         "EV-08"
@@ -985,10 +985,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-09T08:48:48Z",
+      "baseCommit": "ac991681fcfcb1ab71818fdf90e0d2d496deb0e6",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
