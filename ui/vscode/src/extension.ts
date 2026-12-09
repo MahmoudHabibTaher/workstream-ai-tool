@@ -1,5 +1,5 @@
 // Activation: read the `ws` argv setting, find the window's projects, load their snapshots, then
-// draw the Workstreams, Tasks, Task, Graph, Overview, Review, Health and Budget trees, the Problems panel and the status bar and keep them current. Every fact comes from the CLI
+// draw the Workstreams, Tasks, Task, Graph, Overview, Epics, Review, Health and Budget trees, the Problems panel and the status bar and keep them current. Every fact comes from the CLI
 // through cli.ts; nothing here works one out.
 import * as vscode from 'vscode'
 
@@ -15,6 +15,7 @@ import { debounce } from './logic/debounce.ts'
 import { activeWorkstream, statusText } from './logic/registry.ts'
 import { start, type Started } from './logic/start.ts'
 import { Store } from './logic/store.ts'
+import { EPICS_VIEW, EpicsTree, OPEN_SPEC, openSpec } from './views/epics.ts'
 import { BUDGET_VIEW, BudgetTree, HEALTH_VIEW, HealthDiagnostics, HealthTree } from './views/health.ts'
 import {
   OPEN_EVIDENCE, OPEN_FILE, openEvidence, openFile, type Opened, REVIEW_VIEW, ReviewDocuments, ReviewTree, SCHEME,
@@ -50,7 +51,8 @@ const AGE_MS = 60_000
 // of each `ws validate` tab a blocked launch opened (D011). `health`, `diagnostics`
 // and `budget` are the Health tree, its Problems panel entries and the Budget tree. `list`, `tasks`
 // and `task` are the Workstreams, Tasks and Task trees, and `graph` and `overview` the Graph and
-// Overview trees, all linked through the store's selection. `picked` is the selected workstream's
+// Overview trees, all linked through the store's selection. `epics` is the Epics tree and
+// `specs` the URI each Open Spec opened. `picked` is the selected workstream's
 // and task's items as last drawn, which a linked view's title menu acts on. `flowUi` answers the
 // launch flow's quick picks, `terminalHost` makes its terminals and `chatHost` is what the chat
 // targets ask of VS Code; the test may replace all three.
@@ -73,6 +75,9 @@ export type Api = {
   task?: TaskTree
   graph?: GraphTree
   overview?: OverviewTree
+  epics?: EpicsTree
+  epicsView?: vscode.TreeView<unknown>
+  specs: vscode.Uri[]
   review?: ReviewTree
   health?: HealthTree
   diagnostics?: HealthDiagnostics
@@ -93,7 +98,7 @@ export function activate(context: vscode.ExtensionContext): Api {
   const folders = (vscode.workspace.workspaceFolders ?? []).map(f => f.uri.fsPath)
   const shown: string[] = []
   let pending: Promise<void> = Promise.resolve()
-  const api = { ran, shown, reloads: [], asked: [], launched: [], opened: [], validated: validateDocuments.opened, ui: nativeUi, flowUi: nativeFlowUi, terminalHost, chatHost, picked: {}, settled: () => pending } as unknown as Api
+  const api = { ran, shown, reloads: [], asked: [], launched: [], opened: [], specs: [], validated: validateDocuments.opened, ui: nativeUi, flowUi: nativeFlowUi, terminalHost, chatHost, picked: {}, settled: () => pending } as unknown as Api
 
   const show = (started: Started): Started => {
     const message = started.message
@@ -155,6 +160,8 @@ export function activate(context: vscode.ExtensionContext): Api {
       const node = tasks.drawnTask(root, ws, id)
       if (node) await Promise.resolve(tasksView.reveal(node, { select: true, focus: false })).catch(() => undefined)
     }
+    const epics = new EpicsTree(store)
+    const epicsView = vscode.window.createTreeView(EPICS_VIEW, { treeDataProvider: epics, showCollapseAll: true })
     const review = new ReviewTree(store)
     const docs = new ReviewDocuments(cli, store)
     const health = new HealthTree(store)
@@ -180,6 +187,7 @@ export function activate(context: vscode.ExtensionContext): Api {
     const paint = async () => {
       watchers.watch(store.refreshPaths())
       await diagnostics.refresh()
+      epicsView.message = epics.message()
       await vscode.commands.executeCommand('setContext', HAS_PROJECT_KEY, Object.keys(store.snapshots).length > 0)
       await pick()
       await paintStatus()
@@ -209,6 +217,10 @@ export function activate(context: vscode.ExtensionContext): Api {
       taskView,
       graphView,
       overviewView,
+      epicsView,
+      vscode.commands.registerCommand(OPEN_SPEC, async (node: Parameters<typeof openSpec>[0]) => {
+        api.specs.push(await openSpec(node))
+      }),
       vscode.commands.registerCommand(SELECT_WORKSTREAM, (node: WorkstreamNode) => store.select(node.root, node.row.id)),
       vscode.commands.registerCommand(SELECT_TASK, (root: string, ws: string, id: string) => selectTask(root, ws, id)),
       vscode.window.createTreeView(REVIEW_VIEW, { treeDataProvider: review, showCollapseAll: true }),
@@ -256,7 +268,7 @@ export function activate(context: vscode.ExtensionContext): Api {
     }
     void vscode.commands.executeCommand('setContext', SHOW_DONE_KEY, false)
     void vscode.commands.executeCommand('setContext', SELECTED_KEY, false)
-    Object.assign(api, { store, list, tasks, task, graph, overview, review, health, diagnostics, budget, statusBar })
+    Object.assign(api, { store, list, tasks, task, graph, overview, epics, epicsView, review, health, diagnostics, budget, statusBar })
     return started
   }
 

@@ -97,6 +97,10 @@
           "id": "workstreams.overview",
           "name": "Overview",
           "when": "workstreams.selected"
+        },
+        {
+          "id": "workstreams.epics",
+          "name": "Epics"
         }
       ],
       "workstreams-review": [
@@ -149,6 +153,11 @@
       {
         "view": "workstreams.overview",
         "contents": "Pick a workstream in the Workstreams view to see its overview."
+      },
+      {
+        "view": "workstreams.epics",
+        "contents": "No workstream project is open in this window. `ws init` sets one up.\n[Refresh](command:workstreams.refresh)",
+        "when": "!workstreams.hasProject"
       },
       {
         "view": "workstreams.review",
@@ -274,6 +283,12 @@
         "command": "workstreams.openHandoff",
         "title": "Handoff",
         "category": "Workstreams"
+      },
+      {
+        "command": "workstreams.openSpec",
+        "title": "Open Spec",
+        "category": "Workstreams",
+        "icon": "$(go-to-file)"
       }
     ],
     "menus": {
@@ -301,6 +316,11 @@
         {
           "command": "workstreams.refresh",
           "when": "view == workstreams.overview",
+          "group": "navigation@1"
+        },
+        {
+          "command": "workstreams.refresh",
+          "when": "view == workstreams.epics",
           "group": "navigation@1"
         },
         {
@@ -461,6 +481,10 @@
         {
           "command": "workstreams.openHandoff",
           "when": "false"
+        },
+        {
+          "command": "workstreams.openSpec",
+          "when": "false"
         }
       ],
       "view/item/context": [
@@ -533,6 +557,11 @@
           "command": "workstreams.openEvidence",
           "when": "view == workstreams.review && viewItem == evidence",
           "group": "4_open@2"
+        },
+        {
+          "command": "workstreams.openSpec",
+          "when": "view == workstreams.epics && viewItem =~ /^(epic|feature)( |$)/",
+          "group": "4_open@1"
         }
       ]
     }

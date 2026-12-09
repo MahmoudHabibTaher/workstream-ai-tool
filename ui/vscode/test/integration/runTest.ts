@@ -110,6 +110,24 @@ function reviewProject(under: string): string {
   return root
 }
 
+// A project with one epic, `views`, and its feature `views/epics`, which `alpha` links to.
+function epicsProject(under: string): string {
+  const root = join(under, 'epics')
+  mkdirSync(root)
+  sh(['git', 'init', '-q', '-b', 'main'], root)
+  sh([...BRANCH_CLI, 'init', '--integration', 'main'], root)
+  sh(['git', 'add', '-A'], root)
+  sh(['git', 'commit', '-qm', 'init'], root)
+  const base = sh(['git', 'rev-parse', '--short', 'HEAD'], root).trim()
+  sh([...BRANCH_CLI, 'new', 'alpha', '--title', 'Alpha', '--summary', 'epics', '--base', base], root)
+  sh([...BRANCH_CLI, 'epic', 'new', 'views', '--title', 'Views', '--summary', 'every surface'], root)
+  sh([...BRANCH_CLI, 'epic', 'new', 'views/epics', '--title', 'Epic tree', '--summary', 'the tree'], root)
+  sh([...BRANCH_CLI, 'link', '-w', 'alpha', '--feature', 'views/epics'], root)
+  sh(['git', 'add', '-A'], root)
+  sh(['git', 'commit', '-qm', 'epics'], root)
+  return root
+}
+
 async function main(): Promise<void> {
   const scratch = mkdtempSync(join(tmpdir(), 'ws-vscode-'))
   try {
@@ -118,6 +136,7 @@ async function main(): Promise<void> {
     const cases: Case[] = [
       { name: 'project', folder: sampleProject(scratch), wsCommand: BRANCH_CLI },
       { name: 'review', folder: reviewProject(scratch), wsCommand: BRANCH_CLI },
+      { name: 'epics', folder: epicsProject(scratch), wsCommand: BRANCH_CLI },
       { name: 'plain', folder: plain, wsCommand: BRANCH_CLI },
       { name: 'missing', folder: plain, wsCommand: [join(scratch, 'no-such-ws')] },
     ]
