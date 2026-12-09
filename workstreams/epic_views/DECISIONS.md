@@ -112,3 +112,7 @@ Both are snapshot facts, so the view derives nothing; a blank label would hide t
 ## D023 (2026-12-09, user): Widen EV-09 files to EpicsView.kt and Workstreams.kt
 
 The Epic group goes on the Epics tab's toolbar and popup, with the tab's selection and revisions, so EpicsView.kt must change; Workstreams.kt gains actEpic beside act. The plan missed both, as D013 found for Model.kt and Snapshots.kt. Rejected: moving actEpic into WsActions.kt, another worker round for no gain. **Closed.**
+
+## D024 (2026-12-09, user): Widen EV-07 files to ui/vscode/src/views/epics.ts; C2 passes ref, title and summary as --flag=value arguments
+
+A row's epic write commands show only if its contextValue names them, and only getTreeItem in views/epics.ts sets that; the plan missed it, as D013 found for EV-06. ws act rejects a split value starting with a dash, so each value is joined to its flag, still one argument each. Rejected: moving contextValue elsewhere (no other place sets it); keeping C2's 'separate arguments' wording, which contradicts the code. **Closed.**
