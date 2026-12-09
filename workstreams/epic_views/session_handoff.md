@@ -1,7 +1,10 @@
 # Session handoff
 
-**State: new.** Created 2026-12-09 from `main` at `4f22b82`. No task has started.
+**State:** 1/10 done on `main` at `787b8d6`, as of 2026-12-09.
 
-**Next:** `ws claim --commit EV-01` (phase 1).
+**Just landed:** EV-01 (`787b8d601d`)
 
-**Gotchas:** None.
+**Next:** `ws claim --commit EV-02` (phase 1).
+
+**Gotchas:**
+- EV-01: - The schema description for `statusChoices` names `ws epic status`, since `ws act epic-status` does not exist yet; whoever adds the act action may want to update the wording.

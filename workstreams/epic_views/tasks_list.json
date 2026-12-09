@@ -85,13 +85,68 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-09T05:41:59Z",
       "baseCommit": "73bbe06f387282f6637f00ca69866db051b21ca3",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-09T05:55:00Z",
+      "commit": "787b8d601d6e1c696da7b5675a57eaa88caf2225",
+      "verification": {
+        "tree": "9a6ddf7d8ee8acd3424e767ebde63d3bfeb8c43a",
+        "at": "2026-12-09T05:53:26Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_snapshot.EpicOffersInTheSnapshotTests.test_ev01_c1_a_proposed_unlinked_feature_offers_planned_dropped_and_every_link"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_snapshot.EpicOffersInTheSnapshotTests.test_ev01_c2_a_feature_closed_as_done_offers_no_status_and_names_its_implementer"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_snapshot.EpicOffersInTheSnapshotTests.test_ev01_c3_an_epic_offers_done_only_with_no_features_and_no_open_link"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_snapshot.EpicOffersInTheSnapshotTests.test_ev01_c4_under_required_a_rows_last_epic_is_not_unlinkable"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_epics.OffersMatchTheWritesTests.test_ev01_c5_epic_status_accepts_exactly_the_offered_choices"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C6",
+            "tests": [
+              "tests.test_epics.OffersMatchTheWritesTests.test_ev01_c6_link_remove_accepts_exactly_the_offered_unlinks"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

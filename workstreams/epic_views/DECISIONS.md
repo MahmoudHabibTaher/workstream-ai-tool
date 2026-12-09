@@ -14,3 +14,15 @@ Proof: the owner checks all four surfaces by hand at the end, as jetbrains_ux, v
 Linked to the views epic and a new feature, views/epics.
 
 Approved by user on 2026-12-09. **Closed.**
+
+## D002 (2026-12-09, EV-01): unlinkable is computed by a factored-out `registry.unlink_refusal(project, ws, epic_refs)`
+
+`link(..., remove=True)` now raises with it, and the snapshot calls it per linked row with `[epic]` for an epic and `[]` for a feature, so a feature unlink is always offered (removing a feature never takes an epic). Rejected: restating "only epic under required" in snapshot.py. **Closed.**
+
+## D003 (2026-12-09, EV-01): `epics.status_choices(data, rows, ref)` wraps `status_refusal`
+
+It lists STATUS_VALUES in order, minus the current status and any refused one, so `statusChoices` order is proposed, planned, done, dropped. `set_status` now loads the registry only when the status asked is `done`, as before. Rejected: building the list inline in snapshot.py. **Closed.**
+
+## D004 (2026-12-09, EV-01): `implementedBy[].commit` is string or null
+
+`registry.close` writes the commit, but `cli.py` already treats a missing one as "no commit", so the schema allows null rather than failing on an old record. Rejected: string only. **Closed.**
