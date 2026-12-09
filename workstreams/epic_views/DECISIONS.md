@@ -66,3 +66,7 @@ The epics screen reads `/api/spec` through a new `api.getJsonOrNull`, and `refre
 ## D012 (2026-12-09, EV-04): Epic writes go through the existing confirm overlay, with inputs in it
 
 `askEpic` opens `epicConfirm`'s box (revisions copied when it opens, as `ask` pins them). A new epic or feature takes an id, title and summary as inputs; status, link and unlink take a select holding exactly the row's choices. Typing only rewrites the commit line's text in place, so the box's redraw fingerprint (and a live update) never rebuilds it under the cursor. The moved-warning compares the registry and epics hashes for an epic box. New epic (tree) and New feature (an epic's page) are always shown: the snapshot carries no offer for epic-new, and ws act decides. Rejected: a separate form screen, which D-VIEWS doesn't call for. **Closed.**
+
+## D013 (2026-12-09, user): Widen EV-06, EV-08 and EV-09 files to the test and model files their work needs
+
+EV-06's Open Spec integration check lives in ui/vscode/test/integration/; EV-08's new tab breaks HealthViewTest's exact tab list, and its cases need unittest wrappers in tests/test_jetbrains_files.py; EV-09's stale-write refusal needs revisions.epics in logic/Model.kt and Snapshots.kt. The plan missed these. Rejected: hand-editing the queue past the edit hook. **Closed.**
