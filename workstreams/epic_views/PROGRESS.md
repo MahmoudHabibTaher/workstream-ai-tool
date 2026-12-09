@@ -6,6 +6,10 @@ Created 2026-12-09 from `main` at `4f22b82`.
 
 ---
 
+## 2026-12-09: EV-03: ws serve: epic writes and specs
+
+Merged as `29edea597b`. Verified: test pass. [Evidence](evidence/EV-03.md).
+
 ## 2026-12-09: EV-02: Epic writes through ws act
 
 Merged as `d06e9c298b`. Verified: test pass. [Evidence](evidence/EV-02.md).

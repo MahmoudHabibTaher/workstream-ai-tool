@@ -42,3 +42,19 @@ D-ACT gives those two only `--expect-epics`, but `epic-status done` on an epic r
 ## D008 (2026-12-09, EV-02): The placeholder warning moved to `act.placeholder_warning`, and `ws epic status` calls it
 
 `ws act epic-status` prints it as a second line after the commit line (or after `no change`), with the same text `cmd_epic` printed; `cmd_epic` now calls the same function, so the two can't drift. Rejected: copying the block. **Closed.**
+
+## D009 (2026-12-09, EV-03): /api/spec gives 400 for a ref that doesn't parse, 404 for a well-formed ref with no row
+
+C4 says only "an error status". A malformed ref (`../x`) is a bad request, like `/api/doc`'s
+400 for an unknown name; a well-formed ref that names no epic or feature is not found, like the
+other read routes' 404 on an unknown id. A listed ref whose spec file is missing reads as
+`"text": null`, as `/api/doc` does. Rejected: one status for both, which hides which mistake a
+client made. **Closed.**
+
+## D010 (2026-12-09, EV-03): An epic body's `expectEpics` may be "", the other epic fields are passed through for act_epic to judge
+
+`expectEpics` must be a string but may be empty ("" means no epics index yet, as the CLI's
+`--expect-epics ""`). `title`, `summary`, `status`, `workstream` and `expectRegistry` only have
+to be text or absent; which apply to which action is left to `act.check_epic_arguments`
+(D007), so a misplaced one comes back as a 409 with ws act's text. Rejected: re-checking the
+per-action flags in serve.py, which would let the two drift. **Closed.**

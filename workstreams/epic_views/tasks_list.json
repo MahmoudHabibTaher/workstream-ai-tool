@@ -353,13 +353,54 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-09T06:08:30Z",
       "baseCommit": "b46ef1ac52674488b1d3aa703c696a6dab9d05ee",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-09T06:19:32Z",
+      "commit": "29edea597ba765a67ded397864e3ea758b9cbc9b",
+      "verification": {
+        "tree": "748169c1fb24b061e7eea691fbf7e9a2bef51c05",
+        "at": "2026-12-09T06:19:07Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_serve.WriteTests.test_c1_epic_new_with_the_cookie_commits"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_serve.WriteTests.test_c2_epic_new_without_the_cookie_writes_nothing"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_serve.WriteTests.test_c3_a_stale_expect_epics_is_refused_with_acts_text"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_serve.ReadTests.test_c4_a_spec_is_asked_for_by_ref_never_by_path"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
