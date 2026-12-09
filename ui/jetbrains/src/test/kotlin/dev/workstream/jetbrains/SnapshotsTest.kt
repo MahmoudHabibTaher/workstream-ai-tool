@@ -3,6 +3,9 @@ package dev.workstream.jetbrains
 
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import dev.workstream.jetbrains.logic.Epic
+import dev.workstream.jetbrains.logic.Feature
+import dev.workstream.jetbrains.logic.ImplementedBy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -38,5 +41,37 @@ class SnapshotsTest {
         assertNull(Snapshots.tasksFile(without))
         assertNull(Snapshots.view(without).tasksFile)
         assertNull(Snapshots.tasksFile(snap("{}")))
+    }
+
+    // EV-08 C1: an epic and its features carry the CLI's statuses, spec and offers as printed.
+    @Test
+    fun anEpicWithTwoFeaturesParsesWithTheirStatusesSpecsAndOffers() {
+        val epics = Snapshots.epics(snap("""{"epics": [{
+            "id": "core", "title": "Core", "summary": "The core", "status": "active", "storedStatus": "planned",
+            "workstreams": ["w1"], "spec": "epics/core/EPIC.md", "statusChoices": ["proposed", "dropped"],
+            "linkable": ["w2"], "unlinkable": [],
+            "features": [
+              {"id": "login", "ref": "core/login", "title": "Login", "status": "done", "storedStatus": "done",
+               "workstreams": ["w1"], "spec": "epics/core/login.md", "statusChoices": [], "linkable": ["w2"],
+               "unlinkable": ["w1"], "implementedBy": [{"workstream": "w1", "commit": "abc1234def"}]},
+              {"id": "other", "ref": "core/other", "status": "proposed", "storedStatus": "proposed",
+               "workstreams": [], "spec": "epics/core/other.md", "statusChoices": ["planned", "dropped"],
+               "linkable": ["w1", "w2"], "unlinkable": [], "implementedBy": [{"workstream": "w0", "commit": null}]}
+            ]}]}"""))
+        assertEquals(1, epics.size)
+        val core = epics.single()
+        assertEquals(Epic(id = "core", title = "Core", summary = "The core", status = "active", storedStatus = "planned",
+                          workstreams = listOf("w1"), spec = "epics/core/EPIC.md", statusChoices = listOf("proposed", "dropped"),
+                          linkable = listOf("w2"), unlinkable = listOf(), features = core.features), core)
+        assertEquals("core", core.ref)
+        assertEquals(listOf(
+            Feature(id = "login", ref = "core/login", title = "Login", status = "done", storedStatus = "done",
+                    workstreams = listOf("w1"), spec = "epics/core/login.md", statusChoices = listOf(), linkable = listOf("w2"),
+                    unlinkable = listOf("w1"), implementedBy = listOf(ImplementedBy("w1", "abc1234def"))),
+            Feature(id = "other", ref = "core/other", status = "proposed", storedStatus = "proposed",
+                    workstreams = listOf(), spec = "epics/core/other.md", statusChoices = listOf("planned", "dropped"),
+                    linkable = listOf("w1", "w2"), unlinkable = listOf(), implementedBy = listOf(ImplementedBy("w0", null))),
+        ), core.features)
+        assertEquals(listOf<Epic>(), Snapshots.epics(snap("{}")))
     }
 }
