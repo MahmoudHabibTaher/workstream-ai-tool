@@ -459,7 +459,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/ev-04",
       "blockedBy": [
         "EV-03"
       ],
@@ -470,10 +470,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-09T06:19:36Z",
+      "baseCommit": "d98c8b1addcc0cfe441ae748ac30b6064dbc46bf",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
@@ -615,7 +615,7 @@
         "test",
         "make test-vscode"
       ],
-      "branch": "",
+      "branch": "task/ev-06",
       "blockedBy": [
         "EV-01"
       ],
@@ -626,10 +626,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-09T06:19:36Z",
+      "baseCommit": "d98c8b1addcc0cfe441ae748ac30b6064dbc46bf",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
@@ -764,7 +764,7 @@
         "test",
         "make test-jetbrains"
       ],
-      "branch": "",
+      "branch": "task/ev-08",
       "blockedBy": [
         "EV-01"
       ],
@@ -775,10 +775,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-09T06:19:36Z",
+      "baseCommit": "d98c8b1addcc0cfe441ae748ac30b6064dbc46bf",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
