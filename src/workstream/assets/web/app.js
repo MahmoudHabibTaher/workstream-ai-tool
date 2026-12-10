@@ -8,7 +8,7 @@ import * as epics from './epics.js'
 import { button, h, link, mono } from './dom.js'
 import * as health from './health.js'
 import * as lanes from './lanes.js'
-import { commitLine, epicCommitLine, epicConfirm, epicDetail, epicRef, epicRequest, hrefs, parseRoute } from './logic.js'
+import { actNotes, commitLine, epicBlocked, epicCommitLine, epicConfirm, epicDetail, epicRef, epicRequest, hrefs, parseRoute } from './logic.js'
 import * as queue from './queue.js'
 import * as registry from './registry.js'
 import * as review from './review.js'
@@ -24,7 +24,7 @@ const state = {
   queue: null,
   data: {},
   error: null,
-  flash: null, // { kind, text }: stays until replaced or dismissed
+  flash: null, // [{ kind, text }]: stays until replaced or dismissed
   confirm: null, // { ws, action, task, revisions } or epicConfirm's { epic, fields, revisions }: revisions are pinned when the box opens
   live: false,
   ui: {},
@@ -75,7 +75,12 @@ async function copy(text) {
 }
 
 function setFlash(kind, text) {
-  state.flash = text ? { kind, text } : null
+  setNotes(text ? [{ kind, text }] : [])
+}
+
+// One or more notes, shown together and dismissed together: a write's result and its warning.
+function setNotes(notes) {
+  state.flash = notes.length ? notes : null
   drawFlash()
 }
 
@@ -89,7 +94,7 @@ function ask({ ws, action, task }) {
 
 // An epic write's box: { action, ref?, parent?, field?, choices? }, the choices from the row's offers.
 function askEpic(write) {
-  state.confirm = epicConfirm({ ...write, revisions: drawnRevisions() })
+  state.confirm = epicConfirm({ ...write, revisions: drawnRevisions(), idRule: state.snapshot.idRule })
   setFlash()
   drawOverlay()
 }
@@ -100,13 +105,13 @@ function drawnRevisions() {
 
 async function confirmWrite() {
   const box = state.confirm
+  if (box.epic && epicBlocked(box)) return
   const { ws, action, task: id, revisions } = state.confirm
   state.confirm = null
   drawOverlay()
   try {
     const result = box.epic ? await actEpic({ ...epicRequest(box), revisions }) : await act({ action, ws, task: id, revisions })
-    if (result.refused) setFlash('bad', `Refused: ${result.refused}`)
-    else setFlash('good', result.line)
+    setNotes(actNotes(result))
   } catch (err) {
     setFlash('bad', String(err.message ?? err))
   }
@@ -207,9 +212,13 @@ function drawTop() {
 function drawFlash() {
   const flash = document.getElementById('flash')
   flash.replaceChildren(
-    ...(state.flash
-      ? [h('div', { class: `note ${state.flash.kind}` }, h('span', null, state.flash.text), button('Dismiss', () => setFlash(), { class: 'quiet' }))]
-      : []),
+    ...(state.flash ?? []).map((note, i) =>
+      h(
+        'div',
+        { class: `note ${note.kind}` },
+        h('span', null, note.text.split('\n').map((text, j) => [j > 0 && h('br'), text])),
+        i === 0 && button('Dismiss', () => setFlash(), { class: 'quiet' }),
+      )),
   )
 }
 
@@ -239,7 +248,7 @@ function drawOverlay() {
         'div',
         { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Confirm this write' },
         h('h2', null, 'Confirm this write'),
-        box.epic && epicFields(box, line),
+        box.epic && epics.confirmFields(box, line, yes),
         h('p', null, 'This commits ', line, ` on ${state.snapshot.integrationBranch}.`),
         moved && h('p', { class: 'note warn' }, 'This has changed since you opened this box, so the write will be refused.'),
         h('div', { class: 'toolbar' }, yes, button('Cancel', cancelConfirm, { key: 'confirm-no' })),
@@ -247,32 +256,6 @@ function drawOverlay() {
     ),
   )
   ;(overlay.querySelector('input, select') ?? yes).focus()
-}
-
-// An epic box's inputs: an id, title and summary for a new epic or feature, or one of the row's
-// offered choices. Typing changes only the commit line's text, never the box.
-function epicFields(box, line) {
-  const { epic, fields } = box
-  const relabel = () => {
-    line.textContent = epicCommitLine(epicRef(box), epic.action, epicDetail(box))
-  }
-  const input = (name, label) =>
-    h('p', null, h('label', null, h('span', null, `${label} `), h('input', { type: 'text', value: fields[name] ?? '', key: `epic-${name}`, oninput: event => {
-      fields[name] = event.target.value
-      relabel()
-    } })))
-  if (epic.action === 'epic-new') {
-    return h('div', null, input('id', epic.parent ? `Feature id, under ${epic.parent}` : 'Epic id'), input('title', 'Title'), input('summary', 'Summary'))
-  }
-  return h(
-    'p',
-    null,
-    h('span', null, epic.field === 'status' ? `Status for ${epic.ref} ` : `Workstream to ${epic.action} ${epic.action === 'link' ? 'to' : 'from'} ${epic.ref} `),
-    h('select', { key: `epic-${epic.field}`, onchange: event => {
-      fields[epic.field] = event.target.value
-      relabel()
-    } }, epic.choices.map(choice => h('option', { value: choice, selected: choice === fields[epic.field] }, choice))),
-  )
 }
 
 function cancelConfirm() {

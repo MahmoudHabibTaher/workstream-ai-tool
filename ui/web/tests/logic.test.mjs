@@ -4,11 +4,12 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
-  ageOf, badgesOf, blockedLine, commitLine, epicCommitLine, epicConfirm, epicLookup, epicRequest, epicWrites, fileNote, findingsFor, gateSummary, hrefs, lanes, neighbourFile, neighbours, offers, parseDiff,
+  actNotes, ageOf, badgesOf, blockedLine, commitLine, epicCommitLine, epicBlocked, epicConfirm, epicIdError, epicLookup, epicRequest, epicWrites, fileNote, findingsFor, gateSummary, hrefs, lanes, neighbourFile, neighbours, offers, parseDiff,
   parseRoute, percent, rangeLine, splitRows, statLine, statusActions, waveLine,
 } from '../../../src/workstream/assets/web/logic.js'
 import { waveNotes } from '../../../src/workstream/assets/web/lanes.js'
 import { actEpic } from '../../../src/workstream/assets/web/api.js'
+import { confirmFields, view as epicsView } from '../../../src/workstream/assets/web/epics.js'
 
 const task = (id, fields) => ({ id, phase: 1, priority: 10, status: 'todo', blockedBy: [], mode: 'background', ...fields })
 
@@ -250,4 +251,112 @@ test('an epic write names the commit ws act makes, and a new one sends its typed
   Object.assign(box.fields, { id: ' signup ', title: 'Sign up', summary: 'New accounts' })
   assert.deepEqual(epicRequest(box), { action: 'epic-new', ref: 'core/signup', title: 'Sign up', summary: 'New accounts' })
   assert.equal(box.revisions.epics, '')
+})
+
+// --- EF-05: the id rule, a write's warning, and the implementer lines -----------------------
+
+// Just enough of a document for the screens' builders: elements, text, listeners and text content.
+class FakeNode {}
+class FakeText extends FakeNode {
+  constructor(text) { super(); this.data = text }
+  get textContent() { return this.data }
+}
+class FakeElement extends FakeNode {
+  constructor(tag) { super(); Object.assign(this, { tag, children: [], attrs: {}, dataset: {}, style: {}, listeners: {}, className: '' }) }
+  setAttribute(name, value) { this.attrs[name] = value }
+  addEventListener(name, fn) { (this.listeners[name] ??= []).push(fn) }
+  append(...nodes) { this.children.push(...nodes) }
+  get textContent() { return this.children.map(c => c.textContent).join('') }
+  set textContent(text) { this.children = [new FakeText(String(text))] }
+  find(key) {
+    if (this.dataset.key === key) return this
+    for (const c of this.children) { const hit = c instanceof FakeElement && c.find(key); if (hit) return hit }
+    return null
+  }
+}
+function withFakeDocument(fn) {
+  const saved = { document: globalThis.document, Node: globalThis.Node }
+  globalThis.document = { createElement: tag => new FakeElement(tag), createTextNode: text => new FakeText(text) }
+  globalThis.Node = FakeNode
+  try { return fn() } finally { Object.assign(globalThis, saved) }
+}
+const typeInto = (input, value) => input.listeners.input.forEach(fn => fn({ target: { value } }))
+
+// The snapshot's idRule, as registry.ID_RE and epics.ID_RULE give it (tests/test_web.py checks these match).
+const ID_RULE = { pattern: '^[a-z][a-z0-9_-]*$', text: 'ids are lower-case letters, digits, - or _, starting with a letter' }
+
+function newFeatureBox(idRule) {
+  return withFakeDocument(() => {
+    const box = epicConfirm({ action: 'epic-new', parent: 'core', revisions: { registry: 'r', tasks: {}, epics: 'e' }, idRule })
+    const yes = new FakeElement('button')
+    const line = new FakeElement('strong')
+    const fields = confirmFields(box, line, yes)
+    return { box, yes, fields, id: fields.find('epic-id'), error: fields.find('epic-id-error') }
+  })
+}
+
+test('EF05-C1: the id question states the rule, and a bad id shows it as an error with Confirm off, so nothing is sent', () => {
+  const { box, yes, fields, id, error } = newFeatureBox(ID_RULE)
+  assert.ok(fields.find('epic-id-rule').textContent.includes(ID_RULE.text))
+  assert.equal(yes.disabled, true, 'an empty id is not sendable')
+  assert.equal(error.hidden, true, 'no error before anything is typed')
+  withFakeDocument(() => typeInto(id, 'My feature'))
+  assert.equal(error.hidden, false)
+  assert.equal(error.textContent, `Not a valid id: ${ID_RULE.text}`)
+  assert.equal(yes.disabled, true)
+  assert.equal(epicBlocked(box), true)
+  assert.equal(epicIdError(ID_RULE, 'My feature'), ID_RULE.text)
+  // Trimmed first: a trailing newline is not a different id, and a good id turns Confirm back on.
+  withFakeDocument(() => typeInto(id, 'signup\n'))
+  assert.equal(error.hidden, true)
+  assert.equal(yes.disabled, false)
+  assert.equal(epicBlocked(box), false)
+  assert.equal(epicRequest(box).ref, 'core/signup')
+})
+
+test('EF05-C2: with no idRule in the snapshot the box asks as before and leaves the id to ws act', () => {
+  const { box, yes, fields, id, error } = newFeatureBox(undefined)
+  assert.equal(box.idRule, null)
+  assert.equal(fields.find('epic-id-rule'), null)
+  assert.ok(!fields.textContent.includes(ID_RULE.text))
+  assert.equal(yes.disabled, false)
+  withFakeDocument(() => typeInto(id, 'My feature'))
+  assert.equal(error.hidden, true)
+  assert.equal(yes.disabled, false)
+  assert.equal(epicBlocked(box), false)
+  assert.equal(epicIdError(undefined, 'My feature'), null)
+  assert.equal(epicRequest(box).ref, 'core/My feature')
+})
+
+test('EF05-C3: an act answering two lines shows the first as the result and the second as a warning', async () => {
+  const answer = 'epic core/login: epic-status planned\nwarning: core/login spec still has placeholders'
+  const realFetch = globalThis.fetch
+  globalThis.fetch = async () => ({ status: 200, json: async () => ({ line: answer }) })
+  let result
+  try {
+    result = await actEpic({ action: 'epic-status', ref: 'core/login', status: 'planned', revisions: { registry: 'r', tasks: {}, epics: 'e' } })
+  } finally {
+    globalThis.fetch = realFetch
+  }
+  assert.deepEqual(actNotes(result), [
+    { kind: 'good', text: 'epic core/login: epic-status planned' },
+    { kind: 'warn', text: 'warning: core/login spec still has placeholders' },
+  ])
+  assert.deepEqual(actNotes({ line: 'one line\n' }), [{ kind: 'good', text: 'one line' }])
+  assert.deepEqual(actNotes({ refused: 'no' }), [{ kind: 'bad', text: 'Refused: no' }])
+})
+
+test("EF05-C4: a feature implemented by one workstream reads 'Implemented by' once, then the workstream and its commit", () => {
+  const implemented = feature('login', { implementedBy: [{ workstream: 'auth', commit: 'abc1234' }] })
+  const snapshot = { epics: [{ ...epicsIndex[0], features: [implemented] }] }
+  const render = ref => withFakeDocument(() => epicsView({ route: { screen: 'epics', ref }, snapshot, data: { spec: null }, askEpic() {} }))
+  const count = text => text.split('Implemented by').length - 1
+  const page = render('core/login')
+  assert.equal(count(page.textContent), 1, page.textContent)
+  const facts = page.children.find(c => c.tag === 'dl')
+  const dd = facts.children[facts.children.findIndex(c => c.textContent === 'Implemented by') + 1]
+  assert.equal(dd.textContent, 'auth (abc1234)')
+  const tree = render(null)
+  assert.equal(count(tree.textContent), 1, tree.textContent)
+  assert.ok(tree.textContent.includes('Implemented by auth (abc1234)'), tree.textContent)
 })

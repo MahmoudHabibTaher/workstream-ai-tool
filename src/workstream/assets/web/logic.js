@@ -185,12 +185,37 @@ export function epicWrites(row) {
 
 // An epic write's confirm box. The revisions are copied when it opens, so a refresh that comes
 // in while it's open can't change what the write's guard holds.
-export function epicConfirm({ action, ref, parent, field, choices, revisions }) {
+// The snapshot's idRule comes with it, if it has one; with none the box asks as it always did.
+export function epicConfirm({ action, ref, parent, field, choices, revisions, idRule }) {
   return {
     epic: { action, ref: ref ?? null, parent: parent ?? null, field: field ?? null, choices: choices ? [...choices] : [] },
     fields: field && choices?.length ? { [field]: choices[0] } : {},
     revisions: { registry: revisions.registry, tasks: { ...revisions.tasks }, epics: revisions.epics },
+    idRule: idRule?.pattern && idRule?.text ? { pattern: idRule.pattern, text: idRule.text } : null,
   }
+}
+
+// The snapshot's id rule applied to a typed id, trimmed first: Python's `$` would let a trailing
+// newline through and JavaScript's wouldn't. The rule's words when it fails, else null. With no
+// rule there's no early check: ws act still judges every id.
+export function epicIdError(idRule, id) {
+  if (!idRule) return null
+  return new RegExp(idRule.pattern).test((id ?? '').trim()) ? null : idRule.text
+}
+
+// A new epic or feature whose id the rule refuses isn't sent.
+export function epicBlocked(box) {
+  return box.epic.action === 'epic-new' && epicIdError(box.idRule, box.fields.id) !== null
+}
+
+// What a write's answer shows: a refusal, or the first line as the result and any later lines
+// (a placeholder warning after a move to planned, say) as a warning.
+export function actNotes(result) {
+  if (result.refused) return [{ kind: 'bad', text: `Refused: ${result.refused}` }]
+  const [first, ...rest] = String(result.line ?? '').split('\n').filter(line => line.trim())
+  const notes = [{ kind: 'good', text: first ?? '' }]
+  if (rest.length) notes.push({ kind: 'warn', text: rest.join('\n') })
+  return notes
 }
 
 // The ref a box writes to: a new epic or feature takes its id from what was typed.

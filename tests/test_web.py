@@ -11,7 +11,7 @@ import tomllib
 import unittest
 from pathlib import Path
 
-from workstream import serve
+from workstream import epics, registry, serve
 
 REPO = Path(__file__).resolve().parent.parent
 WEB = serve.WEB_DIR
@@ -177,6 +177,61 @@ class PageLogicTests(unittest.TestCase):
 
     def test_epics_c4_confirm_keeps_its_hashes(self) -> None:
         self.run_case("C4")
+
+    # EF-05's cases: the Node test for each, and the shell's wiring, which can't load under Node.
+    def test_ef05_c1_a_bad_id_is_refused_in_the_box(self) -> None:
+        self.run_case("EF05-C1")
+        IdRuleWiringTests().check_the_rule_is_the_snapshots()
+        IdRuleWiringTests().check_a_blocked_box_sends_nothing()
+
+    def test_ef05_c2_no_rule_asks_as_before(self) -> None:
+        self.run_case("EF05-C2")
+        IdRuleWiringTests().check_a_blocked_box_sends_nothing()
+
+    def test_ef05_c3_a_second_line_is_a_warning(self) -> None:
+        self.run_case("EF05-C3")
+        WarningWiringTests().check_every_note_is_drawn()
+
+    def test_ef05_c4_implemented_by_once(self) -> None:
+        self.run_case("EF05-C4")
+
+
+class IdRuleWiringTests(unittest.TestCase):
+    def check_the_rule_is_the_snapshots(self) -> None:
+        # The Node test's rule is the one the snapshot sends, and the box takes it from the snapshot.
+        source = (TESTS / "logic.test.mjs").read_text()
+        self.assertIn(f"pattern: '{registry.ID_RE.pattern}'", source)
+        self.assertIn(f"text: '{epics.ID_RULE}'", source)
+        app = script_text("app.js")
+        ask = app[app.index("function askEpic("):app.index("function drawnRevisions")]
+        self.assertIn("idRule: state.snapshot.idRule", ask)
+
+    def check_a_blocked_box_sends_nothing(self) -> None:
+        app = script_text("app.js")
+        confirm = app[app.index("async function confirmWrite"):app.index("// --- fetching")]
+        self.assertLess(confirm.index("if (box.epic && epicBlocked(box)) return"), confirm.index("await actEpic("))
+        overlay = app[app.index("function drawOverlay"):app.index("function cancelConfirm")]
+        self.assertIn("epics.confirmFields(box, line, yes)", overlay)
+
+    def test_the_rule_is_the_snapshots(self) -> None:
+        self.check_the_rule_is_the_snapshots()
+
+    def test_a_blocked_box_sends_nothing(self) -> None:
+        self.check_a_blocked_box_sends_nothing()
+
+
+class WarningWiringTests(unittest.TestCase):
+    def check_every_note_is_drawn(self) -> None:
+        app = script_text("app.js")
+        confirm = app[app.index("async function confirmWrite"):app.index("// --- fetching")]
+        self.assertIn("setNotes(actNotes(result))", confirm)
+        self.assertNotIn("result.line", confirm)
+        flash = app[app.index("function drawFlash"):app.index("function drawOverlay")]
+        self.assertIn("(state.flash ?? []).map((note, i) =>", flash)
+        self.assertIn("class: `note ${note.kind}`", flash)
+
+    def test_every_note_is_drawn(self) -> None:
+        self.check_every_note_is_drawn()
 
 
 if __name__ == "__main__":
