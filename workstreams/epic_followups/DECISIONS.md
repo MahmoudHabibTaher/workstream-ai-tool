@@ -104,3 +104,11 @@ Leaving a page, opening an epic page, or asking for another write clears both; t
 ## D021 (2026-12-10, EF-04): A rule whose pattern JS can't compile means no early check
 
 The id is then asked as with no `idRule`, and ws act still refuses a bad one. Rejected: refusing every id, which would lock the person out over a CLI/pane mismatch. **Closed.**
+
+## D022 (2026-12-10, EF-09): The pane checks were driven by the coordinator in the terminal surface, not seen by the owner in the desktop app
+
+The owner asked for the pane testing to be driven automatically. Screen control can't reach the Claude desktop app, so Claude Code's terminal surface was driven under tmux (installed with the owner's OK), with the same 0.3.1 pane read from `ui/mod`; the owner answered only the folder trust prompt. The four results match item 2 as written. Rejected: handing the checks back to the owner, which they declined. **Closed.**
+
+## D023 (2026-12-10, EF-09): IntelliJ's redraw is recorded as seen with a gap, not as failed
+
+Three of four uncommitted changes redrew without a refresh, slower than the other surfaces; one revert made while the New Feature dialog opened was missed until Refresh. A stale write is still refused. 0026 lists it under Left open rather than stopping the record. Rejected: blocking EF-09 on running the miss down, which is new work in `Workstreams.kt`. **Closed.**

@@ -6,6 +6,10 @@ Created 2026-12-10 from `main` at `217b83f`.
 
 ---
 
+## 2026-12-10: EF-09: Prove it on the surfaces, and the record
+
+Merged as `67a2c108c0`. Verified: test pass, make test-mod pass, make test-vscode pass, make test-jetbrains pass. [Evidence](evidence/EF-09.md).
+
 ## 2026-12-10: EF-04: Pane: id rule first, warnings kept on screen
 
 Merged as `d7a8b574fc`. Verified: test pass, make test-mod pass. [Evidence](evidence/EF-04.md).

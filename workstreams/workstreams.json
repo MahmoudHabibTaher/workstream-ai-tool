@@ -885,9 +885,9 @@
       "progress": {
         "total": 9,
         "todo": 0,
-        "in-progress": 1,
+        "in-progress": 0,
         "blocked": 0,
-        "done": 8,
+        "done": 9,
         "deferred": 0
       },
       "notes": ""
