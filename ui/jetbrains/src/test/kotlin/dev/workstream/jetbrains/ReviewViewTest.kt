@@ -130,12 +130,33 @@ class ReviewViewTest : SampleTestCase() {
     private fun show(root: File, path: String, side: String): JsonObject =
         JsonParser.parseString(ws(root, "review", "R-1", "-w", "alpha", "--show", path, "--side", side)).asJsonObject
 
-    /** The drawn row for one file; the tree may have reloaded since it was opened, so it expands again first. */
+    /** The rows drawn now, as the outline's lines; a row still loading shows as its own text. */
+    private fun outline(): List<String> = (0 until panel.tree.rowCount).map { i ->
+        val path = panel.tree.getPathForRow(i)
+        val value = path.lastPathComponent
+        val text = if (TreeUtil.getUserObject(value) is ReviewDescriptor) {
+            (panel.tree.cellRenderer.getTreeCellRendererComponent(panel.tree, value, false, true, panel.tree.model.isLeaf(value), i, false) as ReviewRenderer)
+                .getCharSequence(false).toString()
+        } else value.toString()
+        "  ".repeat(path.pathCount - 2) + text
+    }
+
+    /** The file row drawn now, if any; it skips a row still loading rather than failing on it. */
+    private fun fileRow(name: String, task: String): FileNode? = (0 until panel.tree.rowCount)
+        .mapNotNull { (TreeUtil.getUserObject(panel.tree.getPathForRow(it).lastPathComponent) as? ReviewDescriptor)?.node as? FileNode }
+        .firstOrNull { it.task == task && it.file.path == name }
+
+    /**
+     * The drawn row for one file. The panel's model is invalidated twice as the test opens it (by
+     * Workstreams.CHANGED from the open's snapshot load, and by openReview's own invalidateAsync),
+     * and AsyncTreeModel applies each after its future completes, so the rows can still be
+     * reloading after expandFully() returns. It waits for the row, bounded, rather than expanding more.
+     */
     private fun file(name: String, task: String = "R-1"): FileNode {
         expandFully()
-        val rows = drawn()
-        return rows.map { it.node }.filterIsInstance<FileNode>().firstOrNull { it.task == task && it.file.path == name }
-            ?: throw AssertionError("no row for $task's $name in ${rows.map { "  ".repeat(it.depth) + it.text }}")
+        var found: FileNode? = null
+        waitFor(30_000) { fileRow(name, task)?.also { found = it } != null }
+        return found ?: throw AssertionError("no row for $task's $name after 30 s in ${outline()}")
     }
 
     private fun <T> done(future: CompletableFuture<T>): T {
