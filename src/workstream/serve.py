@@ -427,6 +427,7 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(body.get(name), (str, type(None))):
                 raise Rejected(400, f"{name} must be text")
         try:
+            act.check_misplaced(body["action"], body)
             with self.server.act_lock:
                 line = act.act(self.server.project(), body["action"], body["workstream"],
                                task=body.get("task"), notes=body.get("notes"),
@@ -448,6 +449,7 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(body.get(name), (str, type(None))):
                 raise Rejected(400, f"{name} must be text")
         try:
+            act.check_misplaced(body["action"], body)
             with self.server.act_lock:
                 line = act.act_epic(self.server.project(), body["action"], ref=body["ref"],
                                     ws_id=body.get("workstream"), title=body.get("title"),

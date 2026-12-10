@@ -287,6 +287,28 @@ class WriteTests(ServeTestCase):
         self.assertIn("-w applies only to link and unlink", data["refused"])
         self.assertEqual(self.state(), before)
 
+    def test_c1_pause_with_a_ref_is_refused_with_acts_text(self) -> None:
+        data = self.assert_refused(409, action="pause", ref="core")
+        self.assertEqual(data["refused"], "ref applies only to epic actions, not pause")
+
+    def test_c2_epic_status_with_a_task_is_refused_with_acts_text(self) -> None:
+        self.new_epic("core")
+        before = self.state()
+        status, data = self.act_epic("epic-status", ref="core", status="planned", task="AL-01",
+                                     expectEpics=self.get_json("/api/snapshot")["revisions"]["epics"])
+        self.assertEqual(status, 409, data)
+        self.assertEqual(data["refused"],
+                         "task applies only to workstream actions, not epic-status")
+        self.assertEqual(self.state(), before)
+
+    def test_c4_pause_with_only_its_own_fields_commits(self) -> None:
+        before = self.git("rev-parse", "HEAD")
+        status, data = self.act("pause", notes="lunch", task=None, ref=None, title=None)
+        self.assertEqual(status, 200, data)
+        self.assertIn(f"{WS_ID}: pause (ws act)", data["line"])
+        self.assertNotEqual(self.git("rev-parse", "HEAD"), before)
+        self.assertEqual(self.get_json("/api/snapshot")["registry"][0]["status"], "paused")
+
     def test_link_goes_through_act_epic(self) -> None:
         self.new_epic("core")
         revisions = self.get_json("/api/snapshot")["revisions"]
