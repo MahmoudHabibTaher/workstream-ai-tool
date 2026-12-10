@@ -447,13 +447,59 @@
       "mode": "foreground",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-10T14:07:40Z",
       "baseCommit": "baab88b9235e1712deb505f4f0997c394eb24a6a",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-10T14:29:02Z",
+      "commit": "d7a8b574fc6c7abe4c76ccf245d7e65614c1fdcb",
+      "verification": {
+        "tree": "a818d25da759ad84c95851a8d4fc15a0f5dca6ee",
+        "at": "2026-12-10T14:28:57Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          },
+          {
+            "key": "make test-mod",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_mod_files.IdRuleAndWarningCaseTests.test_c1_the_id_question_states_the_rule"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_mod_files.IdRuleAndWarningCaseTests.test_c2_a_bad_id_is_asked_again_before_the_title"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_mod_files.IdRuleAndWarningCaseTests.test_c3_no_id_rule_asks_as_before"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_mod_files.IdRuleAndWarningCaseTests.test_c4_a_success_keeps_its_warning_on_screen"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

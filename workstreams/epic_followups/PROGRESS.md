@@ -6,6 +6,10 @@ Created 2026-12-10 from `main` at `217b83f`.
 
 ---
 
+## 2026-12-10: EF-04: Pane: id rule first, warnings kept on screen
+
+Merged as `d7a8b574fc`. Verified: test pass, make test-mod pass. [Evidence](evidence/EF-04.md).
+
 ## 2026-12-10: EF-07: IntelliJ: id rule and warnings
 
 Merged as `1e721ae3fe`. Verified: test pass, make test-jetbrains pass. [Evidence](evidence/EF-07.md).

@@ -96,3 +96,11 @@ Settled by D013, which adds both files to EF-07's. **Closed.**
 
 D-WARN names "a WARNING notification". `act` only ever adds one line today, so that gives exactly one. If more ever came, one notification per line keeps each readable. Joining them in one body would flatten them, because notification HTML drops newlines.
 Rejected: one WARNING holding all later lines joined. **Closed.**
+
+## D020 (2026-12-10, EF-04): The warning is cleared with the refusal, by the same moves
+
+Leaving a page, opening an epic page, or asking for another write clears both; the poll's redraw keeps it (C4 checks both). Rejected: a separate dismiss button, which the pane's refusal line doesn't have either. **Closed.**
+
+## D021 (2026-12-10, EF-04): A rule whose pattern JS can't compile means no early check
+
+The id is then asked as with no `idRule`, and ws act still refuses a bad one. Rejected: refusing every id, which would lock the person out over a CLI/pane mismatch. **Closed.**
