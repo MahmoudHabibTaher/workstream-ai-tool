@@ -670,7 +670,9 @@
         "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/WsActions.kt",
         "ui/jetbrains/src/test/kotlin/dev/workstream/jetbrains/EpicsViewTest.kt",
         "ui/jetbrains/build.gradle.kts",
-        "tests/test_jetbrains_files.py"
+        "tests/test_jetbrains_files.py",
+        "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/Workstreams.kt",
+        "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/Text.kt"
       ],
       "docs": [
         "ui/jetbrains/README.md"
