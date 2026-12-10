@@ -2,7 +2,7 @@
 // and choice here is the snapshot's; the writes are the ones a row offers, and ws act decides.
 import { getJsonOrNull, urls } from './api.js'
 import { button, crumbs, dl, h, link, mono, pill, section } from './dom.js'
-import { epicLookup, epicWrites, hrefs, statusKind } from './logic.js'
+import { epicBlocked, epicCommitLine, epicDetail, epicIdError, epicLookup, epicRef, epicWrites, hrefs, statusKind } from './logic.js'
 import { markdown } from './mdview.js'
 
 export const fetches = route => (route.ref ? { spec: () => getJsonOrNull(urls.spec(route.ref)) } : {})
@@ -21,9 +21,11 @@ function workstreamLinks(ids) {
   return ids.map((id, i) => [i > 0 && ', ', link(hrefs.lanes(id), id)])
 }
 
-function implementedLines(row) {
+// "Implemented by" once, then each workstream and its commit. Under the page's own label, just the list.
+function implementedLines(row, labelled = true) {
   if (!row.implementedBy?.length) return null
-  return row.implementedBy.map((by, i) => [i > 0 && ', ', 'Implemented by ', link(hrefs.lanes(by.workstream), by.workstream), by.commit && [' (', mono(by.commit), ')']])
+  const list = row.implementedBy.map((by, i) => [i > 0 && ', ', link(hrefs.lanes(by.workstream), by.workstream), by.commit && [' (', mono(by.commit), ')']])
+  return labelled ? ['Implemented by ', list] : list
 }
 
 function treeRow(row, ref, child) {
@@ -80,11 +82,59 @@ function page(ctx, ref) {
       ['Ref', mono(ref)],
       ['Spec', row.spec && mono(row.spec)],
       ['Linked', workstreamLinks(row.workstreams)],
-      ['Implemented by', implementedLines(row)],
+      ['Implemented by', implementedLines(row, false)],
       ['Created', row.created],
     ]),
     isEpic && row.features.length > 0 && section('Features', h('div', { class: 'rows' }, row.features.map(f => treeRow(f, f.ref, false)))),
     section('Spec', !spec || spec.text === null ? h('p', { class: 'dim' }, 'No spec file.') : h('article', { class: 'doc' }, markdown(spec.text))),
+  )
+}
+
+// An epic box's inputs: an id, title and summary for a new epic or feature, or one of the row's
+// offered choices. Typing changes only the commit line's text and the id's error, never the box.
+// With the snapshot's id rule the id question says it, and an id it refuses shows it as an error
+// and keeps Confirm off; ws act still judges whatever is sent.
+export function confirmFields(box, line, yes) {
+  const { epic, fields, idRule } = box
+  const relabel = () => {
+    line.textContent = epicCommitLine(epicRef(box), epic.action, epicDetail(box))
+  }
+  const input = (name, label, onTyped) =>
+    h('p', null, h('label', null, h('span', null, `${label} `), h('input', { type: 'text', value: fields[name] ?? '', key: `epic-${name}`, oninput: event => {
+      fields[name] = event.target.value
+      relabel()
+      onTyped?.()
+    } })))
+  if (epic.action === 'epic-new') {
+    const error = h('p', { class: 'note bad', role: 'alert', key: 'epic-id-error' })
+    const check = () => {
+      const typed = (fields.id ?? '').trim()
+      const wrong = typed ? epicIdError(idRule, typed) : null
+      error.textContent = wrong ? `Not a valid id: ${wrong}` : ''
+      error.hidden = !wrong
+      yes.disabled = epicBlocked(box)
+    }
+    const question = epic.parent ? `Feature id, under ${epic.parent}` : 'Epic id'
+    const fieldsBox = h(
+      'div',
+      null,
+      input('id', question, check),
+      idRule && h('p', { class: 'dim', key: 'epic-id-rule' }, idRule.text),
+      error,
+      input('title', 'Title'),
+      input('summary', 'Summary'),
+    )
+    check()
+    return fieldsBox
+  }
+  return h(
+    'p',
+    null,
+    h('span', null, epic.field === 'status' ? `Status for ${epic.ref} ` : `Workstream to ${epic.action} ${epic.action === 'link' ? 'to' : 'from'} ${epic.ref} `),
+    h('select', { key: `epic-${epic.field}`, onchange: event => {
+      fields[epic.field] = event.target.value
+      relabel()
+    } }, epic.choices.map(choice => h('option', { value: choice, selected: choice === fields[epic.field] }, choice))),
   )
 }
 
