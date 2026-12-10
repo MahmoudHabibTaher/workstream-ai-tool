@@ -6,6 +6,10 @@ Created 2026-12-10 from `main` at `217b83f`.
 
 ---
 
+## 2026-12-10: EF-02: One misplaced-field check for CLI and /api/act
+
+Merged as `b50f464b5c`. Verified: test pass. [Evidence](evidence/EF-02.md).
+
 ## 2026-12-10: EF-01: Snapshot: epics watched, id rule, schema wording
 
 Merged as `c569248ad6`. Verified: test pass. [Evidence](evidence/EF-01.md).

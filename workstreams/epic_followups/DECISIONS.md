@@ -26,3 +26,13 @@ Rejected: putting the folder after the workstream folders. **Closed.**
 ## D004 (2026-12-10, EF-08): Wait for the row without reproducing the failure first
 
 I could not reproduce the flake: 20 isolated runs and 3 full-suite runs all passed. That includes 10 isolated runs under CPU load, all with logging on. So the change follows D-FLAKE as planned: wait for the row, bounded, after one `expandFully()`, and don't expand more. If the row never shows, the new failure message prints the outline with any loading row by its text. Before, a loading row would have hit `drawn()`'s `as ReviewDescriptor` cast. The next failure, if one comes, will therefore show the tree's state at that moment. Rejected: also re-expanding inside the wait, because the plan says expanding more was already tried. Rejected: changing `ReviewView`, because none of the runs showed the reload to be a bug. **Closed.**
+
+## D005 (2026-12-10, EF-02): check_misplaced classifies a name by normalising it, not by a per-caller table
+
+`--expect-epics` and `expectEpics` both become `expectepics` (strip leading dashes, drop hyphens, lowercase) and are looked up in act's two field sets, so each caller passes only its own names and the refusal quotes them as given. Names neither kind owns (the workstream, expectRegistry, action) are not judged, so serve passes the whole body.
+Rejected: having each caller pass a name-to-field map, which would put a second copy of the field lists in serve.py (D010). **Closed.**
+
+## D006 (2026-12-10, EF-02): serve runs the check inside the existing try, after its 400 shape checks
+
+So a misplaced field with a malformed own field still gets the 400 first; a misplaced field otherwise gets the 409 before any act call.
+Rejected: running it before the shape checks. **Closed.**

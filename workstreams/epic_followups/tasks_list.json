@@ -204,13 +204,55 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-10T12:39:55Z",
       "baseCommit": "a02d41c58fba37b1a441222fbe0b8342bc53229d",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-10T12:52:19Z",
+      "commit": "b50f464b5ce816b886e7fb6d58c0f2b34c9de66c",
+      "verification": {
+        "tree": "0a7132f16c4ffcd2c2d5865970f5b649acfad452",
+        "at": "2026-12-10T12:52:04Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_serve.WriteTests.test_c1_pause_with_a_ref_is_refused_with_acts_text"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_serve.WriteTests.test_c2_epic_status_with_a_task_is_refused_with_acts_text"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_act.RefusalTests.test_c3_an_epic_flag_on_pause_is_refused_in_the_old_wording",
+              "tests.test_act.EpicActionTests.test_refuses_misused_arguments"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_serve.WriteTests.test_c4_pause_with_only_its_own_fields_commits"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
