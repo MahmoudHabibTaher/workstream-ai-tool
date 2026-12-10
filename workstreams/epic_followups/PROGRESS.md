@@ -6,6 +6,10 @@ Created 2026-12-10 from `main` at `217b83f`.
 
 ---
 
+## 2026-12-10: EF-03: Pane: pin the four older writes' revisions
+
+Merged as `d1e48a0595`. Verified: test pass, make test-mod pass. [Evidence](evidence/EF-03.md).
+
 ## 2026-12-10: EF-02: One misplaced-field check for CLI and /api/act
 
 Merged as `b50f464b5c`. Verified: test pass. [Evidence](evidence/EF-02.md).

@@ -321,13 +321,59 @@
       "mode": "foreground",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-10T12:52:23Z",
       "baseCommit": "2f08350e4ef82e3a097d3e9991353f283e8400ee",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-10T13:13:46Z",
+      "commit": "d1e48a0595e17902950b05d6ce0c759a96e4dc09",
+      "verification": {
+        "tree": "92aed745f7d0ed8eeb79dfd37719b952f0e1fe00",
+        "at": "2026-12-10T13:13:40Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          },
+          {
+            "key": "make test-mod",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_mod_files.PinnedConfirmCaseTests.test_c1_pause_sends_the_drawn_hashes"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_mod_files.PinnedConfirmCaseTests.test_c2_a_registry_change_shows_and_confirm_sends_the_old_hashes"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_mod_files.PinnedConfirmCaseTests.test_c3_a_queue_change_keeps_the_old_expect_tasks"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_mod_files.PinnedConfirmCaseTests.test_c4_cancel_sends_nothing_and_the_next_confirm_pins_afresh"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

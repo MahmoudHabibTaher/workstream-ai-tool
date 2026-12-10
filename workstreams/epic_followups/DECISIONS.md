@@ -42,3 +42,11 @@ Rejected: running it before the shape checks. **Closed.**
 Changes: EF-03.
 
 Confirm now carries pinned revisions (D-PIN); those two views type their write buttons with Confirm and pass only action and task, so their onAct type moves to the new ActRequest. Rejected: leaving their types wrong (no gate runs tsc on the pane), or blocking EF-03. **Closed.**
+
+## D008 (2026-12-10, EF-03): `moved` compares only this workstream's tasks hash, not every workstream's
+
+C3's test also moves another workstream's queue first and asserts no moved line, since `--expect-tasks` pins only `revisions.tasks[ws]` (T1). Rejected: comparing the whole `tasks` map, which would warn about a change ws act does not refuse. **Closed.**
+
+## D009 (2026-12-10, EF-03): The pinned `tasks` hash is a string, empty when the snapshot has none
+
+Keeps runAct's old behaviour of sending no `--expect-tasks` when there is no hash. Rejected: `string | null`, which adds a second empty state to compare in `moved`. **Closed.**
