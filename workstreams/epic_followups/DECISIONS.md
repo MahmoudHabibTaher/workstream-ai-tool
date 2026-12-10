@@ -36,3 +36,9 @@ Rejected: having each caller pass a name-to-field map, which would put a second 
 
 So a misplaced field with a malformed own field still gets the 400 first; a misplaced field otherwise gets the 409 before any act call.
 Rejected: running it before the shape checks. **Closed.**
+
+## D007 (2026-12-10, user): EF-03 also changes views/task.tsx and views/detail.tsx
+
+Changes: EF-03.
+
+Confirm now carries pinned revisions (D-PIN); those two views type their write buttons with Confirm and pass only action and task, so their onAct type moves to the new ActRequest. Rejected: leaving their types wrong (no gate runs tsc on the pane), or blocking EF-03. **Closed.**
