@@ -193,7 +193,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/ef-02",
       "blockedBy": [
         "EF-01"
       ],
@@ -204,10 +204,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-10T12:39:55Z",
+      "baseCommit": "a02d41c58fba37b1a441222fbe0b8342bc53229d",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
