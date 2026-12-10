@@ -266,13 +266,15 @@ class WhatAUICantWorkOutTests(RepoTestCase):
     def snap(self, *argv: str) -> dict:
         return json.loads(self.ok("snapshot", *argv))
 
-    def test_the_registry_is_always_watched(self) -> None:
-        self.assertEqual(self.snap()["watch"], [str(self.registry)])
+    def test_the_registry_and_epics_index_are_always_watched(self) -> None:
+        self.assertEqual(self.snap()["watch"],
+                         [str(self.registry), str(self.root / "epics" / "epics.json")])
 
     def test_a_workstream_adds_its_queue_and_narrative(self) -> None:
         watch = self.snap("-w", "alpha")["watch"]
         folder = self.ws_dir / "alpha"
-        self.assertEqual(watch, [str(self.registry), str(folder / "tasks_list.json"),
+        self.assertEqual(watch, [str(self.registry), str(self.root / "epics" / "epics.json"),
+                                 str(folder / "tasks_list.json"),
                                  str(folder / "session_handoff.md"), str(folder / "PROGRESS.md")])
 
     def test_a_verify_key_comes_with_its_command(self) -> None:
@@ -488,6 +490,66 @@ class EpicsInTheSnapshotTests(WsTestCase):
                       [(f["kind"], f["level"], f["workstream"]) for f in data["health"]])
         self.assertIn("not valid JSON", " ".join(f["message"] for f in data["health"]))
         self.assert_valid(data)
+
+
+class EpicsWatchedAndIdRuleTests(WsTestCase):
+    """EF-01: the epics index and folder among what to watch, and the id rule."""
+
+    def snap(self) -> dict:
+        return json.loads(self.ok("snapshot", "--stale-hours", "100000"))
+
+    def assert_valid(self, data: dict) -> None:
+        schema = load_schema("snapshot")
+        self.assertEqual(problems(data, schema, schema), [])
+
+    def assert_epics_watched(self, data: dict) -> None:
+        index = self.root / "epics" / "epics.json"
+        self.assertEqual(data["watch"][:2], [str(self.registry), str(index)])
+        self.assertEqual(data["refresh"][:2], [
+            {"path": str(self.registry), "recursive": False},
+            {"path": str(self.root / "epics"), "recursive": True}])
+
+    def test_c1_an_index_is_watched_after_the_registry_and_its_folder_refreshes(self) -> None:
+        self.ok("epic", "new", "core", "--title", "Core", "--summary", "s")
+        self.assertTrue((self.root / "epics" / "epics.json").exists())
+        data = self.snap()
+        self.assert_epics_watched(data)
+        self.assertEqual(len(data["watch"]), 2)
+        self.assert_valid(data)
+
+    def test_c2_no_epics_folder_still_names_both_and_builds(self) -> None:
+        self.assertFalse((self.root / "epics").exists())
+        data = self.snap()
+        self.assert_epics_watched(data)
+        self.assertEqual(data["epics"], [])
+        self.assert_valid(data)
+
+    def test_c2_the_folder_follows_the_config(self) -> None:
+        self.append_config('[epics]\ndir = "specs/epics"\n')
+        data = self.snap()
+        self.assertIn(str(self.root / "specs" / "epics" / "epics.json"), data["watch"])
+        self.assertIn({"path": str(self.root / "specs" / "epics"), "recursive": True},
+                      data["refresh"])
+
+    def test_c4_any_snapshot_carries_the_id_rule_and_passes_its_schema(self) -> None:
+        self.new_ws("alpha")
+        for argv in ((), ("-w", "alpha")):
+            data = json.loads(self.ok("snapshot", *argv))
+            self.assertEqual(data["idRule"], {
+                "pattern": "^[a-z][a-z0-9_-]*$",
+                "text": "ids are lower-case letters, digits, - or _, starting with a letter"})
+            self.assert_valid(data)
+        self.assertEqual(data["snapshotVersion"], 1)
+        self.assertEqual(data["idRule"]["pattern"], registry.ID_RE.pattern)
+
+    def test_c4_the_schema_checks_the_id_rule_shape(self) -> None:
+        schema = load_schema("snapshot")
+        for bad in ({"pattern": "^x$"}, {"pattern": "^x$", "text": "t", "extra": "x"},
+                    {"pattern": 1, "text": "t"}):
+            with self.subTest(bad=bad):
+                data = self.snap()
+                data["idRule"] = bad
+                self.assertNotEqual(problems(data, schema, schema), [])
 
 
 class EpicOffersInTheSnapshotTests(WsTestCase):
@@ -752,6 +814,7 @@ class RefreshTests(RepoTestCase):
         refresh = snapshot.build_snapshot(self.project(), now=NOW)["refresh"]
         self.assertEqual(refresh, [
             {"path": str(self.registry), "recursive": False},
+            {"path": str(self.root / "epics"), "recursive": True},
             {"path": str(self.ws_dir / "alpha"), "recursive": True},
             {"path": str(self.ws_dir / "beta"), "recursive": True},
             {"path": str(git_dir / "HEAD"), "recursive": False},
@@ -776,9 +839,9 @@ class RefreshTests(RepoTestCase):
         with tempfile.TemporaryDirectory() as bare:
             self.assertEqual(snapshot.git_refresh(Path(bare)), [])
 
-    def test_watch_stays_as_it_was(self) -> None:
+    def test_watch_gains_no_git_paths(self) -> None:
         data = snapshot.build_snapshot(self.project(), now=NOW)
-        self.assertEqual(data["watch"], [str(self.registry)])
+        self.assertEqual(data["watch"], [str(self.registry), str(self.root / "epics" / "epics.json")])
 
     def test_the_snapshot_with_both_fields_passes_its_schema(self) -> None:
         schema = load_schema("snapshot")

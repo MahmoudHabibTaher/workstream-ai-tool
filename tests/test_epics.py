@@ -108,6 +108,14 @@ class NewTests(EpicCase):
                               self.fails("epic", "new", ref, "--title", "T", "--summary", "s"))
         self.assertFalse(self.epics_dir.exists())
 
+    def test_a_title_for_an_id_is_refused_with_0025s_words(self) -> None:
+        # The words are written out, not taken from epics.ID_RULE, so a drift in either fails.
+        quoted = ("ids are lower-case letters, digits, - or _, starting with a letter")
+        out = self.fails("epic", "new", "views/My feature", "--title", "T", "--summary", "s")
+        self.assertIn(f"'views/My feature' is not an epic or epic/feature ref: {quoted}\n", out)
+        self.assertEqual(epics.ID_RULE, quoted)
+        self.assertFalse(self.epics_dir.exists())
+
     def test_a_feature_named_like_the_epic_spec_is_refused(self) -> None:
         self.new("core")
         self.assertIn("EPIC.md", self.fails("epic", "new", "core/epic", "--title", "T",

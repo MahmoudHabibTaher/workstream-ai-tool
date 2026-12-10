@@ -94,6 +94,19 @@ class SchemaAgainstCodeTests(unittest.TestCase):
                          {"path", "recursive"})
         self.assertIn("refresh", snap["required"])
 
+    def test_status_choices_names_the_act_action(self) -> None:
+        described = load_schema("snapshot")["$defs"]["statusChoices"]["description"]
+        self.assertIn("ws act epic-status", described)
+
+    def test_the_id_rule_is_described_and_optional(self) -> None:
+        snap = load_schema("snapshot")
+        # Optional: a snapshot from before it still validates, and a surface then asks as before.
+        self.assertNotIn("idRule", snap["required"])
+        rule = snap["properties"]["idRule"]
+        self.assertEqual(rule["required"], ["pattern", "text"])
+        self.assertFalse(rule["additionalProperties"])
+        self.assertTrue(rule["description"])
+
 
 class CasesSchemaTests(WsTestCase):
     def test_a_queue_with_cases_matches(self) -> None:
