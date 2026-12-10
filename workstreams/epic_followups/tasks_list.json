@@ -954,7 +954,7 @@
         "make test-vscode",
         "make test-jetbrains"
       ],
-      "branch": "",
+      "branch": "task/ef-09",
       "blockedBy": [
         "EF-01",
         "EF-02",
@@ -974,10 +974,10 @@
         "user"
       ],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-10T15:02:13Z",
+      "baseCommit": "642597a54ab4446cb1b2644696d2c04acfe9f901",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
