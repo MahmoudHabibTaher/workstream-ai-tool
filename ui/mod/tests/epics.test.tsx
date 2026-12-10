@@ -48,6 +48,8 @@ type World = {
   asks: string[]
   answers: (string | null)[]
   mtime: number
+  idRule: { pattern: string; text: string } | null
+  out: string
   clock: { advance: (ms: number) => Promise<void> }
 }
 
@@ -59,6 +61,7 @@ function engine(on: any): World {
   const world: World = {
     snaps: 0, epics: epics(), revisions: { registry: 'REG', tasks: {}, epics: 'EPI' },
     acts: [], refuse: null, toasts: [], reads: [], asks: [], answers: [], mtime: 1,
+    idRule: null, out: 'committed abc: epic views/x: epic-new (ws act)\n',
     clock: mock.clock(on),
   }
   on('command.register', () => ({ value: { command: 'workstreams' } }))
@@ -85,13 +88,14 @@ function engine(on: any): World {
     if (e.argv[1] === 'root') return result(0, `${ROOT}\n`)
     if (e.argv[1] === 'act') {
       world.acts.push([...e.argv.slice(2)])
-      return world.refuse ? result(1, '', world.refuse) : result(0, 'committed abc: epic views/x: epic-new (ws act)\n')
+      return world.refuse ? result(1, '', world.refuse) : result(0, world.out)
     }
     world.snaps += 1
     return result(0, JSON.stringify({
       snapshotVersion: 1, repoRoot: ROOT, integrationBranch: 'trunk',
       registry: [row('alpha', 'active'), row('beta', 'planned')], watch: [`${ROOT}/ws.json`],
       revisions: world.revisions, health: [], git: { branch: 'trunk' }, epics: world.epics,
+      ...(world.idRule ? { idRule: world.idRule } : {}),
     }))
   })
   return world
@@ -245,5 +249,76 @@ test('C5: a refused act shows its line and the screen redraws from a fresh snaps
   expect(await ui.find({ key: 'epic-link' })).toBeUndefined()
   expect(await ui.find({ key: 'epic-unlink' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /Linked: beta/ })).toBeDefined()
+  await ui.unmount()
+})
+
+// epic_followups EF-04: the id rule and a success's warning (R3, R4). Named EF04- so EV-05's
+// bare `C<n>:` links never match them (T2).
+const RULE = { pattern: '^[a-z][a-z0-9_-]*$', text: 'ids are lower-case letters, digits, - or _, starting with a letter' }
+
+test('EF04-C1: the new feature id question states the rule from the snapshot', async ($, on) => {
+  const world = engine(on)
+  world.idRule = RULE
+  const ui = await open($, 'desktop')
+  await ui.press({ key: 'epic:views' })
+  world.answers = [null]
+  await ui.press({ key: 'epic-new-feature' })
+  expect(world.asks.length).toBe(1)
+  expect(world.asks[0]).toContain("What is the new feature under views's id?")
+  expect(world.asks[0]).toContain(RULE.text)
+  expect(world.acts).toEqual([])
+  await ui.unmount()
+})
+
+test('EF04-C2: a bad id is asked again with the rule, the title is never asked, and nothing is sent', async ($, on) => {
+  const world = engine(on)
+  world.idRule = RULE
+  const ui = await open($, 'desktop')
+  await ui.press({ key: 'epic:views' })
+  world.answers = ['My feature', null]
+  await ui.press({ key: 'epic-new-feature' })
+  expect(world.asks.length).toBe(2)
+  expect(world.asks[1]).toContain("'My feature' is not a valid id")
+  expect(world.asks[1]).toContain(RULE.text)
+  expect(world.asks.some(q => /title/.test(q))).toBe(false)
+  expect(world.acts).toEqual([])
+  expect(await ui.find({ key: 'confirm' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('EF04-C3: with no idRule the id is asked as before and any answer goes on to the title', async ($, on) => {
+  const world = engine(on)
+  const ui = await open($, 'desktop')
+  await ui.press({ key: 'epic:views' })
+  world.answers = ['My feature', 'Mine', 'One line']
+  await ui.press({ key: 'epic-new-feature' })
+  expect(world.asks).toEqual([
+    "What is the new feature under views's id? Type it under Other.",
+    "What is My feature's title? Type it under Other.",
+    "What is My feature's one-line summary? Type it under Other.",
+  ])
+  expect(await ui.find({ type: 'Text', text: /This commits epic views\/My feature: epic-new on trunk/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('EF04-C4: set status answering two lines toasts the first and keeps the second as a warning until the page is left', async ($, on) => {
+  const world = engine(on)
+  world.out = 'committed abc: epic views: epic-status planned (ws act)\nwarning: epics/views/EPIC.md still has placeholders\n'
+  const ui = await open($, 'desktop')
+  await ui.press({ key: 'epic:views' })
+  await ui.press({ key: 'epic-status' })
+  await ui.press({ key: 'pick:dropped' })
+  await ui.press({ key: 'confirm' })
+  expect(world.toasts).toEqual(['committed abc: epic views: epic-status planned (ws act)'])
+  const warned = await ui.find({ type: 'Text', text: /warning: epics\/views\/EPIC.md still has placeholders/ })
+  expect(warned).toBeDefined()
+  expect(warned?.props?.color).toBe('warning')
+  // The poll redraws; the warning stays.
+  world.mtime = 2
+  await world.clock.advance(3000)
+  await world.clock.advance(3000)
+  expect(await ui.find({ type: 'Text', text: /still has placeholders/ })).toBeDefined()
+  await ui.press({ key: 'back' })
+  expect(await ui.find({ type: 'Text', text: /still has placeholders/ })).toBeUndefined()
   await ui.unmount()
 })

@@ -12,6 +12,7 @@ import type {
   EpicConfirm,
   EpicPick,
   EpicRevisions,
+  IdRule,
   Feed,
   FeedTab,
   Launch,
@@ -59,6 +60,9 @@ const preflight = atom({ plugin: 'workstreams-pane', key: 'preflight' } as const
 const root = atom({ plugin: 'workstreams-pane', key: 'root' } as const, null)
 const error = atom({ plugin: 'workstreams-pane', key: 'error' } as const, null)
 const actError = atom({ plugin: 'workstreams-pane', key: 'actError' } as const, null)
+// A successful write's later lines: kept on screen as a warning, as a refusal is, until the
+// person leaves the page or asks for another write (R4, D-WARN).
+const actWarning = atom({ plugin: 'workstreams-pane', key: 'actWarning' } as const, null)
 const isOpen = atom({ plugin: 'workstreams-pane', key: 'isOpen' } as const, false)
 
 // Reports whether a snapshot landed, so a caller can hold a navigation back.
@@ -122,9 +126,23 @@ async function confirmAct($: EngineInterface, ws: string, confirm: Confirm) {
   await update($, view, v => ({ ...v, confirm: null }))
   if (!at) return
   const { line, refused } = await runAct($, at, ws, confirm)
-  await update($, actError, () => (refused ? line : null))
-  if (!refused) await $.ui.toast(line)
+  await showResult($, line, refused)
   await refresh($, at, ws)
+}
+
+// A refusal stays on screen as an error. A success toasts its first line and keeps the rest
+// on screen as a warning (D-WARN); act's output is drawn as given.
+async function showResult($: EngineInterface, line: string, refused: boolean) {
+  const [first, ...rest] = refused ? [line] : line.split('\n')
+  const warning = rest.map(l => l.trim()).filter(Boolean).join('\n')
+  await update($, actError, () => (refused ? line : null))
+  await update($, actWarning, () => warning || null)
+  if (!refused) await $.ui.toast(first)
+}
+
+async function clearNotes($: EngineInterface) {
+  await update($, actError, () => null)
+  await update($, actWarning, () => null)
 }
 
 // The revisions a workstream write expects: the registry's and that workstream's own queue's,
@@ -141,7 +159,7 @@ function pinned(snap: Snapshot): EpicRevisions {
 async function openEpics($: EngineInterface) {
   const at = await read($, root)
   if (!at || !(await refresh($, at, null))) return
-  await update($, actError, () => null)
+  await clearNotes($)
   await update($, view, v => ({ ...v, screen: 'epics' as const, ws: null, task: null, ref: null, pick: null }))
 }
 
@@ -156,7 +174,7 @@ async function loadSpec($: EngineInterface, ref: string) {
 }
 
 async function openRef($: EngineInterface, ref: string) {
-  await update($, actError, () => null)
+  await clearNotes($)
   await loadSpec($, ref)
   await update($, view, v => ({ ...v, screen: 'epic' as const, ref, pick: null }))
 }
@@ -175,14 +193,37 @@ async function askText($: EngineInterface, question: string, header: string): Pr
   return !text || ASK_LABELS.includes(text) ? null : text
 }
 
+// The snapshot's rule, as a check; none when the CLI sent no rule or a pattern JS can't read.
+function idCheck(rule: IdRule | undefined): RegExp | null {
+  if (!rule) return null
+  try {
+    return new RegExp(rule.pattern)
+  } catch {
+    return null
+  }
+}
+
+// The id question states the snapshot's rule and asks again on a bad id, before any title
+// (R3, D-IDRULE). askText trims, as the rule's pattern needs (T5). With no rule, as before.
+async function askId($: EngineInterface, rule: IdRule | undefined, question: string): Promise<string | null> {
+  const check = idCheck(rule)
+  const stated = rule ? ` (${rule.text})` : ''
+  let asked = `${question}${stated} Type it under Other.`
+  for (;;) {
+    const id = await askText($, asked, 'Id')
+    if (id === null || !check || check.test(id)) return id
+    asked = `'${id}' is not a valid id: ${rule?.text}. ${question} Type it under Other.`
+  }
+}
+
 // Three asks, then the confirm; the revisions are those held when the first ask opened (C3).
 async function newRef($: EngineInterface, epic: string | null) {
   const snap = await read($, snapshot)
   if (!snap) return
-  await update($, actError, () => null)
+  await clearNotes($)
   const revisions = pinned(snap)
   const what = epic ? `feature under ${epic}` : 'epic'
-  const id = await askText($, `What is the new ${what}'s id? Type it under Other.`, 'Id')
+  const id = await askId($, snap.idRule, `What is the new ${what}'s id?`)
   if (id === null) return
   const title = await askText($, `What is ${id}'s title? Type it under Other.`, 'Title')
   if (title === null) return
@@ -196,7 +237,7 @@ async function newRef($: EngineInterface, epic: string | null) {
 async function startPick($: EngineInterface, kind: EpicPick['kind'], ref: string) {
   const snap = await read($, snapshot)
   if (!snap) return
-  await update($, actError, () => null)
+  await clearNotes($)
   await update($, view, v => ({ ...v, pick: { kind, ref, revisions: pinned(snap) } }))
 }
 
@@ -212,8 +253,7 @@ async function confirmEpic($: EngineInterface, confirm: EpicConfirm) {
   await update($, view, v => ({ ...v, epicConfirm: null }))
   if (!at) return
   const { line, refused } = await runActEpic($, at, confirm)
-  await update($, actError, () => (refused ? line : null))
-  if (!refused) await $.ui.toast(line)
+  await showResult($, line, refused)
   await refresh($, at, null)
   const v = await read($, view)
   if (v.screen === 'epic' && v.ref) await loadSpec($, v.ref)
@@ -351,7 +391,8 @@ export const register: Register = on => {
     const reviewing = await read($, review)
     const pf = await read($, preflight)
     const specText = await read($, spec)
-    const leave = () => void update($, actError, () => null)
+    const warning = await read($, actWarning)
+    const leave = () => void clearNotes($)
     const toRegistry = () => {
       leave()
       void update($, view, v => ({ ...v, screen: 'registry' as const, ws: null, task: null }))
@@ -367,7 +408,7 @@ export const register: Register = on => {
     const ask = (request: ActRequest) => {
       if (!snap || !state.ws) return
       const confirm: Confirm = { ...request, revisions: pinnedAct(snap, state.ws) }
-      void update($, actError, () => null)
+      void clearNotes($)
       void update($, view, v => ({ ...v, confirm }))
     }
 
@@ -375,6 +416,7 @@ export const register: Register = on => {
       <Box flexDirection="column" gap={GAP.screen} padding={GAP.section}>
         {failed && <Text color="error">{failed}</Text>}
         {refusal && <Text color="error">{refusal}</Text>}
+        {warning && <Text color="warning">{warning}</Text>}
         {state.confirm &&
           state.ws &&
           ConfirmBox(ui, {
