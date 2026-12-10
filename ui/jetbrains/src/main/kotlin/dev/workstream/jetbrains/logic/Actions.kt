@@ -133,14 +133,39 @@ fun epicConfirmText(confirm: EpicConfirm, branch: String, behind: Boolean): Conf
     return ConfirmText(title, lines)
 }
 
-/** The questions a new epic or feature asks, in order: its id, title and summary. */
-fun newRefQuestions(epic: String?): List<String> {
+/** The snapshot's `idRule` (D-IDRULE): the pattern an id must match, and the rule in words. */
+data class IdRule(val pattern: String, val text: String)
+
+/**
+ * The rule's words when the trimmed `answer` breaks it, else null. No rule, or a pattern this
+ * JVM can't read, checks nothing, so `ws act` alone judges as before (plan T5).
+ */
+fun idRefusal(rule: IdRule?, answer: String): String? {
+    if (rule == null) return null
+    val re = try { Regex(rule.pattern) } catch (_: IllegalArgumentException) { return null }
+    return if (re.containsMatchIn(answer.trim())) null else rule.text
+}
+
+/**
+ * The questions a new epic or feature asks, in order: its id, title and summary. The id question
+ * states the snapshot's rule in its own words when there is one.
+ */
+fun newRefQuestions(epic: String?, rule: IdRule? = null): List<String> {
     val what = if (epic == null) "epic" else "feature of $epic"
     return listOf(
-        "The new $what's id${if (epic == null) "" else "; its ref is $epic/<id>"}.",
+        "The new $what's id${if (epic == null) "" else "; its ref is $epic/<id>"}.${if (rule == null) "" else " The rule: ${rule.text}."}",
         "The new $what's title.",
         "The new $what's summary: one or two sentences on the outcome.",
     )
+}
+
+/**
+ * A successful act's stdout split as D-WARN has it: the first line is the result and each later
+ * non-blank line is a warning, such as the placeholder warning after a move to planned.
+ */
+fun actedLines(stdout: String): Pair<String, List<String>> {
+    val lines = stdout.trim().lines()
+    return lines.first() to lines.drop(1).map { it.trim() }.filter { it.isNotEmpty() }
 }
 
 fun launchTitle(kind: String, ws: String): String = "${kind.replaceFirstChar { it.uppercase() }} $ws"

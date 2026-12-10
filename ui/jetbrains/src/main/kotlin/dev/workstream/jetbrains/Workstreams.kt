@@ -30,7 +30,9 @@ import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
 import com.intellij.openapi.wm.IdeFrame
 import com.intellij.util.messages.Topic
+import dev.workstream.jetbrains.logic.Acted
 import dev.workstream.jetbrains.logic.BudgetRow
+import dev.workstream.jetbrains.logic.actedLines
 import dev.workstream.jetbrains.logic.Confirm
 import dev.workstream.jetbrains.logic.Entry
 import dev.workstream.jetbrains.logic.EpicConfirm
@@ -161,17 +163,26 @@ class Workstreams(private val project: Project, private val scope: CoroutineScop
      */
     fun act(ws: String, confirm: Confirm, pinned: Revisions): Job = scope.launch(Dispatchers.IO) {
         val at = root ?: return@launch
-        val acted = cli().runAct(at, ws, confirm, pinned)
-        Text.notify(project, acted.line, if (acted.refused) NotificationType.ERROR else NotificationType.INFORMATION)
+        notifyActed(cli().runAct(at, ws, confirm, pinned))
         reload()
     }
 
-    /** The confirmed epic write, off the EDT, as `act` is: one notification, then a reload. */
+    /** The confirmed epic write, off the EDT, as `act` is: its notifications, then a reload. */
     fun actEpic(confirm: EpicConfirm, pinned: Revisions): Job = scope.launch(Dispatchers.IO) {
         val at = root ?: return@launch
-        val acted = cli().runActEpic(at, confirm, pinned)
-        Text.notify(project, acted.line, if (acted.refused) NotificationType.ERROR else NotificationType.INFORMATION)
+        notifyActed(cli().runActEpic(at, confirm, pinned))
         reload()
+    }
+
+    /**
+     * A refusal is one ERROR notification, as given. A success's first line is an INFORMATION
+     * notification and each later line a WARNING one (D-WARN), taken from act's own stdout.
+     */
+    private fun notifyActed(acted: Acted) {
+        if (acted.refused) return Text.notify(project, acted.line, NotificationType.ERROR)
+        val (first, warnings) = actedLines(acted.line)
+        Text.notify(project, first, NotificationType.INFORMATION)
+        warnings.forEach { Text.notify(project, it, NotificationType.WARNING) }
     }
 
     private fun cli() = Cli.fromSettings(run)

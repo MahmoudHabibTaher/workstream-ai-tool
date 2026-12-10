@@ -1,22 +1,38 @@
 // The Epics tab in a headless IDE, on a sample project the branch's CLI builds: the tree of epics
 // and features, a done feature's detail naming its implementer, Open Spec opening the spec, and
-// the empty state when the snapshot lists no epics (EV-08 C2, C3, C4).
+// the empty state when the snapshot lists no epics (EV-08 C2, C3, C4); New Feature's id question
+// with the snapshot's id rule, and a two-line act's warning (EF-07 C1, C2, C3).
 package dev.workstream.jetbrains
 
+import com.google.gson.JsonParser
+import com.intellij.notification.NotificationType
+import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
+import com.intellij.openapi.ui.InputValidator
+import com.intellij.openapi.ui.Messages
+import com.intellij.openapi.ui.TestDialog
+import com.intellij.openapi.ui.TestDialogManager
+import com.intellij.openapi.ui.TestInputDialog
 import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.ui.SimpleColoredComponent
 import dev.workstream.jetbrains.logic.EpicItem
 import dev.workstream.jetbrains.logic.Feature
 import dev.workstream.jetbrains.logic.HOW_TO_START_AN_EPIC
+import dev.workstream.jetbrains.logic.IdRule
+import dev.workstream.jetbrains.logic.Ran
+import dev.workstream.jetbrains.logic.Run
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 
 class EpicsViewTest : SampleTestCase() {
     override fun tearDown() {
         try {
+            TestDialogManager.setTestInputDialog(TestInputDialog.DEFAULT)
             FileEditorManagerEx.getInstanceEx(project).closeAllFiles()
         } finally {
             super.tearDown()
@@ -110,5 +126,103 @@ class EpicsViewTest : SampleTestCase() {
             .map { (it as SimpleColoredComponent).getCharSequence(false).toString() }.filter { it.isNotEmpty() }
         assertEquals(listOf("No epics", HOW_TO_START_AN_EPIC), empty)
         assertEquals("", panel.detail.text)
+    }
+
+    /** The questions New Feature asked, and whether each dialog's own validator took its answer. */
+    private val questions = CopyOnWriteArrayList<String>()
+    private val valid = CopyOnWriteArrayList<Boolean>()
+
+    /**
+     * Answers each question in turn, as a person would: the dialog's validator judges the answer,
+     * and one it refuses can't be confirmed, so the person cancels (null). Unlike
+     * TestInputDialog.DEFAULT, this runs the validator the plugin passed.
+     */
+    private fun answering(vararg answers: String?) {
+        val queue = ArrayDeque(answers.toList())
+        TestDialogManager.setTestInputDialog(object : TestInputDialog {
+            override fun show(message: String): String? = show(message, null)
+            override fun show(message: String, validator: InputValidator?): String? {
+                questions += message
+                val answer = queue.removeFirstOrNull() ?: return null
+                val ok = validator?.checkInput(answer) ?: true
+                valid += ok
+                return if (ok && validator?.canClose(answer) != false) answer else null
+            }
+        })
+    }
+
+    /** New Feature on epic `core`, from the Epics tab's selection and drawn revisions. */
+    private fun newFeature(panel: EpicsPanel) {
+        assertTrue(panel.selectRef("core"))
+        val action = ActionManager.getInstance().getAction("Workstreams.NewFeature")!!
+        val context = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project)
+            .add(EPIC_ITEM, panel.selected()!!).add(EPIC_DRAWN, panel.drawn!!).build()
+        val e = TestActionEvent.createTestEvent(action, context)
+        action.update(e)
+        assertTrue("New Feature is offered", e.presentation.isEnabled)
+        action.actionPerformed(e)
+    }
+
+    private fun acted(): Boolean = calls.any { it.contains("act") }
+
+    /** EF-07 C1: the id question states the snapshot's rule, and 'My feature' is refused before the title. */
+    fun testTheIdQuestionStatesTheRuleAndRefusesABadIdBeforeTheTitle() {
+        epicProject()
+        val rule = Snapshots.idRule(Workstreams.of(project).snapshot!!)
+        assertEquals(IdRule("^[a-z][a-z0-9_-]*$", "ids are lower-case letters, digits, - or _, starting with a letter"), rule)
+        val panel = panel()
+        answering("My feature", "Title", "Summary")
+        newFeature(panel)
+        println("id question: $questions")
+        assertEquals(1, questions.size)
+        assertTrue(questions[0], questions[0].contains(Text.escaped(rule!!.text)))
+        assertEquals(listOf(false), valid.toList())
+        // A good id the same dialog takes, with spaces around it trimmed, goes on to the title.
+        questions.clear()
+        valid.clear()
+        answering("  my-feature ", null)
+        newFeature(panel)
+        assertEquals(2, questions.size)
+        assertEquals(listOf(true), valid.toList())
+        assertFalse(calls.toString(), acted())
+    }
+
+    /** EF-07 C2: a snapshot without idRule asks as before, and any non-empty id is taken. */
+    fun testASnapshotWithoutAnIdRuleTakesAnyNonEmptyId() {
+        Workstreams.of(project).run = Run { argv, cwd ->
+            calls += argv
+            val ran = ProcessRun.run(argv, cwd)
+            if ("snapshot" !in argv || ran.exitCode != 0) ran
+            else ran.copy(stdout = JsonParser.parseString(ran.stdout).asJsonObject.apply { remove("idRule") }.toString())
+        }
+        epicProject()
+        assertNull(Snapshots.idRule(Workstreams.of(project).snapshot!!))
+        val panel = panel()
+        answering("My feature", null)
+        newFeature(panel)
+        assertEquals(2, questions.size)
+        assertEquals(Text.html("The new feature of core's id; its ref is core/<id>."), questions[0])
+        assertEquals(listOf(true), valid.toList())
+        assertFalse(calls.toString(), acted())
+    }
+
+    /** EF-07 C3: an act answering two lines is an INFORMATION notification, then a WARNING one. */
+    fun testATwoLineActIsAnInformationThenAWarningNotification() {
+        Workstreams.of(project).run = Run { argv, cwd ->
+            calls += argv
+            if ("act" in argv) Ran(0, "epic core/api: epic-new\nwarning: core/api's spec still has placeholders\n", "")
+            else ProcessRun.run(argv, cwd)
+        }
+        epicProject()
+        val panel = panel()
+        TestDialogManager.setTestDialog(TestDialog { Messages.OK }, testRootDisposable)
+        answering("api", "API", "Serves the core")
+        newFeature(panel)
+        assertTrue("no act notifications", waitFor(30_000) { notes.size >= 2 })
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+        assertTrue(calls.toString(), acted())
+        assertEquals(listOf(NotificationType.INFORMATION to Text.escaped("epic core/api: epic-new"),
+                            NotificationType.WARNING to Text.escaped("warning: core/api's spec still has placeholders")),
+                     notes.map { it.type to it.content })
     }
 }

@@ -105,6 +105,12 @@ and a group with nothing offered is hidden. Find Action lists each as "Workstrea
 - **Writes.** Pause, Resume, Sync and Unclaim appear only where the snapshot offers them. Each asks
   first, then runs `ws act` pinned to the revisions the row or task was drawn with, so a change
   made from a shell while the box is open is refused as stale and nothing is committed.
+- **Epic writes.** New Epic and New Feature ask for the id with the snapshot's id rule in words,
+  and the dialog refuses a trimmed id that breaks it before the title is asked; a snapshot with no
+  `idRule` takes any non-empty id. `ws act` still judges every write.
+- **What a write says.** A refusal is an error notification. A success's first line is an
+  information notification, and each later line, such as the placeholder warning after moving a
+  spec to planned, is a warning notification.
 - **Launches.** Run…, Coordinate…, Close… and Abandon… come from the snapshot's launches, and each
   opens the launch dialog before anything starts:
   - **Checks** from `ws launch check`, one row each, failed blocking ones first. While one blocks,

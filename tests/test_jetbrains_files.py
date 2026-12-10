@@ -310,6 +310,12 @@ EPIC_WRITE_CASES = {
     "C3": ("WsActionsTest", "testCancellingAnInputDialogOrAChoiceRunsNothing"),
     "C4": ("WsActionsTest", "testALinkConfirmedAfterTheEpicsIndexChangedFromAShellIsRefusedAsStale"),
 }
+# epic_followups EF-07's cases: the id rule and a successful act's warnings.
+ID_RULE_CASES = {
+    "C1": ("EpicsViewTest", "testTheIdQuestionStatesTheRuleAndRefusesABadIdBeforeTheTitle"),
+    "C2": ("EpicsViewTest", "testASnapshotWithoutAnIdRuleTakesAnyNonEmptyId"),
+    "C3": ("EpicsViewTest", "testATwoLineActIsAnInformationThenAWarningNotification"),
+}
 REPORTS = PACKAGE / "build" / "test-results" / "test"
 _GRADLE: list[subprocess.CompletedProcess[str]] = []
 
@@ -318,7 +324,7 @@ def _gradle_cases() -> subprocess.CompletedProcess[str]:
     """One Gradle run, for every case class in this module, filtered by name to their Kotlin tests,
     after deleting their reports, so a report found afterwards is this run's."""
     if not _GRADLE:
-        named = list(EPIC_CASES.values()) + list(EPIC_WRITE_CASES.values())
+        named = list(EPIC_CASES.values()) + list(EPIC_WRITE_CASES.values()) + list(ID_RULE_CASES.values())
         for name in {c for c, _ in named}:
             (REPORTS / f"TEST-dev.workstream.jetbrains.{name}.xml").unlink(missing_ok=True)
         filters = [arg for c, m in named for arg in ("--tests", f"dev.workstream.jetbrains.{c}.{m}")]
@@ -380,6 +386,22 @@ class EpicWriteCaseTests(_GradleCases):
 
     def test_c4_a_stale_link_is_refused(self) -> None:
         self.run_case("C4")
+
+
+@unittest.skipUnless(_has_jdk() and _local_ide(), "no JDK or local IDE here; the plugin's tests run where there are both")
+class IdRuleAndWarningCaseTests(_GradleCases):
+    """epic_followups EF-07's cases, run the same way, in the same Gradle run."""
+
+    CASES = ID_RULE_CASES
+
+    def test_c1_the_id_question_states_the_rule_and_refuses_a_bad_id(self) -> None:
+        self.run_case("C1")
+
+    def test_c2_no_id_rule_takes_any_non_empty_id(self) -> None:
+        self.run_case("C2")
+
+    def test_c3_a_two_line_act_is_information_then_warning(self) -> None:
+        self.run_case("C3")
 
 
 class TheCliAnswersThePluginTests(WsTestCase):
