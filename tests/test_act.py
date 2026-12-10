@@ -145,6 +145,14 @@ class RefusalTests(ActTestCase):
         self.assertEqual(self.head(), head, "a refusal made a commit")
         self.assertEqual(self.git("status", "--porcelain"), status)
 
+    def test_c3_an_epic_flag_on_pause_is_refused_in_the_old_wording(self) -> None:
+        before, head = self.tree_bytes(), self.head()
+        code, out, err = self.act("pause", "--ref", "views", *self.expect_both())
+        self.assertEqual(code, 1, out)
+        self.assertEqual(err.strip(), "refused: --ref applies only to epic actions, not pause")
+        self.assertEqual(self.tree_bytes(), before)
+        self.assertEqual(self.head(), head)
+
     def test_refuses_off_the_integration_branch(self) -> None:
         expect = self.expect_both()
         self.git("switch", "-q", "-c", "elsewhere")
@@ -742,6 +750,34 @@ class PureTests(unittest.TestCase):
     def test_epic_actions_are_the_four_epic_writes(self) -> None:
         self.assertEqual(act.EPIC_ACTIONS, ("epic-new", "epic-status", "link", "unlink"))
         self.assertFalse(set(act.EPIC_ACTIONS) & set(act.ACTIONS))
+
+    def refusal(self, action: str, given: dict[str, object]) -> str:
+        with self.assertRaises(Refused) as caught:
+            act.check_misplaced(action, given)
+        return str(caught.exception)
+
+    def test_check_misplaced_names_cli_flags_as_given(self) -> None:
+        self.assertEqual(self.refusal("pause", {"--ref": "core", "--title": None,
+                                                "--expect-epics": "abc", "--task": None}),
+                         "--ref, --expect-epics applies only to epic actions, not pause")
+        self.assertEqual(self.refusal("link", {"--ref": "core", "--task": "X-01",
+                                               "--expect-tasks": "abc"}),
+                         "--task, --expect-tasks applies only to workstream actions, not link")
+
+    def test_check_misplaced_names_body_fields_as_given(self) -> None:
+        self.assertEqual(self.refusal("pause", {"action": "pause", "workstream": "w",
+                                                "ref": "core", "expectEpics": ""}),
+                         "ref, expectEpics applies only to epic actions, not pause")
+        self.assertEqual(self.refusal("epic-status", {"action": "epic-status", "ref": "core",
+                                                      "task": "X-01", "notes": None}),
+                         "task applies only to workstream actions, not epic-status")
+
+    def test_check_misplaced_passes_own_and_shared_and_absent_fields(self) -> None:
+        act.check_misplaced("pause", {"workstream": "w", "expectRegistry": "r", "task": "X",
+                                      "notes": "n", "expectTasks": "t", "ref": None})
+        act.check_misplaced("epic-new", {"--ref": "x", "--title": "T", "--summary": "s",
+                                         "--status": None, "--expect-epics": "",
+                                         "--task": None, "-w": "w"})
 
     def test_check_checkout_scopes_dirty_paths_by_action(self) -> None:
         project = Project(root=Path("/repo"), config=Config(integration="trunk"))

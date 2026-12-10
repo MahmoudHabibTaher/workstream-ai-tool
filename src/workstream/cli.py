@@ -1232,23 +1232,16 @@ def cmd_snapshot(args: argparse.Namespace) -> int:
 def cmd_act(args: argparse.Namespace) -> int:
     project = _project(args)
     ws_id = getattr(args, "workstream", None)
-    epic_flags = (("--ref", args.ref), ("--title", args.title), ("--summary", args.summary),
-                  ("--status", args.status), ("--expect-epics", args.expect_epics))
+    act.check_misplaced(args.action, {
+        "--ref": args.ref, "--title": args.title, "--summary": args.summary,
+        "--status": args.status, "--expect-epics": args.expect_epics,
+        "--task": args.task, "--notes": args.notes, "--expect-tasks": args.expect_tasks})
     if args.action in act.EPIC_ACTIONS:
-        stray = [flag for flag, value in (("--task", args.task), ("--notes", args.notes),
-                                          ("--expect-tasks", args.expect_tasks))
-                 if value is not None]
-        if stray:
-            raise Refused(f"{', '.join(stray)} applies only to workstream actions, "
-                          f"not {args.action}")
         print(act.act_epic(project, args.action, ref=args.ref, ws_id=ws_id, title=args.title,
                            summary=args.summary, status=args.status,
                            expect_registry=args.expect_registry,
                            expect_epics=args.expect_epics))
         return 0
-    stray = [flag for flag, value in epic_flags if value is not None]
-    if stray:
-        raise Refused(f"{', '.join(stray)} applies only to epic actions, not {args.action}")
     if not ws_id:
         raise Refused("act needs -w: a write names its workstream")
     print(act.act(project, args.action, ws_id, task=args.task, notes=args.notes,

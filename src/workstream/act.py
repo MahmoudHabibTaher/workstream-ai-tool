@@ -44,6 +44,29 @@ EPIC_ACTIONS = ("epic-new", "epic-status", "link", "unlink")
 # also draws each registry row's `actions`.
 
 
+# The fields only one kind of action takes, spelled as the key in `_field_key` makes of a CLI
+# flag (`--expect-epics`) or a /api/act body field (`expectEpics`).
+EPIC_FIELDS = frozenset({"ref", "title", "summary", "status", "expectepics"})
+WORKSTREAM_FIELDS = frozenset({"task", "notes", "expecttasks"})
+
+
+def _field_key(name: str) -> str:
+    return name.lstrip("-").replace("-", "").lower()
+
+
+def check_misplaced(action: str, given: dict[str, object]) -> None:
+    """Refuse any name in `given` with a value that the action's kind doesn't take. Each caller
+    passes its own names: the CLI its flags, /api/act its body fields; the refusal names them
+    as given. Names neither kind owns (the workstream, expectRegistry) are not judged here."""
+    epic = action in EPIC_ACTIONS
+    foreign = WORKSTREAM_FIELDS if epic else EPIC_FIELDS
+    stray = [name for name, value in given.items()
+             if value is not None and _field_key(name) in foreign]
+    if stray:
+        kind = "workstream" if epic else "epic"
+        raise Refused(f"{', '.join(stray)} applies only to {kind} actions, not {action}")
+
+
 def commit_message(ws_id: str, action: str, task: str | None) -> str:
     return f"{ws_id}: {action}{f' {task}' if task else ''} (ws act)"
 
