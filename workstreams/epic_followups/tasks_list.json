@@ -435,7 +435,7 @@
         "test",
         "make test-mod"
       ],
-      "branch": "",
+      "branch": "task/ef-04",
       "blockedBy": [
         "EF-01",
         "EF-03"
@@ -447,10 +447,10 @@
       "mode": "foreground",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-10T14:07:40Z",
+      "baseCommit": "baab88b9235e1712deb505f4f0997c394eb24a6a",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
