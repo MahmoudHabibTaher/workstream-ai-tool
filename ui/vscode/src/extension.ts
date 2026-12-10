@@ -55,11 +55,13 @@ const AGE_MS = 60_000
 // `specs` the URI each Open Spec opened. `picked` is the selected workstream's
 // and task's items as last drawn, which a linked view's title menu acts on. `flowUi` answers the
 // launch flow's quick picks, `terminalHost` makes its terminals and `chatHost` is what the chat
-// targets ask of VS Code; the test may replace all three.
+// targets ask of VS Code; the test may replace all three. `warned` holds the texts of `shown` that
+// went to a warning message: the later lines of a successful act.
 export type Api = {
   ready: Promise<Started>
   ran: string[][]
   shown: string[]
+  warned: string[]
   reloads: ('watch' | 'button' | 'act')[]
   asked: ConfirmText[]
   launched: Launched[]
@@ -98,7 +100,7 @@ export function activate(context: vscode.ExtensionContext): Api {
   const folders = (vscode.workspace.workspaceFolders ?? []).map(f => f.uri.fsPath)
   const shown: string[] = []
   let pending: Promise<void> = Promise.resolve()
-  const api = { ran, shown, reloads: [], asked: [], launched: [], opened: [], specs: [], validated: validateDocuments.opened, ui: nativeUi, flowUi: nativeFlowUi, terminalHost, chatHost, picked: {}, settled: () => pending } as unknown as Api
+  const api = { ran, shown, warned: [], reloads: [], asked: [], launched: [], opened: [], specs: [], validated: validateDocuments.opened, ui: nativeUi, flowUi: nativeFlowUi, terminalHost, chatHost, picked: {}, settled: () => pending } as unknown as Api
 
   const show = (started: Started): Started => {
     const message = started.message
@@ -169,9 +171,12 @@ export function activate(context: vscode.ExtensionContext): Api {
     const budget = new BudgetTree(cli, store)
     const budgetView = vscode.window.createTreeView(BUDGET_VIEW, { treeDataProvider: budget })
     budget.setVisible(budgetView.visible)
-    const say = (text: string, error?: boolean) => {
+    const say = (text: string, error?: boolean | 'warning') => {
       shown.push(text)
-      if (error) void vscode.window.showErrorMessage(text)
+      if (error === 'warning') {
+        api.warned.push(text)
+        void vscode.window.showWarningMessage(text)
+      } else if (error) void vscode.window.showErrorMessage(text)
       else void vscode.window.showInformationMessage(text)
     }
     const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50)

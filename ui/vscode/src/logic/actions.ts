@@ -140,6 +140,46 @@ export function epicConfirmText(ask: EpicAsk, branch: string, behind: boolean): 
   return { message, detail: lines.join('\n\n') }
 }
 
+// --- the id question and act's answer (plan R3, R4) ---------------------------------------------
+
+// The snapshot's id rule: registry.ID_RE's pattern and the words parse_ref's refusal uses. A
+// snapshot from an older `ws` has none, and then the id box asks as it always did.
+export type IdRule = { pattern: string; text: string }
+
+export function idRuleOf(snapshot: Snapshot | undefined): IdRule | undefined {
+  const rule = snapshot?.idRule as Partial<IdRule> | undefined
+  return rule && typeof rule.pattern === 'string' && typeof rule.text === 'string' ? { pattern: rule.pattern, text: rule.text } : undefined
+}
+
+export const ID_NEEDED = 'An id is needed.'
+
+// The New Epic or New Feature id box: its prompt, with the rule in words, and the check on the
+// trimmed answer (Python's `$` allows a trailing newline and JavaScript's doesn't, so trim first).
+// `check` returns the message to show, or undefined for an id the box accepts. `ws act` still judges.
+export function idAsk(rule: IdRule | undefined, parent?: string): { prompt: string; check(value: string): string | undefined } {
+  const base = parent ? `Feature id (the ref is ${parent}/<id>)` : 'Epic id'
+  const re = rule ? new RegExp(rule.pattern) : undefined
+  return {
+    prompt: rule ? `${base}: ${rule.text}` : base,
+    check(value) {
+      const id = value.trim()
+      if (!id) return ID_NEEDED
+      return re && rule && !re.test(id) ? rule.text : undefined
+    },
+  }
+}
+
+// What a finished act shows: a refusal as one error; a success's first line as information and any
+// later lines (the placeholder warning after a move to planned or done) as one warning.
+export type Said = { text: string; level: 'info' | 'warning' | 'error' }
+
+export function actSaid(result: { line: string; refused: boolean }): Said[] {
+  if (result.refused) return [{ text: result.line, level: 'error' }]
+  const [first, ...rest] = result.line.split('\n')
+  const warning = rest.map(l => l.trim()).filter(Boolean).join('\n')
+  return warning ? [{ text: first, level: 'info' }, { text: warning, level: 'warning' }] : [{ text: first, level: 'info' }]
+}
+
 export function confirmText(ws: string, action: string, task: string | undefined, branch: string, behind: boolean): ConfirmText {
   const lines = [`This commits "${commitLine(ws, action, task)}" on ${branch}.`]
   if (behind) lines.push('This has changed since the tree drew it, so the write will be refused.')

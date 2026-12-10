@@ -30,6 +30,19 @@ FORBIDDEN = re.compile(
 MARKUP = re.compile(r"isTrusted\s*[:=]\s*true|supportHtml\s*[:=]\s*true|innerHTML|\.html\s*=")
 
 
+_integration: list[str] = []
+
+
+def integration_output() -> str:
+    """One build and run of the integration suite, shared by every class that reads its lines."""
+    if not _integration:
+        built = subprocess.run(["npm", "run", "build"], cwd=PACKAGE, capture_output=True, text=True)
+        ran = subprocess.run([NODE or "node", "out/test/integration/runTest.js"], cwd=PACKAGE,
+                             capture_output=True, text=True) if built.returncode == 0 else built
+        _integration.append(ran.stdout + ran.stderr)
+    return _integration[0]
+
+
 def sources() -> list[Path]:
     return sorted(SRC.rglob("*.ts"))
 
@@ -100,6 +113,13 @@ class PackageTests(unittest.TestCase):
         setting = manifest["contributes"]["configuration"]["properties"]["workstreams.wsCommand"]
         self.assertEqual((setting["type"], setting["default"]), ("array", ["ws"]))
         self.assertTrue((PACKAGE / "package-lock.json").is_file())
+
+    def test_the_lock_carries_the_packages_version(self) -> None:
+        # npm ci doesn't check the lock's root version, so this does (epic_followups T9).
+        version = json.loads((PACKAGE / "package.json").read_text())["version"]
+        lock = json.loads((PACKAGE / "package-lock.json").read_text())
+        self.assertEqual(lock["version"], version)
+        self.assertEqual(lock["packages"][""]["version"], version)
 
     def test_the_typescript_stays_erasable(self) -> None:
         options = json.loads((PACKAGE / "tsconfig.json").read_text())["compilerOptions"]
@@ -247,7 +267,7 @@ class PackageTests(unittest.TestCase):
         self.assertIn("export const WRITES = ['pause', 'resume', 'sync', 'unclaim'] as const", actions)
         self.assertIn("export const EPIC_WRITES = ['epic-status', 'link', 'unlink'] as const", actions)
         self.assertIn("await runEpicAct(cli, root, ask, pinned)", (SRC / "commands.ts").read_text())
-        self.assertEqual(json.loads((PACKAGE / "package.json").read_text())["version"], "0.3.0")
+        self.assertEqual(json.loads((PACKAGE / "package.json").read_text())["version"], "0.3.1")
 
     def test_gate_and_range_lines_keep_the_web_uis_cases(self) -> None:
         """The ported gateSummary, rangeLine and statLine are tested with the web UI's own
@@ -320,10 +340,7 @@ class EpicWritesIntegrationCaseTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        built = subprocess.run(["npm", "run", "build"], cwd=PACKAGE, capture_output=True, text=True)
-        ran = subprocess.run([NODE or "node", "out/test/integration/runTest.js"], cwd=PACKAGE,
-                             capture_output=True, text=True) if built.returncode == 0 else built
-        cls.out = ran.stdout + ran.stderr
+        cls.out = integration_output()
 
     def run_case(self, case: str) -> None:
         self.assertRegex(type(self).out, rf"(?m)^case {case} ok$", type(self).out[-3000:])
@@ -336,6 +353,46 @@ class EpicWritesIntegrationCaseTests(unittest.TestCase):
 
     def test_c4_a_stale_link_is_refused_and_head_stays(self) -> None:
         self.run_case("C4")
+
+
+def run_node_case(test: unittest.TestCase, case: str, file: str) -> None:
+    """One node test, run alone by its name's prefix; exactly one must run and pass."""
+    done = subprocess.run([NODE or "node", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "--test",
+                           f"--test-name-pattern=^{case}: ", file],
+                          cwd=PACKAGE, capture_output=True, text=True)
+    test.assertEqual(done.returncode, 0, done.stdout[-3000:] + done.stderr[-1000:])
+    test.assertRegex(done.stdout, r"(?m)^ℹ pass 1$")
+    test.assertRegex(done.stdout, r"(?m)^ℹ fail 0$")
+
+
+@unittest.skipUnless(NODE, "no node here; the extension's logic is checked where there is one")
+class IdRuleAndWarningLogicCaseTests(unittest.TestCase):
+    """epic_followups EF-06's cases as node tests in test/logic/menus.test.ts, named `EF06-C<n>:`."""
+
+    def test_c1_the_id_box_states_and_checks_the_rule(self) -> None:
+        run_node_case(self, "EF06-C1", "test/logic/menus.test.ts")
+
+    def test_c2_no_id_rule_takes_any_non_empty_id(self) -> None:
+        run_node_case(self, "EF06-C2", "test/logic/menus.test.ts")
+
+    def test_c3_a_second_line_is_a_warning(self) -> None:
+        run_node_case(self, "EF06-C3", "test/logic/menus.test.ts")
+
+
+@unittest.skipUnless(NODE and VSCODE_APP.is_file(), "needs node and VS Code installed, as make test-vscode does")
+class IdRuleAndWarningIntegrationCaseTests(unittest.TestCase):
+    """EF-06's C1 and C3 inside VS Code, in suite.ts's `epics` case, which prints `case EF06-C<n> ok`
+    only after that case's asserts pass."""
+
+    def run_case(self, case: str) -> None:
+        out = integration_output()
+        self.assertRegex(out, rf"(?m)^case {case} ok$", out[-3000:])
+
+    def test_c1_new_feature_refuses_my_feature_before_the_title(self) -> None:
+        self.run_case("EF06-C1")
+
+    def test_c3_epic_status_planned_shows_the_placeholder_warning(self) -> None:
+        self.run_case("EF06-C3")
 
 
 class TheCliAnswersTheExtensionTests(WsTestCase):
