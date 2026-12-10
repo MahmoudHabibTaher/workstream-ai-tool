@@ -194,3 +194,36 @@ class PinnedConfirmCaseTests(unittest.TestCase):
 
     def test_c4_cancel_sends_nothing_and_the_next_confirm_pins_afresh(self) -> None:
         self.run_case("C4")
+
+
+
+@unittest.skipUnless(CLAUDE, "needs the claude CLI, as make test-mod does")
+class IdRuleAndWarningCaseTests(unittest.TestCase):
+    """epic_followups EF-04's cases, each a group of `EF04-C<n>: ...` tests in
+    ui/mod/tests/epics.test.tsx, matched by their own prefix so EV-05's bare `C<n>:` names in
+    the same file stay apart (T2)."""
+
+    out = ""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        ran = subprocess.run([CLAUDE or "claude", "plugin", "test", str(MOD)], capture_output=True, text=True)
+        cls.out = ran.stdout + ran.stderr
+
+    def run_case(self, case: str) -> None:
+        passed = re.findall(rf"(?m)^\(pass\) EF04-{case}: ", self.out)
+        failed = re.findall(rf"(?m)^\(fail\) EF04-{case}: ", self.out)
+        self.assertTrue(passed, self.out[-3000:])
+        self.assertEqual(failed, [], self.out[-3000:])
+
+    def test_c1_the_id_question_states_the_rule(self) -> None:
+        self.run_case("C1")
+
+    def test_c2_a_bad_id_is_asked_again_before_the_title(self) -> None:
+        self.run_case("C2")
+
+    def test_c3_no_id_rule_asks_as_before(self) -> None:
+        self.run_case("C3")
+
+    def test_c4_a_success_keeps_its_warning_on_screen(self) -> None:
+        self.run_case("C4")

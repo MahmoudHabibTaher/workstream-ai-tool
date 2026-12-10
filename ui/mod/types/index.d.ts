@@ -122,6 +122,9 @@ export type Snapshot = {
   revisions: { registry: string; tasks: Record<string, string>; epics?: string }
   // The epics index, each epic with its features; absent from a CLI older than epics.
   epics?: Epic[]
+  // The id rule, in words and as a pattern; absent from a CLI before it, when ids are asked
+  // with no early check. ws act still judges every write (R3).
+  idRule?: IdRule
   watch: string[]
   health: Finding[]
   git: { branch?: string; error?: string }
@@ -132,6 +135,8 @@ export type Snapshot = {
   scope?: Scope
   baseline?: Baseline
 }
+
+export type IdRule = { pattern: string; text: string }
 
 export type Scope = { inScope: string[]; outOfScope: string[]; rule: string }
 
@@ -227,6 +232,7 @@ declare module 'claude-code' {
       root: string | null
       error: string | null
       actError: string | null
+      actWarning: string | null
       isOpen: boolean
     }
   }
