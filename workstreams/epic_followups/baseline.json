@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "keys": {
+    "test": {
+      "parser": "exit-code",
+      "command": "make test",
+      "exit": 0,
+      "findings": []
+    }
+  },
+  "recordedAt": "2026-12-10T10:13:53Z",
+  "commit": "217b83fdee5276d9d072686c2651acdf35803e39"
+}

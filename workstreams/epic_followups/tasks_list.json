@@ -1,0 +1,689 @@
+{
+  "schemaVersion": 3,
+  "source": "workstreams/epic_followups/PLAN.md",
+  "updated": "2026-12-10",
+  "protocolVersion": "1",
+  "tier": "standard",
+  "tasks": [
+    {
+      "id": "EF-01",
+      "phase": 1,
+      "priority": 10,
+      "title": "Snapshot: epics watched, id rule, schema wording",
+      "kind": "behaviour",
+      "findings": [
+        "R2",
+        "R3",
+        "R5",
+        "T3",
+        "T4",
+        "T5",
+        "D-WATCH",
+        "D-IDRULE"
+      ],
+      "summary": "watch_paths adds the epics index and refresh_paths the epics folder (recursive); epics.ID_RULE with parse_ref's message unchanged; the snapshot's idRule {pattern, text} with its schema entry; statusChoices' description names ws act epic-status.",
+      "files": [
+        "src/workstream/snapshot.py",
+        "src/workstream/epics.py",
+        "schema/snapshot.schema.json",
+        "tests/test_snapshot.py",
+        "tests/test_serve.py",
+        "tests/test_schema.py",
+        "tests/test_epics.py"
+      ],
+      "docs": [
+        "docs/decisions/0025-epic-views.md"
+      ],
+      "acceptance": [
+        {
+          "text": "The snapshot names the epics index and folder among what to watch (tests/test_snapshot.py)",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A project with an epics index: the snapshot's watch lists the registry then the index, and refresh lists the epics folder as recursive"
+            },
+            {
+              "id": "C2",
+              "case": "A project with no epics folder yet: watch and refresh still name them, and the snapshot builds without error"
+            },
+            {
+              "id": "C3",
+              "case": "ws serve running: an uncommitted edit to epics.json changes what it watches, so its event stream reports a change"
+            }
+          ]
+        },
+        {
+          "text": "The snapshot carries the id rule, and ws act's refusal reads as before (tests/test_snapshot.py, tests/test_epics.py)",
+          "cases": [
+            {
+              "id": "C4",
+              "case": "Any snapshot carries idRule with the pattern ^[a-z][a-z0-9_-]*$ and the words 'ids are lower-case letters, digits, - or _, starting with a letter', and passes the snapshot schema"
+            },
+            {
+              "id": "C5",
+              "case": "ws epic new 'views/My feature' is refused with exactly the message 0025 quotes"
+            }
+          ]
+        },
+        {
+          "text": "schema/snapshot.schema.json's statusChoices description names `ws act epic-status`, asserted in tests/test_schema.py"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EF-02",
+      "phase": 1,
+      "priority": 20,
+      "title": "One misplaced-field check for CLI and /api/act",
+      "kind": "behaviour",
+      "findings": [
+        "R5",
+        "T7",
+        "D-STRAY"
+      ],
+      "summary": "Move cmd_act's stray-flag checks into act.check_misplaced, called by the CLI with flag names and by serve's workstream and epic paths with body field names; a misplaced field is a 409 with act's text.",
+      "files": [
+        "src/workstream/act.py",
+        "src/workstream/cli.py",
+        "src/workstream/serve.py",
+        "tests/test_act.py",
+        "tests/test_serve.py"
+      ],
+      "docs": [
+        "workstreams/epic_views/DECISIONS.md"
+      ],
+      "acceptance": [
+        {
+          "text": "Misplaced fields are refused the same way from the CLI and /api/act (tests/test_act.py, tests/test_serve.py)",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "POST /api/act pause with a ref field: 409 saying ref applies only to epic actions, and nothing is committed"
+            },
+            {
+              "id": "C2",
+              "case": "POST /api/act epic-status with a task field: 409 saying task applies only to workstream actions, and nothing is committed"
+            },
+            {
+              "id": "C3",
+              "case": "ws act pause -w alpha --ref views is refused with the same wording as before this change"
+            },
+            {
+              "id": "C4",
+              "case": "POST /api/act pause with only its own fields still commits as before"
+            }
+          ]
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EF-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EF-03",
+      "phase": 1,
+      "priority": 30,
+      "title": "Pane: pin the four older writes' revisions",
+      "kind": "behaviour",
+      "findings": [
+        "R1",
+        "T1",
+        "T2",
+        "D-PIN"
+      ],
+      "summary": "Confirm carries the registry and this workstream's tasks revisions taken when the confirm opens; runAct sends them; ConfirmBox shows the moved line; bump the view atom's shape. Pane tests named EF03-Cn and linked through a new class in tests/test_mod_files.py.",
+      "files": [
+        "ui/mod/types/index.d.ts",
+        "ui/mod/hooks/data.ts",
+        "ui/mod/hooks/register.tsx",
+        "ui/mod/hooks/views/health.tsx",
+        "ui/mod/tests/confirm.test.tsx",
+        "tests/test_mod_files.py"
+      ],
+      "docs": [
+        "docs/decisions/0010-claude-pane.md",
+        "docs/decisions/0025-epic-views.md"
+      ],
+      "acceptance": [
+        {
+          "text": "The pane's pause, resume, unclaim and sync pin their revisions (ui/mod/tests/confirm.test.tsx via make test-mod)",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "Pause confirmed with nothing changed sends ws act pause with the registry and tasks hashes the screen was drawn with"
+            },
+            {
+              "id": "C2",
+              "case": "The registry changes while an unclaim confirm is open: the box says it changed since it opened, and Confirm sends the old hashes, so ws act refuses"
+            },
+            {
+              "id": "C3",
+              "case": "The workstream's queue changes while a sync confirm is open: Confirm sends the old --expect-tasks"
+            },
+            {
+              "id": "C4",
+              "case": "Cancel sends nothing, and the next confirm pins the hashes current when it opens"
+            }
+          ]
+        },
+        {
+          "text": "make test-mod passes, and EV-05's pane cases still pass by their own names"
+        }
+      ],
+      "verify": [
+        "test",
+        "make test-mod"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EF-04",
+      "phase": 2,
+      "priority": 40,
+      "title": "Pane: id rule first, warnings kept on screen",
+      "kind": "behaviour",
+      "findings": [
+        "R3",
+        "R4",
+        "T2",
+        "T5",
+        "T6",
+        "T10",
+        "D-IDRULE",
+        "D-WARN"
+      ],
+      "summary": "The id ask states the snapshot's idRule text and asks again on a bad id before the title; with no idRule, as today. A successful act's later lines stay on screen as a warning. Bump the plugin to 0.3.1.",
+      "files": [
+        "ui/mod/types/index.d.ts",
+        "ui/mod/hooks/register.tsx",
+        "ui/mod/hooks/views/epics.tsx",
+        "ui/mod/tests/epics.test.tsx",
+        "tests/test_mod_files.py",
+        "ui/mod/.claude-plugin/plugin.json",
+        "ui/mod/README.md"
+      ],
+      "docs": [
+        "docs/decisions/0025-epic-views.md"
+      ],
+      "acceptance": [
+        {
+          "text": "The pane's id ask and success warnings (ui/mod/tests/epics.test.tsx via make test-mod, tests named EF04-Cn)",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "New feature: the id question includes the rule's words from the snapshot"
+            },
+            {
+              "id": "C2",
+              "case": "The answer 'My feature' is asked again with the rule, the title is not asked, and nothing is sent"
+            },
+            {
+              "id": "C3",
+              "case": "A snapshot without idRule: the id is asked as before and any answer goes on to the title"
+            },
+            {
+              "id": "C4",
+              "case": "Set status returns two lines: the first is toasted, and the second stays on screen as a warning until the person leaves the page"
+            }
+          ]
+        },
+        {
+          "text": "make test-mod passes, with EV-05's and EF-03's pane cases still passing by their own names"
+        }
+      ],
+      "verify": [
+        "test",
+        "make test-mod"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EF-01",
+        "EF-03"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EF-05",
+      "phase": 2,
+      "priority": 50,
+      "title": "Web UI: id rule, warnings, Implemented by once",
+      "kind": "behaviour",
+      "findings": [
+        "R3",
+        "R4",
+        "R5",
+        "T5",
+        "T6",
+        "D-IDRULE",
+        "D-WARN"
+      ],
+      "summary": "The new-epic dialog's id field states idRule's text and holds Confirm off with an inline error on a bad trimmed id; a successful act's later lines flash as a warning; the feature page's 'Implemented by' label is not repeated in each line.",
+      "files": [
+        "src/workstream/assets/web/app.js",
+        "src/workstream/assets/web/epics.js",
+        "src/workstream/assets/web/logic.js",
+        "ui/web/tests/logic.test.mjs",
+        "tests/test_web.py"
+      ],
+      "docs": [
+        "ui/web/README.md"
+      ],
+      "acceptance": [
+        {
+          "text": "The web UI's id check, warnings and implementer lines (tests/test_web.py, ui/web/tests/logic.test.mjs)",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "The new-feature dialog shows the rule's words, and an id 'My feature' shows the rule as an error with Confirm disabled, so no request is made"
+            },
+            {
+              "id": "C2",
+              "case": "A snapshot without idRule: the dialog asks as before and leaves the judging to ws act"
+            },
+            {
+              "id": "C3",
+              "case": "An act answering two lines shows the first as success and the second as a warning"
+            },
+            {
+              "id": "C4",
+              "case": "A feature implemented by one workstream reads 'Implemented by' once, followed by the workstream and its commit"
+            }
+          ]
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EF-01",
+        "EF-02"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EF-06",
+      "phase": 2,
+      "priority": 60,
+      "title": "VS Code: id rule, warnings, lock version",
+      "kind": "behaviour",
+      "findings": [
+        "R3",
+        "R4",
+        "R5",
+        "T5",
+        "T6",
+        "T9",
+        "T10",
+        "D-IDRULE",
+        "D-WARN"
+      ],
+      "summary": "The id input box's prompt states idRule's text and validateInput rejects a bad trimmed id; a successful act's later lines go to showWarningMessage; package.json and both version fields of package-lock.json go to 0.3.1, with a test that they match.",
+      "files": [
+        "ui/vscode/src/commands.ts",
+        "ui/vscode/src/logic/actions.ts",
+        "ui/vscode/src/extension.ts",
+        "ui/vscode/test/logic/menus.test.ts",
+        "ui/vscode/test/integration/suite.ts",
+        "ui/vscode/package.json",
+        "ui/vscode/package-lock.json",
+        "tests/test_vscode_files.py"
+      ],
+      "docs": [
+        "ui/vscode/README.md"
+      ],
+      "acceptance": [
+        {
+          "text": "VS Code's id check and warnings (logic tests and the epics integration case via make test-vscode)",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "New Feature's id box prompts with the rule's words, and 'My feature' shows the rule as a validation message, so no title box opens"
+            },
+            {
+              "id": "C2",
+              "case": "A snapshot without idRule: the box accepts any non-empty id, as before"
+            },
+            {
+              "id": "C3",
+              "case": "An act answering two lines shows the first as information and the second as a warning"
+            }
+          ]
+        },
+        {
+          "text": "tests/test_vscode_files.py asserts that package-lock.json's two root version fields equal package.json's version"
+        }
+      ],
+      "verify": [
+        "test",
+        "make test-vscode"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EF-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EF-07",
+      "phase": 2,
+      "priority": 70,
+      "title": "IntelliJ: id rule and warnings",
+      "kind": "behaviour",
+      "findings": [
+        "R3",
+        "R4",
+        "T5",
+        "T6",
+        "T10",
+        "D-IDRULE",
+        "D-WARN"
+      ],
+      "summary": "Snapshots parses idRule; the id dialog's message states it and an InputValidator rejects a bad trimmed id; a successful act's later lines go to a WARNING notification. Bump the plugin to 0.3.1.",
+      "files": [
+        "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/Snapshots.kt",
+        "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/logic/Actions.kt",
+        "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/EpicsView.kt",
+        "ui/jetbrains/src/main/kotlin/dev/workstream/jetbrains/WsActions.kt",
+        "ui/jetbrains/src/test/kotlin/dev/workstream/jetbrains/EpicsViewTest.kt",
+        "ui/jetbrains/build.gradle.kts",
+        "tests/test_jetbrains_files.py"
+      ],
+      "docs": [
+        "ui/jetbrains/README.md"
+      ],
+      "acceptance": [
+        {
+          "text": "IntelliJ's id check and warnings (EpicsViewTest via make test-jetbrains)",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "New Feature's id question states the rule's words, and the validator refuses 'My feature', so no title question follows"
+            },
+            {
+              "id": "C2",
+              "case": "A snapshot without idRule: any non-empty id is accepted, as before"
+            },
+            {
+              "id": "C3",
+              "case": "An act answering two lines gives an information notification with the first and a warning notification with the second"
+            }
+          ]
+        }
+      ],
+      "verify": [
+        "test",
+        "make test-jetbrains"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EF-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EF-08",
+      "phase": 1,
+      "priority": 80,
+      "title": "IntelliJ: the review test's flake",
+      "kind": "ui",
+      "findings": [
+        "R6",
+        "T8",
+        "D-FLAKE"
+      ],
+      "summary": "Make ReviewViewTest.file() wait, bounded, for the row after expanding, since the tree reloads in between; find and say what reloads it. Prove it with 10 runs in a row.",
+      "files": [
+        "ui/jetbrains/src/test/kotlin/dev/workstream/jetbrains/ReviewViewTest.kt"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "testABinaryFileOpensNoDiffAndSaysSo passes 10 runs in a row with --rerun-tasks",
+          "expect": "FLAKE-CHECK 10/10"
+        },
+        {
+          "text": "The evidence says what reloads the tree between expanding and reading it"
+        }
+      ],
+      "verify": [
+        "test",
+        "cd ui/jetbrains && n=0; for i in 1 2 3 4 5 6 7 8 9 10; do ./gradlew test --tests 'dev.workstream.jetbrains.ReviewViewTest.testABinaryFileOpensNoDiffAndSaysSo' --rerun-tasks -q && n=$((n+1)) || break; done; echo \"FLAKE-CHECK $n/10\"; [ \"$n\" = 10 ]"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "EF-09",
+      "phase": 3,
+      "priority": 90,
+      "title": "Prove it on the surfaces, and the record",
+      "kind": "docs",
+      "findings": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R7",
+        "T4",
+        "D-PROOF"
+      ],
+      "summary": "Build the D-PROOF sample from a wheel; the coordinator checks the web UI, IntelliJ and VS Code's redraw, and the owner checks the pane; write docs/decisions/0026-epic-followups.md with a per-surface table and what stays open, and point README at it.",
+      "files": [
+        "docs/decisions/0026-epic-followups.md",
+        "README.md"
+      ],
+      "docs": [
+        "docs/decisions/0025-epic-views.md"
+      ],
+      "acceptance": [
+        {
+          "text": "make test, make test-mod, make test-vscode and make test-jetbrains pass on the merged tree"
+        },
+        {
+          "text": "The owner saw in the pane: a pause confirm refused, HEAD unmoved, after the registry was committed from a shell with it open; 'My feature' refused before the title; an uncommitted epics.json edit redrawn; the placeholder warning after setting planned",
+          "kind": "manual"
+        },
+        {
+          "text": "Seen on the web UI and IntelliJ: the early id refusal, the redraw on an uncommitted epics.json edit, and the placeholder warning; seen in VS Code: the redraw",
+          "kind": "manual"
+        },
+        {
+          "text": "docs/decisions/0026-epic-followups.md has a per-surface table of what was seen and a Left open section, and README.md links it"
+        }
+      ],
+      "verify": [
+        "test",
+        "make test-mod",
+        "make test-vscode",
+        "make test-jetbrains"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "EF-01",
+        "EF-02",
+        "EF-03",
+        "EF-04",
+        "EF-05",
+        "EF-06",
+        "EF-07",
+        "EF-08"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "foreground",
+      "requires": [
+        "user"
+      ],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    }
+  ],
+  "scope": {
+    "inScope": [
+      "src/workstream/snapshot.py",
+      "src/workstream/epics.py",
+      "src/workstream/registry.py",
+      "src/workstream/act.py",
+      "src/workstream/cli.py",
+      "src/workstream/serve.py",
+      "schema/snapshot.schema.json",
+      "src/workstream/assets/web/",
+      "ui/mod/",
+      "ui/vscode/",
+      "ui/jetbrains/",
+      "ui/web/",
+      "tests/",
+      "docs/decisions/0026-epic-followups.md",
+      "README.md"
+    ],
+    "outOfScope": [
+      "filling the proof sample's spec placeholders",
+      "ws update --files having landed outside a task",
+      "early checks other than the id",
+      "docs/spec-driven-gaps.md",
+      "Copilot evals"
+    ],
+    "rule": "Every write still goes through ws act, which stays the judge; a surface's early id check and its warnings come from the snapshot or act's own output, never from a copy the surface keeps."
+  },
+  "plan": {
+    "approvedBy": "user",
+    "approvedAt": "2026-12-10",
+    "sha256": "7dc75dd8c799be30eb407272ae6752a11b5319e9ddedb9eaf7aba46cb438b169"
+  }
+}
