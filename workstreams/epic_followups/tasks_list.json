@@ -274,7 +274,9 @@
         "ui/mod/hooks/register.tsx",
         "ui/mod/hooks/views/health.tsx",
         "ui/mod/tests/confirm.test.tsx",
-        "tests/test_mod_files.py"
+        "tests/test_mod_files.py",
+        "ui/mod/hooks/views/task.tsx",
+        "ui/mod/hooks/views/detail.tsx"
       ],
       "docs": [
         "docs/decisions/0010-claude-pane.md",
