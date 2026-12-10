@@ -638,13 +638,54 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-10T13:13:50Z",
       "baseCommit": "7e2f447ec08624217f1c526fb973d43d8a3772e1",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-10T13:55:49Z",
+      "commit": "c2049925a524e765458fdd421de194eeeffceb94",
+      "verification": {
+        "tree": "52c60694b3f14a5da55a872e8b348df045389ff9",
+        "at": "2026-12-10T13:55:49Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          },
+          {
+            "key": "make test-vscode",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_vscode_files.IdRuleAndWarningLogicCaseTests.test_c1_the_id_box_states_and_checks_the_rule",
+              "tests.test_vscode_files.IdRuleAndWarningIntegrationCaseTests.test_c1_new_feature_refuses_my_feature_before_the_title"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_vscode_files.IdRuleAndWarningLogicCaseTests.test_c2_no_id_rule_takes_any_non_empty_id"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_vscode_files.IdRuleAndWarningLogicCaseTests.test_c3_a_second_line_is_a_warning",
+              "tests.test_vscode_files.IdRuleAndWarningIntegrationCaseTests.test_c3_epic_status_planned_shows_the_placeholder_warning"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
