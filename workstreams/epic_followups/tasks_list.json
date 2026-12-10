@@ -752,13 +752,52 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-10T13:13:50Z",
       "baseCommit": "7e2f447ec08624217f1c526fb973d43d8a3772e1",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-10T14:07:35Z",
+      "commit": "1e721ae3fe486e4bebcc1feb003d39f7c18c6b6b",
+      "verification": {
+        "tree": "c82555aa4340c4ecab96682151c4450aa09d2a0a",
+        "at": "2026-12-10T14:07:35Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          },
+          {
+            "key": "make test-jetbrains",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_jetbrains_files.IdRuleAndWarningCaseTests.test_c1_the_id_question_states_the_rule_and_refuses_a_bad_id"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_jetbrains_files.IdRuleAndWarningCaseTests.test_c2_no_id_rule_takes_any_non_empty_id"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_jetbrains_files.IdRuleAndWarningCaseTests.test_c3_a_two_line_act_is_information_then_warning"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

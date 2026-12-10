@@ -80,3 +80,19 @@ Every act notification is raised in Workstreams.kt and every input dialog is bui
 ## D016 (2026-12-10, EF-06): Case names are prefixed `EF06-`
 
 `menus.test.ts` and `suite.ts` already use `C1:` and `case C1 ok` for epic_views EV-07's cases, so these cases use `EF06-C1:` and `case EF06-C1 ok`, and the Python test classes match on those names. The integration suite now runs once per test process (`integration_output()`), shared by the EV-07 and EF-06 classes. Rejected: renaming EV-07's cases. **Closed.**
+
+## D017 (2026-12-10, EF-07): The id rule is read from the service's latest snapshot, not a new data key from the Epics tab
+
+New Feature and New Epic read `Snapshots.idRule(Workstreams.of(project).snapshot)`. This is the same snapshot the confirm already reads for its branch and its "moved" line. The rule doesn't vary between drawn and latest in any way that matters, and `ws act` still judges. So `EpicsView.kt` was left unchanged, though the brief listed it.
+Rejected: an `EPIC_ID_RULE` data key set alongside `EPIC_DRAWN`. A context that left it out, as WsActionsTest's does, would silently lose the check. **Closed.**
+
+## D018 (2026-12-10, EF-07): The split and the id check live in two files the brief didn't list
+
+`Workstreams.kt` is where `act` and `actEpic` notify, so the D-WARN split is there (`notifyActed`), and it applies to both the workstream writes and the epic writes. `Text.kt` is where every input dialog is built: `Text.ask` gained an optional `refuse`, and its validator is now an `InputValidatorEx`, so the dialog shows the rule as its error text. `ui/jetbrains/README.md` also gained two bullets.
+Rejected: building a second input dialog in WsActions.kt outside Text.kt. That would break the rule that every dialog message is built in Text.kt (tests/test_jetbrains_files.py checks this). Workstreams.kt has no alternative: `act` and `actEpic` raise their notification there.
+Settled by D013, which adds both files to EF-07's. **Closed.**
+
+## D019 (2026-12-10, EF-07): Each later line is its own WARNING notification
+
+D-WARN names "a WARNING notification". `act` only ever adds one line today, so that gives exactly one. If more ever came, one notification per line keeps each readable. Joining them in one body would flatten them, because notification HTML drops newlines.
+Rejected: one WARNING holding all later lines joined. **Closed.**

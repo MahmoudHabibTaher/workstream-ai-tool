@@ -6,6 +6,10 @@ Created 2026-12-10 from `main` at `217b83f`.
 
 ---
 
+## 2026-12-10: EF-07: IntelliJ: id rule and warnings
+
+Merged as `1e721ae3fe`. Verified: test pass, make test-jetbrains pass. [Evidence](evidence/EF-07.md).
+
 ## 2026-12-10: EF-06: VS Code: id rule, warnings, lock version
 
 Merged as `c2049925a5`. Verified: test pass, make test-vscode pass. [Evidence](evidence/EF-06.md).
