@@ -81,13 +81,68 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-10T12:03:40Z",
       "baseCommit": "bf3b82d0a871e76308e3608c5b4138548f70671c",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-10T12:39:48Z",
+      "commit": "c569248ad67edc32aa75dfc573b29139bf98ffaf",
+      "verification": {
+        "tree": "1758c782d15ec697b00113d6baf33cd43756c9fc",
+        "at": "2026-12-10T12:21:41Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_snapshot.EpicsWatchedAndIdRuleTests.test_c1_an_index_is_watched_after_the_registry_and_its_folder_refreshes",
+              "tests.test_snapshot.RefreshTests.test_refresh_holds_the_registry_each_folder_and_gits_files",
+              "tests.test_snapshot.WhatAUICantWorkOutTests.test_a_workstream_adds_its_queue_and_narrative"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_snapshot.EpicsWatchedAndIdRuleTests.test_c2_no_epics_folder_still_names_both_and_builds",
+              "tests.test_snapshot.EpicsWatchedAndIdRuleTests.test_c2_the_folder_follows_the_config",
+              "tests.test_snapshot.WhatAUICantWorkOutTests.test_the_registry_and_epics_index_are_always_watched",
+              "tests.test_snapshot.RefreshTests.test_watch_gains_no_git_paths"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_serve.EventTests.test_c3_an_uncommitted_epics_index_edit_reaches_it",
+              "tests.test_serve.EventTests.test_a_new_spec_file_reaches_it"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_snapshot.EpicsWatchedAndIdRuleTests.test_c4_any_snapshot_carries_the_id_rule_and_passes_its_schema",
+              "tests.test_snapshot.EpicsWatchedAndIdRuleTests.test_c4_the_schema_checks_the_id_rule_shape"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_epics.NewTests.test_a_title_for_an_id_is_refused_with_0025s_words"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
@@ -570,13 +625,29 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-10T12:03:40Z",
       "baseCommit": "bf3b82d0a871e76308e3608c5b4138548f70671c",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-10T12:39:48Z",
+      "commit": "b7762d3978f2327a6fc2a2fc0a67ac695baea547",
+      "verification": {
+        "tree": "b95786f74fd9250364d24477f252d47ab3cb0578",
+        "at": "2026-12-10T12:39:48Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          },
+          {
+            "key": "cd ui/jetbrains && n=0; for i in 1 2 3 4 5 6 7 8 9 10; do ./gradlew test --tests 'dev.workstream.jetbrains.ReviewViewTest.testABinaryFileOpensNoDiffAndSaysSo' --rerun-tasks -q && n=$((n+1)) || break; done; echo \"FLAKE-CHECK $n/10\"; [ \"$n\" = 10 ]",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

@@ -12,3 +12,17 @@ The owner chose all four groups of 0025's open points: the pane's pinned confirm
 For the id question, the owner chose that every surface states the rule and checks it before asking for the title, with the rule carried in the snapshot so no surface keeps its own copy; ws act still refuses as now.
 
 Approved by user on 2026-12-10. **Closed.**
+
+## D002 (2026-12-10, EF-01): `idRule` is in the schema's properties but not in its `required`
+
+`ws snapshot` always writes it, and C4's tests assert that it is there. Making it required broke the hand-built snapshots in tests/test_schema.py. It would also reject a snapshot from an older `ws`, and T5 says such a snapshot is still valid at version 1 and that a surface without `idRule` asks as it does today. `tests.test_schema.SchemaAgainstCodeTests.test_the_id_rule_is_described_and_optional` pins this.
+Rejected: listing `idRule` in `required` and updating every hand-built snapshot fixture. **Closed.**
+
+## D003 (2026-12-10, EF-01): The epics folder comes right after the registry in `refresh`
+
+The order is registry, epics folder, the workstream folders, then git. Likewise `watch` is the registry, the index, then the workstream's files. The plan says only "adds", so this order is now pinned by the tests.
+Rejected: putting the folder after the workstream folders. **Closed.**
+
+## D004 (2026-12-10, EF-08): Wait for the row without reproducing the failure first
+
+I could not reproduce the flake: 20 isolated runs and 3 full-suite runs all passed. That includes 10 isolated runs under CPU load, all with logging on. So the change follows D-FLAKE as planned: wait for the row, bounded, after one `expandFully()`, and don't expand more. If the row never shows, the new failure message prints the outline with any loading row by its text. Before, a loading row would have hit `drawn()`'s `as ReviewDescriptor` cast. The next failure, if one comes, will therefore show the tree's state at that moment. Rejected: also re-expanding inside the wait, because the plan says expanding more was already tried. Rejected: changing `ReviewView`, because none of the runs showed the reload to be a bug. **Closed.**

@@ -5,3 +5,11 @@ Append-only log, newest entry on top: the date, the task, what changed, and a li
 Created 2026-12-10 from `main` at `217b83f`.
 
 ---
+
+## 2026-12-10: EF-01: Snapshot: epics watched, id rule, schema wording
+
+Merged as `c569248ad6`. Verified: test pass. [Evidence](evidence/EF-01.md).
+
+## 2026-12-10: EF-08: IntelliJ: the review test's flake
+
+Merged as `b7762d3978`. Verified: test pass, cd ui/jetbrains && n=0; for i in 1 2 3 4 5 6 7 8 9 10; do ./gradlew test --tests 'dev.workstream.jetbrains.ReviewViewTest.testABinaryFileOpensNoDiffAndSaysSo' --rerun-tasks -q && n=$((n+1)) || break; done; echo "FLAKE-CHECK $n/10"; [ "$n" = 10 ] pass. [Evidence](evidence/EF-08.md).
