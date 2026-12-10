@@ -444,6 +444,31 @@ class EventTests(ServeTestCase):
         (self.ws_dir / WS_ID / "evidence" / "AL-01.md").write_text("# AL-01\n")
         self.wait_for_change(stream)
 
+    def test_c3_an_uncommitted_epics_index_edit_reaches_it(self) -> None:
+        self.new_epic("core")
+        index = self.root / "epics" / "epics.json"
+        self.assertIn(index, serve.watched_paths(self.project(), self.server.watcher.git))
+        self.settle_watcher()
+        stream = self.open_stream()
+        git_before = (self.git("rev-parse", "HEAD"), self.git("for-each-ref"),
+                      (self.root / ".git" / "index").stat().st_mtime_ns)
+        data = json.loads(index.read_text())
+        data["epics"][0]["summary"] = "edited by hand, not committed"
+        index.write_text(json.dumps(data, indent=2) + "\n")
+        self.wait_for_change(stream)
+        # Git didn't move before the change came (git status, which may touch .git/index,
+        # runs only after it), so the change came from the index edit itself.
+        self.assertEqual((self.git("rev-parse", "HEAD"), self.git("for-each-ref"),
+                          (self.root / ".git" / "index").stat().st_mtime_ns), git_before)
+        self.assertEqual(self.git("status", "--porcelain").strip(), "M epics/epics.json")
+
+    def test_a_new_spec_file_reaches_it(self) -> None:
+        self.new_epic("core")
+        self.settle_watcher()
+        stream = self.open_stream()
+        (self.root / "epics" / "core" / "draft.md").write_text("# draft\n")
+        self.wait_for_change(stream)
+
     def test_a_new_branch_reaches_it(self) -> None:
         self.settle_watcher()
         stream = self.open_stream()

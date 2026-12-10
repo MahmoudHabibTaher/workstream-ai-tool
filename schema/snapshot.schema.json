@@ -116,6 +116,25 @@
         }
       }
     },
+    "idRule": {
+      "type": "object",
+      "required": [
+        "pattern",
+        "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pattern": {
+          "type": "string",
+          "description": "The id pattern ws act applies to epic, feature and workstream ids (registry.ID_RE), as a regular expression that reads the same in Python and JavaScript. Check the trimmed answer: Python's $ matches before a trailing newline and JavaScript's doesn't."
+        },
+        "text": {
+          "type": "string",
+          "description": "The same rule in words (epics.ID_RULE), as ws act's refusal of a bad ref states it."
+        }
+      },
+      "description": "The id rule, so a surface can state it when it asks for an id and refuse a bad one before asking for more. ws snapshot always writes it, but it came after snapshotVersion 1 shipped, so it is optional here: a surface given no idRule asks as before, with no early check. ws act still judges every write."
+    },
     "epics": {
       "type": "array",
       "items": {
@@ -688,7 +707,7 @@
       "items": {
         "type": "string"
       },
-      "description": "The stored statuses ws epic status would accept now, other than the current one, from epics.status_refusal. A feature is never offered done; a done feature is offered nothing; an epic with features is never offered done."
+      "description": "The stored statuses ws act epic-status (and ws epic status) would accept now, other than the current one, from epics.status_refusal. A feature is never offered done; a done feature is offered nothing; an epic with features is never offered done."
     },
     "linkable": {
       "type": "array",

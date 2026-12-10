@@ -44,6 +44,8 @@ SPEC_SECTIONS = ("Description", "Requirements", "Acceptance criteria", "Rules")
 SPEC_ID_RE = re.compile(r"^((?:RULE|AC|R)\d+)(?![\w-])")
 ROW_KEYS = ("id", "title", "summary", "status", "created")
 ONLY_CLOSE = "only ws close marks a feature done"
+# registry.ID_RE in words; parse_ref's refusal and the snapshot's idRule both use it.
+ID_RULE = "ids are lower-case letters, digits, - or _, starting with a letter"
 
 
 def folder(project: Project) -> Path:
@@ -91,8 +93,7 @@ def parse_ref(ref: str) -> tuple[str, str | None]:
     """(epic, feature) from `epic` or `epic/feature`."""
     parts = ref.split("/")
     if len(parts) > 2 or not all(registry.ID_RE.match(p) for p in parts):
-        raise WsError(f"{ref!r} is not an epic or epic/feature ref: ids are lower-case "
-                      "letters, digits, - or _, starting with a letter")
+        raise WsError(f"{ref!r} is not an epic or epic/feature ref: {ID_RULE}")
     return parts[0], parts[1] if len(parts) == 2 else None
 
 

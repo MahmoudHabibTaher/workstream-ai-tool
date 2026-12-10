@@ -415,7 +415,7 @@ def _for_display(task: dict, config: Config) -> dict:
 
 def watch_paths(project: Project, ws: dict | None) -> list[str]:
     """The files whose change should make a UI read the snapshot again."""
-    paths = [project.registry_path]
+    paths = [project.registry_path, epics.index_path(project)]
     if ws is not None:
         folder = project.folder(ws)
         paths += [project.tasks_path(ws), folder / NARRATIVE_FILES["handoff"],
@@ -457,9 +457,11 @@ def git_refresh(root: Path) -> list[dict]:
 
 def refresh_paths(project: Project, rows: list[dict], git: list[dict]) -> list[dict]:
     """Every path whose change alters a view, as {path, recursive}: the registry, each
-    workstream folder (its queue, narrative files and evidence), and `git`, which is
-    git_refresh's answer. A row whose folder can't be resolved is left out."""
-    found = [{"path": str(project.registry_path), "recursive": False}]
+    workstream folder (its queue, narrative files and evidence), the epics folder (its index
+    and specs, named even before it exists), and `git`, which is git_refresh's answer. A row
+    whose folder can't be resolved is left out."""
+    found = [{"path": str(project.registry_path), "recursive": False},
+             {"path": str(epics.folder(project)), "recursive": True}]
     for ws in rows:
         if not ws.get("id"):
             continue
@@ -566,6 +568,7 @@ def build_snapshot(project: Project, ws_id: str | None = None,
         "epics": epic_rows,
         "revisions": {"registry": sha256(registry_raw), "tasks": task_revisions,
                       "epics": epics_revision},
+        "idRule": {"pattern": registry.ID_RE.pattern, "text": epics.ID_RULE},
         "watch": watch_paths(project, None),
         "refresh": refresh_paths(project, rows, git_refresh(project.root)),
     }
