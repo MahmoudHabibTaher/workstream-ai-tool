@@ -62,3 +62,9 @@ The error appears only once something is typed, so a freshly opened box doesn't 
 ## D012 (2026-12-10, EF-05): Later lines form one warn note, under the good one, dismissed together
 
 `state.flash` becomes a list of notes; the first carries Dismiss, which clears both. Multiple warning lines stay on separate lines in one note. Rejected: one note per line. **Closed.**
+
+## D013 (2026-12-10, user): EF-07 also changes Workstreams.kt and Text.kt
+
+Changes: EF-07.
+
+Every act notification is raised in Workstreams.kt and every input dialog is built in Text.kt, so splitting a success into information and warning lines, and refusing a bad id in the dialog, can only be done there. Rejected: leaving EF-07 blocked. **Closed.**
