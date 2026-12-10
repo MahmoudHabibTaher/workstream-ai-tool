@@ -36,6 +36,13 @@
           "summary": "Project-level specs that workstreams link to; closing records which features a workstream built.",
           "status": "done",
           "created": "2026-12-08"
+        },
+        {
+          "id": "spec-writing",
+          "title": "Spec writing",
+          "summary": "A skill interviews the user and writes epic and feature specs, filled and stored planned once approved.",
+          "status": "proposed",
+          "created": "2026-12-10"
         }
       ]
     },

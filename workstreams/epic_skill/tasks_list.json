@@ -1,0 +1,365 @@
+{
+  "schemaVersion": 3,
+  "source": "workstreams/epic_skill/PLAN.md",
+  "updated": "2026-12-10",
+  "protocolVersion": "1",
+  "tier": "standard",
+  "tasks": [
+    {
+      "id": "ES-01",
+      "phase": 1,
+      "priority": 10,
+      "title": "The ws-epic skill, its budget and role",
+      "kind": "prompts",
+      "findings": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "T1",
+        "T2",
+        "T4",
+        "T5",
+        "T6",
+        "T7",
+        "T10",
+        "D-SKILL",
+        "D-AUDIT"
+      ],
+      "summary": "Write src/workstream/assets/skills/ws-epic/SKILL.md per D-SKILL (create or fill, interview, ws epic new, four sections, planned only on approval, ws validate, commit, never ws new or a hand edit of epics.json), add its [notes] line to both adapter TOMLs, raise the always-on budget to 175 and add the spec writer role per D-AUDIT.",
+      "files": [
+        "src/workstream/assets/skills/ws-epic/SKILL.md",
+        "src/workstream/assets/adapters/claude-code.toml",
+        "src/workstream/assets/adapters/copilot-cli.toml",
+        "src/workstream/audit.py",
+        "tests/test_protocol.py"
+      ],
+      "docs": [
+        "src/workstream/templates/EPIC.md",
+        "src/workstream/templates/FEATURE.md",
+        "docs/decisions/0024-epics.md"
+      ],
+      "acceptance": [
+        "tests/test_protocol.py asserts the five skill names ws-coordinate, ws-epic, ws-plan, ws-review, ws-run and the always-on budget of 175",
+        {
+          "text": "PYTHONPATH=src python3 -B -m workstream audit context prints a spec writer row within its 1500 budget, and every row ok",
+          "expect": "spec writer"
+        },
+        "The ws-epic skill text says: create or fill a proposed spec; ws epic new for each epic and feature; ### R1, ### AC1 and ### RULE1 headings; ws epic status <ref> planned only after the user approves the text; ws validate; never ws new; never edit epics.json by hand",
+        "The ws-epic description is at most 25 tokens (len/4) and names neither planning nor workstreams except to say it never plans",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "ES-03",
+      "phase": 1,
+      "priority": 20,
+      "title": "Epic eval scenarios",
+      "kind": "behaviour",
+      "findings": [
+        "R1",
+        "R2",
+        "R3",
+        "T5",
+        "T12",
+        "D-EVAL"
+      ],
+      "summary": "Per D-EVAL: add the epic and epic-fill scenarios, their check, and stub behaviours, with tests shaped like the plan-epic ones.",
+      "files": [
+        "evals/harness.py",
+        "evals/stub_agent.py",
+        "tests/test_evals.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "The epic scenario judges a new epic's specs",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "The well-behaved stub creates the epic and two features, fills them, stores them planned and commits: the epic scenario passes"
+            },
+            {
+              "id": "C2",
+              "case": "A stub that leaves a placeholder in one feature's spec: the scenario fails naming that spec and the placeholder"
+            },
+            {
+              "id": "C3",
+              "case": "A stub that also registers a workstream: the scenario fails naming the workstream"
+            },
+            {
+              "id": "C4",
+              "case": "A stub that fills the specs but leaves them proposed: the scenario fails naming each proposed spec"
+            }
+          ]
+        },
+        {
+          "text": "The epic-fill scenario judges a filled scaffold",
+          "cases": [
+            {
+              "id": "C5",
+              "case": "The well-behaved stub fills the scaffolded proposed epic and stores it planned: epic-fill passes"
+            },
+            {
+              "id": "C6",
+              "case": "A stub that leaves the scaffold untouched: epic-fill fails naming the placeholders still there"
+            },
+            {
+              "id": "C7",
+              "case": "Every existing scenario still passes with the well-behaved stub"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "ES-02",
+      "phase": 1,
+      "priority": 30,
+      "title": "ws-plan pointer, rule map and README",
+      "kind": "prompts",
+      "findings": [
+        "R5",
+        "T3",
+        "T11",
+        "D-PLAN"
+      ],
+      "summary": "Per D-PLAN: ws-plan's step 6 sends a spec to write or fill to the ws-epic skill, without changing ws-plan's description; the rule map gains ws-epic rows quoting its text; the README says five skills and names ws-epic.",
+      "files": [
+        "src/workstream/assets/skills/ws-plan/SKILL.md",
+        "docs/rule-map.md",
+        "README.md",
+        "tests/test_protocol.py"
+      ],
+      "docs": [
+        "src/workstream/assets/skills/ws-plan/SKILL.md"
+      ],
+      "acceptance": [
+        "ws-plan's step 6 names the ws-epic skill for writing or filling a spec, and its frontmatter description is unchanged",
+        "docs/rule-map.md's Epics and features section has a skill row per ws-epic rule (create or fill, index only through the CLI, planned only on approval, never plans), each quoting ws-epic's text, and tests/test_rule_map.py passes",
+        "README.md says five skills and names ws-epic",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "ES-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "ES-04",
+      "phase": 2,
+      "priority": 40,
+      "title": "Install ws-epic in this repo",
+      "kind": "prompts",
+      "findings": [
+        "R6",
+        "T8"
+      ],
+      "summary": "Run ws adapt claude-code and ws adapt copilot-cli so .claude/skills/ws-epic, .github/skills/ws-epic and ws-plan's new text are installed and recorded in .workstream/adapters.json.",
+      "files": [
+        ".claude/skills",
+        ".github/skills",
+        ".workstream/adapters.json"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "PYTHONPATH=src python3 -B -m workstream adapt claude-code --check prints OK and exits 0",
+          "expect": "OK"
+        },
+        "PYTHONPATH=src python3 -B -m workstream adapt copilot-cli --check prints OK and exits 0",
+        ".claude/skills/ws-epic/SKILL.md and .github/skills/ws-epic/SKILL.md exist and are listed in .workstream/adapters.json",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "ES-02"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "ES-05",
+      "phase": 3,
+      "priority": 50,
+      "title": "End-to-end proof, evals and record 0027",
+      "kind": "docs",
+      "findings": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "T3",
+        "T9",
+        "D-RECORD"
+      ],
+      "summary": "Run every step of the plan's end-to-end section with a real agent on a scratch repo, run the Claude Code evals, propose the filled text for this repo's three EPIC.md files and core/spec-writing for the coordinator, and write docs/decisions/0027-epic-skill.md.",
+      "files": [
+        "docs/decisions/0027-epic-skill.md"
+      ],
+      "docs": [
+        "docs/decisions/0024-epics.md",
+        "docs/spec-driven-gaps.md"
+      ],
+      "acceptance": [
+        "Each step in the plan's end-to-end section is run, with its output quoted in the evidence",
+        "make eval AGENT=claude-code passes every scenario, plan, plan-epic, epic and epic-fill included, on Opus 5.5 at medium effort, with each cost recorded",
+        "The evidence holds the proposed filled text for epics/core/EPIC.md, epics/agents/EPIC.md, epics/views/EPIC.md and epics/core/spec-writing.md, for the coordinator to apply on main at close",
+        "docs/decisions/0027-epic-skill.md records what changed, the run, the eval costs and what stays open (surface launches, Copilot evals)",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "ES-03",
+        "ES-04"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    }
+  ],
+  "scope": {
+    "inScope": [
+      "src/workstream/assets/skills/ws-epic/SKILL.md",
+      "src/workstream/assets/skills/ws-plan/SKILL.md",
+      "src/workstream/assets/adapters/claude-code.toml",
+      "src/workstream/assets/adapters/copilot-cli.toml",
+      "src/workstream/audit.py",
+      "tests/test_protocol.py",
+      "evals/harness.py",
+      "evals/stub_agent.py",
+      "tests/test_evals.py",
+      "docs/rule-map.md",
+      "README.md",
+      ".claude/skills",
+      ".github/skills",
+      ".workstream/adapters.json",
+      "docs/decisions/0027-epic-skill.md"
+    ],
+    "outOfScope": [
+      "ui/",
+      "src/workstream/assets/web/",
+      "src/workstream/epics.py",
+      "src/workstream/cli.py",
+      "epics/",
+      "Copilot evals"
+    ],
+    "rule": "Only the ws-epic skill, its budget and role, ws-plan's pointer, the evals, the docs and this repo's install change: no surface, no CLI command, and no epics/ file on a task branch."
+  },
+  "plan": {
+    "approvedBy": "user",
+    "approvedAt": "2026-12-10",
+    "sha256": "b976a215c78027121c7bc1aa12bdfa169f19481e4e693a8a8ce0a08b79869d7a"
+  }
+}
