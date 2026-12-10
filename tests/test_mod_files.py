@@ -162,3 +162,35 @@ class EpicsCaseTests(unittest.TestCase):
 
     def test_c5_a_refusal_shows_and_the_screen_redraws(self) -> None:
         self.run_case("C5")
+
+
+@unittest.skipUnless(CLAUDE, "needs the claude CLI, as make test-mod does")
+class PinnedConfirmCaseTests(unittest.TestCase):
+    """epic_followups EF-03's cases, each a group of `EF03-C<n>: ...` tests in
+    ui/mod/tests/confirm.test.tsx. The task-scoped prefix keeps them apart from EV-05's bare
+    `C<n>:` names in the same run (T2), in both directions."""
+
+    out = ""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        ran = subprocess.run([CLAUDE or "claude", "plugin", "test", str(MOD)], capture_output=True, text=True)
+        cls.out = ran.stdout + ran.stderr
+
+    def run_case(self, case: str) -> None:
+        passed = re.findall(rf"(?m)^\(pass\) EF03-{case}: ", self.out)
+        failed = re.findall(rf"(?m)^\(fail\) EF03-{case}: ", self.out)
+        self.assertTrue(passed, self.out[-3000:])
+        self.assertEqual(failed, [], self.out[-3000:])
+
+    def test_c1_pause_sends_the_drawn_hashes(self) -> None:
+        self.run_case("C1")
+
+    def test_c2_a_registry_change_shows_and_confirm_sends_the_old_hashes(self) -> None:
+        self.run_case("C2")
+
+    def test_c3_a_queue_change_keeps_the_old_expect_tasks(self) -> None:
+        self.run_case("C3")
+
+    def test_c4_cancel_sends_nothing_and_the_next_confirm_pins_afresh(self) -> None:
+        self.run_case("C4")

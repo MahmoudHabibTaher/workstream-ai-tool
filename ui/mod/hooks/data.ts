@@ -30,19 +30,17 @@ export async function resolveRoot(
 }
 
 // The pane's only write: `ws act` refuses, writes and commits in one call. A refusal is its one
-// stderr line, drawn as given.
+// stderr line, drawn as given. The revisions are the confirm's, pinned when it opened (R1).
 export async function runAct(
   $: EngineInterface,
   root: string,
   ws: string,
   confirm: Confirm,
-  revisions: Snapshot['revisions'],
 ): Promise<{ line: string; refused: boolean }> {
   const argv = [WS, 'act', confirm.action, '-w', ws]
   if (confirm.task) argv.push('--task', confirm.task)
-  argv.push('--expect-registry', revisions.registry)
-  const tasks = revisions.tasks[ws]
-  if (tasks) argv.push('--expect-tasks', tasks)
+  argv.push('--expect-registry', confirm.revisions.registry)
+  if (confirm.revisions.tasks) argv.push('--expect-tasks', confirm.revisions.tasks)
   try {
     const ran = await $.process.run(argv, { cwd: root, timeoutMs: 60_000 })
     if (ran.exitCode === 0) return { line: ran.stdout.trim(), refused: false }

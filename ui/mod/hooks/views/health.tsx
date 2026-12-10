@@ -1,6 +1,6 @@
 // Findings by level, with only the actions the snapshot lists, and
 // the confirm box every pane write passes through.
-import type { ActAction, Confirm, Finding, Snapshot } from '../../types'
+import type { ActAction, ActRequest, Confirm, Finding, Snapshot } from '../../types'
 import { GAP, Section, Title, Toolbar } from './style'
 
 export function findingsFor(snapshot: Snapshot, ws: string): Finding[] {
@@ -12,7 +12,7 @@ export function offers(snapshot: Snapshot, ws: string, action: ActAction, task: 
   return snapshot.health.some(f => f.actions.some(a => a.action === action && a.workstream === ws && a.task === task))
 }
 
-export function commitLine(ws: string, confirm: Confirm): string {
+export function commitLine(ws: string, confirm: ActRequest): string {
   return `${ws}: ${confirm.action}${confirm.task ? ` ${confirm.task}` : ''}`
 }
 
@@ -20,7 +20,7 @@ export type HealthProps = {
   ws: string
   snapshot: Snapshot
   onBack: () => void
-  onAct: (confirm: Confirm) => void
+  onAct: (request: ActRequest) => void
 }
 
 function FindingRow(ui: any, finding: Finding, color: string, props: HealthProps) {
@@ -79,6 +79,8 @@ export type ConfirmProps = {
   ws: string
   branch: string
   confirm: Confirm
+  // The registry or this workstream's queue no longer matches what the confirm pinned (R1).
+  moved: boolean
   onConfirm: () => void
   onCancel: () => void
 }
@@ -92,6 +94,9 @@ export function ConfirmBox(ui: any, props: ConfirmProps) {
     <Text>
       This commits <Text bold>{commitLine(props.ws, props.confirm)}</Text> on {props.branch}.
     </Text>,
+    props.moved && (
+      <Text color="warning">The registry or this workstream's tasks changed since this opened; ws act will refuse it.</Text>
+    ),
     Toolbar(
       ui,
       <Button key="confirm" variant="primary" onPress={props.onConfirm}>
