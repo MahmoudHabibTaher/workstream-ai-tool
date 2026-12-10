@@ -8,7 +8,7 @@ import * as vscode from 'vscode'
 import { type Cli, runAct, runEpicAct } from './cli.ts'
 import { launch, type Started } from './launch.ts'
 import {
-  type ConfirmText, confirmText, EPIC_COMMANDS, type EpicCommand, epicChoices, epicConfirmText, epicMoved, epicRowOf, moved, openCommandOf, OPENS,
+  actSaid, type ConfirmText, confirmText, EPIC_COMMANDS, type EpicCommand, epicChoices, epicConfirmText, epicMoved, epicRowOf, idAsk, idRuleOf, moved, openCommandOf, OPENS,
   type Picked, pickedTarget, type Write, WRITES,
 } from './logic/actions.ts'
 import type { DocName } from './logic/format.ts'
@@ -22,8 +22,10 @@ import type { WorkstreamNode } from './views/workstreams.ts'
 
 // The questions a command asks. The integration test swaps these for answers, because a modal,
 // an input box or a quick pick can't be answered from the extension API. `text` and `pick` return
-// undefined when the person cancels; `pick` offers exactly `choices`.
-export type TextAsk = { title: string; prompt: string; required?: string }
+// undefined when the person cancels; `pick` offers exactly `choices`. A box with `validate` takes
+// only an answer it returns undefined for, and shows its message otherwise; `required` is the
+// message for an empty answer when there is no `validate`.
+export type TextAsk = { title: string; prompt: string; required?: string; validate?: (value: string) => string | undefined }
 export type PickAsk = { title: string; placeholder: string; choices: string[] }
 export type Ui = {
   confirm(text: ConfirmText): Promise<boolean>
@@ -47,7 +49,7 @@ export const nativeUi: Ui = {
     const required = ask.required
     return vscode.window.showInputBox({
       title: ask.title, prompt: ask.prompt, ignoreFocusOut: true,
-      validateInput: required ? value => (value.trim() ? undefined : required) : undefined,
+      validateInput: ask.validate ?? (required ? value => (value.trim() ? undefined : required) : undefined),
     })
   },
   async pick(ask) {
@@ -57,7 +59,7 @@ export const nativeUi: Ui = {
 
 // `picked` is what a linked view's title menu acts on, since a title passes no item.
 export type Recorder = {
-  ui: Ui; asked: ConfirmText[]; launched: Started[]; say(text: string, error?: boolean): void
+  ui: Ui; asked: ConfirmText[]; launched: Started[]; say(text: string, error?: boolean | 'warning'): void
   picked(): Picked<WorkstreamNode, TaskNode>
   // The launch flow's questions, and where it keeps the last choices.
   flowUi: FlowUi; state: vscode.Memento
@@ -78,6 +80,11 @@ const EPIC_TITLES: Record<EpicCommand, string> = {
 }
 
 export function registerCommands(cli: Cli, store: Store, reload: () => Promise<void>, rec: Recorder): vscode.Disposable[] {
+  // A refusal as an error; a success's first line as information and its later lines as a warning.
+  const sayAct = (result: { line: string; refused: boolean }) => {
+    for (const said of actSaid(result)) rec.say(said.text, said.level === 'info' ? false : said.level === 'error' ? true : 'warning')
+  }
+
   const write = async (action: Write, item?: Target) => {
     const node = item ?? pickedTarget(action, rec.picked())
     const target = node && node.writes.includes(action) ? targetOf(action, node) : undefined
@@ -90,8 +97,7 @@ export function registerCommands(cli: Cli, store: Store, reload: () => Promise<v
     const text = confirmText(ws, action, task, String(latest?.integrationBranch ?? 'the integration branch'), moved(pinned, latest?.revisions, ws))
     rec.asked.push(text)
     if (!(await rec.ui.confirm(text))) return
-    const result = await runAct(cli, node.root, ws, { action, task }, pinned)
-    rec.say(result.line, result.refused)
+    sayAct(await runAct(cli, node.root, ws, { action, task }, pinned))
     await reload()
   }
 
@@ -144,8 +150,12 @@ export function registerCommands(cli: Cli, store: Store, reload: () => Promise<v
       if (command === 'new-epic' && item && item.kind !== 'root') return notOffered()
       const parent = command === 'new-feature' && item?.kind === 'epic' ? item.ref : undefined
       const title = parent ? `New Feature under ${parent}` : 'New Epic'
-      const id = (await rec.ui.text({ title, prompt: parent ? `Feature id (the ref is ${parent}/<id>)` : 'Epic id', required: 'An id is needed.' }))?.trim()
-      if (!id) return
+      // The rule comes from the snapshot this write pinned; without one, any non-empty id is asked on.
+      const idBox = idAsk(idRuleOf(snapshot), parent)
+      const answer = await rec.ui.text({ title, prompt: idBox.prompt, validate: idBox.check })
+      // The native box never returns an id its check refuses; a stubbed one may, and stops here too.
+      if (answer === undefined || idBox.check(answer) !== undefined) return
+      const id = answer.trim()
       const name = await rec.ui.text({ title, prompt: 'Title' })
       if (name === undefined) return
       const summary = await rec.ui.text({ title, prompt: 'One-line summary' })
@@ -168,8 +178,7 @@ export function registerCommands(cli: Cli, store: Store, reload: () => Promise<v
     const text = epicConfirmText(ask, String(latest?.integrationBranch ?? 'the integration branch'), epicMoved(pinned, latest?.revisions))
     rec.asked.push(text)
     if (!(await rec.ui.confirm(text))) return
-    const result = await runEpicAct(cli, root, ask, pinned)
-    rec.say(result.line, result.refused)
+    sayAct(await runEpicAct(cli, root, ask, pinned))
     await reload()
   }
 

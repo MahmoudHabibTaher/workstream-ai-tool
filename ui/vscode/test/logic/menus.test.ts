@@ -8,7 +8,9 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import type { Snapshot } from '../../src/cli.ts'
-import { contextValue, EPIC_COMMANDS, epicChoices, epicContextValue, epicRowOf, epicWrites, openCommandOf, OPENS, pickedTarget } from '../../src/logic/actions.ts'
+import {
+  actSaid, contextValue, EPIC_COMMANDS, epicChoices, epicContextValue, epicRowOf, epicWrites, ID_NEEDED, idAsk, idRuleOf, openCommandOf, OPENS, pickedTarget,
+} from '../../src/logic/actions.ts'
 import { epicNodes, type FeatureNode } from '../../src/logic/epics.ts'
 import { listRows, taskLanes } from '../../src/logic/detail.ts'
 import type { WsSnapshot } from '../../src/logic/registry.ts'
@@ -188,4 +190,46 @@ test('C1: an epic or feature item offers only the epic writes its row allows, an
   assert.deepEqual(item('list', epicItem(epic)), [])
   assert.deepEqual(shown('view/title', { view: 'workstreams.epics', 'workstreams.hasProject': true }), ['refresh', 'newEpic'])
   assert.deepEqual(shown('view/title', { view: 'workstreams.epics', 'workstreams.hasProject': false }), ['refresh'])
+})
+
+// epic_followups EF-06: the id box states and checks the snapshot's rule, and a successful act's
+// later lines are a warning. The rule here is what `ws snapshot` writes (registry.ID_RE, epics.ID_RULE).
+const RULE = { pattern: '^[a-z][a-z0-9_-]*$', text: 'ids are lower-case letters, digits, - or _, starting with a letter' }
+const ruled = { snapshotVersion: 1, revisions, idRule: RULE } as Snapshot
+
+test('EF06-C1: the id box prompts with the rule and shows it for a bad id', () => {
+  const rule = idRuleOf(ruled)
+  assert.deepEqual(rule, RULE)
+  const box = idAsk(rule, 'views')
+  assert.equal(box.prompt, `Feature id (the ref is views/<id>): ${RULE.text}`)
+  assert.equal(idAsk(rule).prompt, `Epic id: ${RULE.text}`)
+  assert.equal(box.check('My feature'), RULE.text)
+  assert.equal(box.check('1st'), RULE.text)
+  assert.equal(box.check('a.b'), RULE.text)
+  // The answer is trimmed before the check, as act's id is.
+  assert.equal(box.check('  new-thing_2\n'), undefined)
+  assert.equal(box.check('   '), ID_NEEDED)
+})
+
+test('EF06-C2: without an idRule the box takes any non-empty id, as before', () => {
+  const old = { snapshotVersion: 1, revisions } as Snapshot
+  assert.equal(idRuleOf(old), undefined)
+  assert.equal(idRuleOf({ ...old, idRule: { pattern: 1 } } as Snapshot), undefined)
+  const box = idAsk(idRuleOf(old), 'views')
+  assert.equal(box.prompt, 'Feature id (the ref is views/<id>)')
+  assert.equal(idAsk(undefined).prompt, 'Epic id')
+  assert.equal(box.check('My feature'), undefined)
+  assert.equal(box.check(''), ID_NEEDED)
+  assert.equal(box.check(' \t'), ID_NEEDED)
+})
+
+test('EF06-C3: an act answering two lines shows the first as information and the second as a warning', () => {
+  const two = 'committed abc123: epic views/x: epic-status planned\nwarning: epics/views/x.md still has 3 template placeholder(s)'
+  assert.deepEqual(actSaid({ line: two, refused: false }), [
+    { text: 'committed abc123: epic views/x: epic-status planned', level: 'info' },
+    { text: 'warning: epics/views/x.md still has 3 template placeholder(s)', level: 'warning' },
+  ])
+  assert.deepEqual(actSaid({ line: 'committed abc123: alpha: pause', refused: false }), [{ text: 'committed abc123: alpha: pause', level: 'info' }])
+  // A refusal stays one error, whatever its lines.
+  assert.deepEqual(actSaid({ line: 'refused: stale view\nmore', refused: true }), [{ text: 'refused: stale view\nmore', level: 'error' }])
 })

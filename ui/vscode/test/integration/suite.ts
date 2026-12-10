@@ -1052,9 +1052,48 @@ async function epicWrites(api: Api, root: string): Promise<void> {
     const got = await epicItems(api)
     return got.features.some(f => label(f) === 'new: -New things' && String(f.item.description) === 'proposed') ? got : undefined
   })
-  const added = byName(drawn.features, 'new: -New things')
+  let added = byName(drawn.features, 'new: -New things')
   console.log(`new feature: ran ${JSON.stringify(made[0].slice(BRANCH_CLI.length))}; HEAD ${git(root, 'log', '-1', '--format=%h %s')}; shown ${JSON.stringify(api.shown.at(-1))}; tree ${line(added)} ${JSON.stringify(context(added))}`)
   console.log('case C2 ok')
+
+  // epic_followups EF-06 C1: the id box prompts with the snapshot's rule, and 'My feature' gets the
+  // rule as its validation message, so the box keeps it and no title box opens.
+  const rule = api.store?.snapshots[root]?.idRule as { pattern: string; text: string } | undefined
+  assert.ok(rule && typeof rule.text === 'string' && rule.text.length > 0, 'the snapshot carries no idRule')
+  const idAsks: { prompt: string; said?: string }[] = []
+  api.ui = {
+    ...unasked,
+    confirm: async () => assert.fail('a refused id reached the confirm'),
+    reason: async () => undefined,
+    text: async ask => { idAsks.push({ prompt: ask.prompt, said: ask.validate?.('My feature') }); return 'My feature' },
+  }
+  const ranId = api.ran.length
+  const headId = git(root, 'rev-parse', 'HEAD')
+  await vscode.commands.executeCommand('workstreams.newFeature', drawn.epic.node)
+  assert.deepEqual(idAsks, [{ prompt: `Feature id (the ref is views/<id>): ${rule.text}`, said: rule.text }])
+  assert.deepEqual(acts(api, ranId), [])
+  assert.equal(git(root, 'rev-parse', 'HEAD'), headId)
+  console.log(`id rule: asked ${JSON.stringify(idAsks)}; act ran ${acts(api, ranId).length} times`)
+  console.log('case EF06-C1 ok')
+
+  // EF-06 C3: moving the new feature, whose spec still has the template's placeholders, to planned
+  // answers two lines: the commit as information and act's placeholder warning as a warning.
+  const shownAt = api.shown.length
+  const warnedAt = api.warned.length
+  api.ui = { ...unasked, confirm: async () => true, reason: async () => undefined, pick: async ask => (ask.choices.includes('planned') ? 'planned' : undefined) }
+  await vscode.commands.executeCommand('workstreams.setEpicStatus', added.node)
+  const said = api.shown.slice(shownAt)
+  assert.equal(said.length, 2, JSON.stringify(said))
+  assert.match(said[0], /^committed [0-9a-f]+: epic views\/new: epic-status planned \(ws act\)$/)
+  assert.match(said[1], /^warning: .*new\.md still has \d+ template placeholder\(s\)/)
+  assert.deepEqual(api.warned.slice(warnedAt), [said[1]])
+  drawn = await until('views/new planned in the tree', async () => {
+    const got = await epicItems(api)
+    return got.features.some(f => label(f) === 'new: -New things' && String(f.item.description) === 'planned') ? got : undefined
+  })
+  added = byName(drawn.features, 'new: -New things')
+  console.log(`warning: shown ${JSON.stringify(said)}; warned ${JSON.stringify(api.warned.slice(warnedAt))}`)
+  console.log('case EF06-C3 ok')
 
   // C4: a link confirmed after epics.json changed from a shell shows act's stale-view refusal,
   // and HEAD stays at the shell's commit.
