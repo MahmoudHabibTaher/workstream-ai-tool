@@ -10,6 +10,7 @@ import dev.workstream.jetbrains.logic.BaselineKey
 import dev.workstream.jetbrains.logic.BudgetRow
 import dev.workstream.jetbrains.logic.Epic
 import dev.workstream.jetbrains.logic.Feature
+import dev.workstream.jetbrains.logic.IdRule
 import dev.workstream.jetbrains.logic.ImplementedBy
 import dev.workstream.jetbrains.logic.Scope
 import dev.workstream.jetbrains.logic.Finding
@@ -124,6 +125,13 @@ object Snapshots {
     }
 
     fun integrationBranch(snap: JsonObject): String? = snap.str("integrationBranch")
+
+    /** The id rule (D-IDRULE); null when the CLI printed none or only half of one, as an older `ws` does. */
+    fun idRule(snap: JsonObject): IdRule? = snap.obj("idRule")?.let { r ->
+        val pattern = r.str("pattern") ?: return@let null
+        val text = r.str("text") ?: return@let null
+        IdRule(pattern, text)
+    }
 
     fun refresh(snap: JsonObject): List<Watch> = snap.arr("refresh").objects().mapNotNull { w ->
         w.str("path")?.let { Watch(it, w.bool("recursive")) }

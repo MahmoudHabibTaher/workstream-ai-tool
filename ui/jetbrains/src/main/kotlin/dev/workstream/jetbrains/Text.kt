@@ -7,7 +7,7 @@ import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.ui.InputValidator
+import com.intellij.openapi.ui.InputValidatorEx
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.text.HtmlBuilder
 import com.intellij.openapi.util.text.HtmlChunk
@@ -55,10 +55,15 @@ object Text {
     fun confirm(project: Project, text: ConfirmText): Boolean =
         Messages.showOkCancelDialog(project, lines(text.lines), text.title, "Confirm", "Cancel", Messages.getWarningIcon()) == Messages.OK
 
-    /** A modal question that needs a non-blank answer; null when the person cancelled. */
-    fun ask(project: Project, title: String, question: String): String? =
-        Messages.showInputDialog(project, html(question), title, null, "", object : InputValidator {
-            override fun checkInput(inputString: String?): Boolean = !inputString.isNullOrBlank()
+    /**
+     * A modal question that needs a non-blank answer; null when the person cancelled. `refuse`
+     * gives the reason a non-blank answer can't be used, shown in the dialog, or null to take it.
+     */
+    fun ask(project: Project, title: String, question: String, refuse: (String) -> String? = { null }): String? =
+        Messages.showInputDialog(project, html(question), title, null, "", object : InputValidatorEx {
+            override fun getErrorText(inputString: String?): String? =
+                if (inputString.isNullOrBlank()) null else refuse(inputString)
+            override fun checkInput(inputString: String?): Boolean = !inputString.isNullOrBlank() && getErrorText(inputString) == null
             override fun canClose(inputString: String?): Boolean = checkInput(inputString)
         })
 

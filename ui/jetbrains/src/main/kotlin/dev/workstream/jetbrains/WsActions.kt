@@ -37,6 +37,7 @@ import dev.workstream.jetbrains.logic.epicConfirmText
 import dev.workstream.jetbrains.logic.epicMoved
 import dev.workstream.jetbrains.logic.epicOffered
 import dev.workstream.jetbrains.logic.newRefQuestions
+import dev.workstream.jetbrains.logic.idRefusal
 import dev.workstream.jetbrains.logic.TaskNode
 import dev.workstream.jetbrains.logic.WorkstreamNode
 import dev.workstream.jetbrains.logic.WsView
@@ -218,7 +219,13 @@ abstract class EpicAction(private val write: String) : AnAction(), DumbAware {
         if (write == NEW_EPIC || write == NEW_FEATURE) {
             val epic = if (write == NEW_FEATURE) item?.ref else null
             val title = if (epic == null) "New Epic" else "New Feature of $epic"
-            val answers = newRefQuestions(epic).map { q -> Text.ask(project, title, q)?.trim()?.ifEmpty { null } ?: return }
+            // The id is checked against the snapshot's rule before the title is asked (D-IDRULE);
+            // with no rule any non-blank id goes on, and ws act still judges it either way.
+            val rule = Workstreams.of(project).snapshot?.let(Snapshots::idRule)
+            val answers = newRefQuestions(epic, rule).mapIndexed { i, q ->
+                val refuse: (String) -> String? = if (i == 0) { answer -> idRefusal(rule, answer) } else { _ -> null }
+                Text.ask(project, title, q, refuse)?.trim()?.ifEmpty { null } ?: return
+            }
             val ref = if (epic == null) answers[0] else "$epic/${answers[0]}"
             return confirmAndAct(project, EpicConfirm("epic-new", ref, title = answers[1], summary = answers[2]), drawn)
         }
