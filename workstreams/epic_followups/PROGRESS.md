@@ -6,6 +6,10 @@ Created 2026-12-10 from `main` at `217b83f`.
 
 ---
 
+## 2026-12-10: EF-05: Web UI: id rule, warnings, Implemented by once
+
+Merged as `a82c00dd38`. Verified: test pass. [Evidence](evidence/EF-05.md).
+
 ## 2026-12-10: EF-03: Pane: pin the four older writes' revisions
 
 Merged as `d1e48a0595`. Verified: test pass, make test-mod pass. [Evidence](evidence/EF-03.md).

@@ -50,3 +50,15 @@ C3's test also moves another workstream's queue first and asserts no moved line,
 ## D009 (2026-12-10, EF-03): The pinned `tasks` hash is a string, empty when the snapshot has none
 
 Keeps runAct's old behaviour of sending no `--expect-tasks` when there is no hash. Rejected: `string | null`, which adds a second empty state to compare in `moved`. **Closed.**
+
+## D010 (2026-12-10, EF-05): The new-epic box's fields moved from app.js to epics.js as `confirmFields`
+
+So the id check can be rendered and exercised in a Node test; app.js has top-level side effects (EventSource, window listeners) and can't be imported there. Behaviour is otherwise unchanged. Rejected: keeping it in app.js and testing only pure helpers plus source text. **Closed.**
+
+## D011 (2026-12-10, EF-05): An empty id with a rule keeps Confirm off but shows no error
+
+The error appears only once something is typed, so a freshly opened box doesn't open on a red line; the rule's words show under the id from the start. Rejected: showing the error on an empty box. **Closed.**
+
+## D012 (2026-12-10, EF-05): Later lines form one warn note, under the good one, dismissed together
+
+`state.flash` becomes a list of notes; the first carries Dismiss, which clears both. Multiple warning lines stay on separate lines in one note. Rejected: one note per line. **Closed.**

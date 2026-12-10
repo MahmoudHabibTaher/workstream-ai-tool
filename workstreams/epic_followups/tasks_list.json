@@ -520,13 +520,54 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-10T13:13:50Z",
       "baseCommit": "7e2f447ec08624217f1c526fb973d43d8a3772e1",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-10T13:28:57Z",
+      "commit": "a82c00dd380f7f888ca17f48c8b415661c28d33e",
+      "verification": {
+        "tree": "adcec3fc764ea4757de35bba1cc8d8f52fd53831",
+        "at": "2026-12-10T13:28:09Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_web.PageLogicTests.test_ef05_c1_a_bad_id_is_refused_in_the_box"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_web.PageLogicTests.test_ef05_c2_no_rule_asks_as_before"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_web.PageLogicTests.test_ef05_c3_a_second_line_is_a_warning"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_web.PageLogicTests.test_ef05_c4_implemented_by_once"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

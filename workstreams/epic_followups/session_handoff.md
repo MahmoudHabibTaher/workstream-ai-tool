@@ -1,10 +1,13 @@
 # Session handoff
 
-**State:** 4/9 done on `main` at `d1e48a0`, as of 2026-12-10.
+**State:** 5/9 done on `main` at `a82c00d`, as of 2026-12-10.
 
-**Just landed:** EF-03 (`d1e48a0595`)
+**Just landed:** EF-05 (`a82c00dd38`)
 
-**Next:** `ws claim --commit EF-04 EF-05 EF-06 EF-07` (phase 2).
+**Still in progress:** EF-06 (coordinator), EF-07 (coordinator)
+
+**Next:** `ws claim --commit EF-04` (phase 2).
 
 **Gotchas:**
-- EF-03: - The pane can't be typechecked here: `ui/mod/tsconfig.json` extends `.claude-plugin/types/tsconfig.json`, which isn't in the checkout, so `tsc -p ui/mod` reports missing `claude-code` types everywhere. No gate runs tsc on the pane; D007's type fixes in task.tsx and detail.tsx were checked by reading, not by a compiler.
+- EF-05: - The Node tests use `EF05-C1`..`EF05-C4` names because `C1`..`C4` were already taken by the Epics screen's cases, and `run_case` matches on `^<name>: `.
+- `ui/web/README.md` was updated to describe the id rule, the warning and "Implemented by" once.
