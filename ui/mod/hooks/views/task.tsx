@@ -1,6 +1,6 @@
 // One task's page: what it is, what it waits on and unblocks (each a button to that task),
 // files, acceptance, verify, notes and the claim, then Review and Unclaim.
-import type { Confirm, Preflight, Snapshot, Task } from '../../types'
+import type { ActRequest, Preflight, Snapshot, Task } from '../../types'
 import { ageOf } from './detail'
 import { offers } from './health'
 import { LaunchSlot, PreflightBox, preflightFor } from './preflight'
@@ -14,7 +14,7 @@ export type TaskPageProps = {
   onBack: () => void
   onTask: (id: string) => void
   onReview: (id: string) => void
-  onAct: (confirm: Confirm) => void
+  onAct: (request: ActRequest) => void
   preflight: Preflight | null
   // Runs run-task's pre-flight for this task, then fills the box if nothing blocks.
   onRunTask: (id: string) => void

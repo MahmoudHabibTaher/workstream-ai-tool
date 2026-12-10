@@ -45,7 +45,14 @@ export type Preflight = {
 
 export type ActAction = 'pause' | 'resume' | 'unclaim' | 'sync'
 
-export type Confirm = { action: ActAction; task: string | null }
+// What a write button asks for; the pane pins the revisions when it opens the confirm.
+export type ActRequest = { action: ActAction; task: string | null }
+
+// The registry hash and this workstream's own tasks hash, held when the confirm opened (R1).
+// ws act compares them; an empty tasks hash sends no --expect-tasks.
+export type ActRevisions = { registry: string; tasks: string }
+
+export type Confirm = ActRequest & { revisions: ActRevisions }
 
 // An epic write: its own path, not an ActAction (T11). It carries a ref and text, and the
 // revisions held when the flow opened, which ws act compares (R5).

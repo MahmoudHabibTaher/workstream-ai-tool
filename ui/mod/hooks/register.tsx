@@ -6,6 +6,8 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import type {
+  ActRequest,
+  ActRevisions,
   Confirm,
   EpicConfirm,
   EpicPick,
@@ -48,7 +50,7 @@ const INITIAL_VIEW: View = {
 
 // Bump a shape tag whenever its value's fields change: a stored value under
 // another tag is then read as the initial one.
-const view = atom({ plugin: 'workstreams-pane', key: 'view' } as const, INITIAL_VIEW, { shape: 'view-7' })
+const view = atom({ plugin: 'workstreams-pane', key: 'view' } as const, INITIAL_VIEW, { shape: 'view-8' })
 const snapshot = atom({ plugin: 'workstreams-pane', key: 'snapshot' } as const, null as Snapshot | null, { shape: 'snapshot-5' })
 const spec = atom({ plugin: 'workstreams-pane', key: 'spec' } as const, null as SpecText | null, { shape: 'spec-1' })
 const feed = atom({ plugin: 'workstreams-pane', key: 'feed' } as const, null as Feed | null, { shape: 'feed-1' })
@@ -113,17 +115,22 @@ async function openReviewFile($: EngineInterface, ws: string, task: string, file
 }
 
 // A success toasts its line, a refusal stays on screen; both re-snapshot, as a
-// refusal usually means the view was stale. Revisions are the last
-// snapshot's, the one the pane drew.
+// refusal usually means the view was stale. Revisions are the confirm's, pinned
+// when it opened (R1, D-PIN): the poll's newer snapshot is never sent.
 async function confirmAct($: EngineInterface, ws: string, confirm: Confirm) {
   const at = await read($, root)
-  const snap = await read($, snapshot)
   await update($, view, v => ({ ...v, confirm: null }))
-  if (!at || !snap) return
-  const { line, refused } = await runAct($, at, ws, confirm, snap.revisions)
+  if (!at) return
+  const { line, refused } = await runAct($, at, ws, confirm)
   await update($, actError, () => (refused ? line : null))
   if (!refused) await $.ui.toast(line)
   await refresh($, at, ws)
+}
+
+// The revisions a workstream write expects: the registry's and that workstream's own queue's,
+// from the snapshot drawn when its confirm opened (R1).
+function pinnedAct(snap: Snapshot, ws: string): ActRevisions {
+  return { registry: snap.revisions.registry, tasks: snap.revisions.tasks[ws] ?? '' }
 }
 
 // The revisions an epic write expects: the snapshot's when its flow opened (R5, T9).
@@ -357,7 +364,9 @@ export const register: Register = on => {
       leave()
       void update($, view, v => ({ ...v, screen: 'task' as const, task: id }))
     }
-    const ask = (confirm: Confirm) => {
+    const ask = (request: ActRequest) => {
+      if (!snap || !state.ws) return
+      const confirm: Confirm = { ...request, revisions: pinnedAct(snap, state.ws) }
       void update($, actError, () => null)
       void update($, view, v => ({ ...v, confirm }))
     }
@@ -372,6 +381,10 @@ export const register: Register = on => {
             ws: state.ws,
             branch: snap?.integrationBranch ?? 'the integration branch',
             confirm: state.confirm,
+            moved:
+              !!snap &&
+              (snap.revisions.registry !== state.confirm.revisions.registry ||
+                (snap.revisions.tasks[state.ws] ?? '') !== state.confirm.revisions.tasks),
             onConfirm: () => {
               if (state.ws && state.confirm) void confirmAct($, state.ws, state.confirm)
             },

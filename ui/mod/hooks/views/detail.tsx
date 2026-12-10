@@ -1,6 +1,6 @@
 // One workstream: the wave line, then its tasks by phase in priority order.
 // Every fact here comes from the snapshot; nothing is recomputed.
-import type { Confirm, FeedTab, Launch, Preflight, RegistryRow, Snapshot, Sub, Task, View, Wave } from '../../types'
+import type { ActRequest, FeedTab, Launch, Preflight, RegistryRow, Snapshot, Sub, Task, View, Wave } from '../../types'
 import { Graph } from './graph'
 import { Overview } from './overview'
 import { LaunchSlot, PreflightBox, preflightFor } from './preflight'
@@ -66,7 +66,7 @@ export type DetailProps = {
   onPrompt: (launch: Launch) => void
   preflight: Preflight | null
   onRecheck: () => void
-  onAct: (confirm: Confirm) => void
+  onAct: (request: ActRequest) => void
   onSub: (sub: Sub) => void
   onDocument: (tab: FeedTab) => void
 }
