@@ -560,7 +560,7 @@
         "test",
         "audit"
       ],
-      "branch": "",
+      "branch": "task/fs-06",
       "blockedBy": [
         "FS-04",
         "FS-05"
@@ -572,10 +572,10 @@
       "mode": "foreground",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-11T12:38:03Z",
+      "baseCommit": "c4de21fb168ff5a4be2399b030cceca757b7c66a",
+      "claimedBy": "claude-main",
       "completedAt": null,
       "commit": null,
       "verification": null,
