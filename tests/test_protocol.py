@@ -176,6 +176,15 @@ class AuditTests(unittest.TestCase):
         self.assertLessEqual(audit.tokens(description), 25)
         self.assertNotIn("workstream", description.lower())
 
+    def test_plan_sends_a_spec_to_the_epic_skill_and_keeps_its_description(self) -> None:
+        text = protocol.skill_text("ws-plan")
+        step = next(line for line in text.splitlines() if line.startswith("6. "))
+        self.assertIn("A spec to write or fill goes to the ws-epic skill.", step)
+        self.assertIn("ws epic new <epic>/<feature>", step)
+        self.assertEqual(protocol.description(text),
+                         "Plan large work as a workstream of verifiable tasks "
+                         "(traps, design, baseline). Never implements it.")
+
     def test_a_section_a_skill_names_counts_toward_its_role(self) -> None:
         text = audit.role_text(("ws-plan",))
         self.assertIn(protocol.section("task-schema"), text)
