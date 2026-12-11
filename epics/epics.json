@@ -48,7 +48,7 @@
           "id": "feature-specs",
           "title": "Feature specs",
           "summary": "A skill interviews the user and writes one feature spec with journeys, acceptance, functional and technical requirements; epics get a lighter shape.",
-          "status": "proposed",
+          "status": "done",
           "created": "2026-12-11"
         }
       ]
