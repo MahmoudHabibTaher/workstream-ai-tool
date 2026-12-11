@@ -4,6 +4,7 @@ checking the index against the spec files."""
 from __future__ import annotations
 
 import json
+import re
 import unittest
 
 from tests.helpers import WsTestCase
@@ -47,13 +48,10 @@ class EpicCase(WsTestCase):
 
 
 class NewTests(EpicCase):
-    def test_c1_an_epic_gets_a_spec_with_the_four_sections_and_lists_as_proposed(self) -> None:
+    def test_c1_an_epic_gets_a_spec_and_lists_as_proposed(self) -> None:
         self.new("core", "Core")
         text = (self.epics_dir / "core" / "EPIC.md").read_text()
-        for heading in ("## Description", "## Requirements", "## Acceptance criteria",
-                        "## Rules"):
-            self.assertIn(f"\n{heading}\n", text)
-        for item in ("### R1", "### AC1", "### RULE1"):
+        for item in ("### AC1", "### RULE1"):
             self.assertIn(item, text)
         self.assertIn("# Core\n", text)
         self.assertNotIn("{{TITLE}}", text)
@@ -67,9 +65,6 @@ class NewTests(EpicCase):
         self.new("core", "Core")
         self.new("core/login", "Login")
         text = (self.epics_dir / "core" / "login.md").read_text()
-        for heading in ("## Description", "## Requirements", "## Acceptance criteria",
-                        "## Rules"):
-            self.assertIn(f"\n{heading}\n", text)
         self.assertIn("Feature `core/login` of epic `core`", text)
         self.assertEqual(self.index()["epics"][0]["features"][0]["id"], "login")
         out = self.ok("epic", "show", "core")
@@ -416,6 +411,118 @@ class ValidateTests(EpicCase):
         self.assertIn("epics/epics.json: not valid JSON", self.fails("validate"))
         self.index_path.write_text('{"epics": [{"title": "x"}]}')
         self.assertIn("epic row 1 has no id", self.fails("validate"))
+
+
+FEATURE_FILLED = """# Login
+
+## Description
+
+Signing in.
+
+## User journeys
+
+### J1: a user signs in
+
+1. Open the app.
+2. Type the password.
+
+## Acceptance criteria
+
+### AC1: a right password opens the app
+
+## Functional requirements
+
+### R1: a password signs you in
+
+## Technical requirements
+
+### TR1: passwords are hashed
+
+## Rules
+
+### RULE1: never log a password
+"""
+
+
+def h2s(text: str) -> list[str]:
+    return re.findall(r"(?m)^## (.+)$", text)
+
+
+class ShapeTests(EpicCase):
+    """FS-01: per-kind spec shapes, the legacy shape, and TR and J ids."""
+
+    def test_fs01_c1_an_epic_scaffolds_without_requirements_or_journeys(self) -> None:
+        self.ok("epic", "new", "core", "--title", "Core", "--summary", "s")
+        text = (self.epics_dir / "core" / "EPIC.md").read_text()
+        self.assertEqual(h2s(text), ["Description", "Acceptance criteria", "Rules"])
+        self.assertEqual(list(epics.EPIC_SECTIONS), h2s(text))
+        self.assertNotIn("Requirements", text)
+        self.assertNotIn("requirements", text)
+        self.assertNotIn("journeys", text)
+
+    def test_fs01_c2_a_feature_scaffolds_the_six_sections(self) -> None:
+        self.ok("epic", "new", "core", "--title", "Core", "--summary", "s")
+        self.ok("epic", "new", "core/login", "--title", "Login", "--summary", "s")
+        text = (self.epics_dir / "core" / "login.md").read_text()
+        self.assertEqual(h2s(text), ["Description", "User journeys", "Acceptance criteria",
+                                     "Functional requirements", "Technical requirements",
+                                     "Rules"])
+        self.assertEqual(list(epics.FEATURE_SECTIONS), h2s(text))
+        for item in ("### J1", "### AC1", "### R1", "### TR1", "### RULE1"):
+            self.assertIn(item, text)
+        self.ok("validate")
+
+    def planned_login(self, text: str) -> None:
+        self.new("core")
+        self.new("core/login")
+        (self.epics_dir / "core" / "EPIC.md").write_text(FILLED)
+        (self.epics_dir / "core" / "login.md").write_text(text)
+        self.ok("epic", "status", "core/login", "planned")
+
+    def test_fs01_c3_a_planned_legacy_feature_spec_passes(self) -> None:
+        self.planned_login(FILLED)
+        self.assertEqual(h2s(FILLED), list(epics.LEGACY_SECTIONS))
+        self.ok("validate")
+
+    def test_fs01_c3_a_planned_new_shape_feature_spec_passes(self) -> None:
+        self.planned_login(FEATURE_FILLED)
+        self.ok("validate")
+
+    def test_fs01_c4_a_feature_without_technical_requirements_fails_naming_it(self) -> None:
+        self.planned_login(FEATURE_FILLED)
+        path = self.epics_dir / "core" / "login.md"
+        path.write_text(FEATURE_FILLED.replace(
+            "## Technical requirements\n\n### TR1: passwords are hashed\n\n", ""))
+        out = self.fails("validate")
+        self.assertIn("epics/core/login.md: no `## Technical requirements` section", out)
+        self.assertNotIn("no `## Requirements` section", out)
+
+    def test_fs01_an_epic_in_neither_shape_fails_naming_its_own_shape(self) -> None:
+        self.new("core")
+        (self.epics_dir / "core" / "EPIC.md").write_text(FILLED.replace("## Rules", "## Notes"))
+        out = self.fails("validate")
+        self.assertIn("epics/core/EPIC.md: no `## Rules` section", out)
+        self.assertNotIn("User journeys", out)
+
+    def test_fs01_c5_two_tr1_headings_fail_naming_tr1(self) -> None:
+        self.planned_login(FEATURE_FILLED.replace("## Rules", "### TR1: again\n\n## Rules"))
+        out = self.fails("validate")
+        self.assertIn("epics/core/login.md: TR1 is used by more than one heading", out)
+
+    def test_fs01_c5_two_j1_headings_fail_but_j1_and_j10_pass(self) -> None:
+        self.planned_login(FEATURE_FILLED.replace("## Acceptance", "### J1: again\n\n"
+                                                  "## Acceptance"))
+        self.assertIn("epics/core/login.md: J1 is used by more than one heading",
+                      self.fails("validate"))
+        (self.epics_dir / "core" / "login.md").write_text(FEATURE_FILLED.replace(
+            "## Acceptance", "### J10: tenth\n\n1. Step.\n\n## Acceptance"))
+        self.ok("validate")
+
+    def test_fs01_spec_id_re_reads_tr_and_j(self) -> None:
+        for title, want in (("TR1: x", "TR1"), ("J10: x", "J10"), ("R2: x", "R2"),
+                            ("RULE3: x", "RULE3"), ("AC4: x", "AC4")):
+            with self.subTest(title=title):
+                self.assertEqual(epics.SPEC_ID_RE.match(title)[1], want)
 
 
 class NoEpicsTests(WsTestCase):
