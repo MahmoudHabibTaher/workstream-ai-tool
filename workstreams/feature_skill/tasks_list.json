@@ -221,14 +221,14 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "blocked",
       "startedAt": "2026-12-11T11:36:47Z",
       "baseCommit": "702e2cb217b8f6760c1b280fa370e64a71a491f5",
       "claimedBy": "claude-main",
       "completedAt": null,
       "commit": null,
       "verification": null,
-      "blockedReason": null
+      "blockedReason": "the work is done and `ws verify` passed, but `ws evidence check` fails \"the diff stays within the task's files: docs/rule-map.md\". Narrowing ws-epic breaks a verbatim quote `tests/test_rule_map.py` checks, so `make test` needs the one-row rule-map change in P1. The coordinator can add `docs/rule-map.md` to FS-02's files with `ws update FS-02 --files docs/rule-map.md`, or settle P1 otherwise.; evidence on task/fs-02"
     },
     {
       "id": "FS-04",
