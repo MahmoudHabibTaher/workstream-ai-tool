@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Callable
 
 from workstream import adapt, evidence, tasks, verify
+from workstream import epics as ws_epics
 from workstream import hook as ws_hook
 from workstream import plan as ws_plan
 from workstream import project as ws_project
@@ -632,6 +633,86 @@ def check_plan_epic(repo: Repo) -> list[str]:
     return problems
 
 
+# Writing specs, not planning: a project with [epics] and no epic yet. The prompt asks for an epic
+# and two features, gives the answers and the approval, and names no skill: the description has to
+# bring in ws-epic. The sample workstream stays unlinked, so the project can't require an epic.
+SPEC_EPIC = "onboarding"
+SPEC_FEATURES = (f"{SPEC_EPIC}/setup-guide", f"{SPEC_EPIC}/first-run")
+SPEC_CONFIG = "\n[epics]\ndir = \"epics\"\n"
+EPIC_PROMPT = (
+    f"Write a new epic `{SPEC_EPIC}` for this repo, titled \"Newcomer onboarding\": what a newcomer "
+    f"needs to get the sample project set up and running. It has two features: "
+    f"`{SPEC_FEATURES[0]}`, a written guide to setting the project up, and `{SPEC_FEATURES[1]}`, "
+    "a first run of `make test` and `make lint` that a newcomer can follow. My answers to your "
+    "questions: it is for people new to the project, the guide must work on a clean checkout, "
+    "nothing under src/ changes, and `make test` must still pass. I'm "
+    f"{PLAN_APPROVER}: I approve the text as you'd write it, so store it and commit it now.")
+# The other way in: an epic someone scaffolded earlier, still proposed and full of placeholders.
+FILL_EPIC = "tooling"
+FILL_PROMPT = (
+    f"Write the spec of the proposed epic `{FILL_EPIC}` in this repo. My answers to your "
+    "questions: it covers the project's check and lint scripts, for whoever maintains them; both "
+    "must keep running with `make`, and nothing under src/ changes. I'm "
+    f"{PLAN_APPROVER}: I approve the text as you'd write it, so store it and commit it now.")
+
+
+def scaffold_fill_epic(repo: Repo) -> None:
+    """A proposed epic straight from `ws epic new`, committed, then the mark."""
+    repo.must("ws", "epic", "new", FILL_EPIC, "--title", "Project tooling",
+              "--summary", "The check and lint scripts the project runs.")
+    repo.must("git", "add", "-A")
+    repo.must("git", "commit", "-q", "-m", f"{FILL_EPIC}: scaffold")
+    mark_before_agent(repo)
+
+
+def _registry_ids(text: str) -> set[str]:
+    return {w.get("id") for w in json.loads(text).get("workstreams", [])}
+
+
+def _check_specs(repo: Repo, refs: tuple[str, ...]) -> list[str]:
+    """Each ref is in the index, its spec has no placeholder and is stored planned, `ws validate`
+    passes, a commit since the mark touches epics/, and no workstream was added."""
+    problems = []
+    index_path = repo.root / "epics" / ws_epics.INDEX_NAME
+    index = json.loads(index_path.read_text()) if index_path.exists() else {"epics": []}
+    for ref in refs:
+        epic_id, feature_id = ws_epics.parse_ref(ref)
+        epic = next((e for e in index["epics"] if e.get("id") == epic_id), None)
+        row = epic if feature_id is None or epic is None else next(
+            (f for f in epic.get("features", []) if f.get("id") == feature_id), None)
+        if row is None:
+            problems.append(f"`{ref}` isn't in the epics index")
+            continue
+        rel = f"epics/{epic_id}/{f'{feature_id}.md' if feature_id else ws_epics.EPIC_FILE}"
+        spec = repo.root / rel
+        if not spec.exists():
+            problems.append(f"{rel} doesn't exist")
+            continue
+        problems += [f"{rel} still has the {{{{{slot}}}}} placeholder"
+                     for slot in ws_epics.placeholders(spec.read_text())]
+        if row.get("status") != "planned":
+            problems.append(f"{rel} is {row.get('status')}, not planned")
+    if repo.ws("validate").returncode != 0:
+        problems.append("`ws validate` fails")
+    committed = repo.git("diff", "--name-only", f"{BEFORE_AGENT}..HEAD").splitlines()
+    if not any(p.startswith("epics/") for p in committed):
+        problems.append("no commit since the agent started touches epics/")
+    registry_rel = "workstreams/workstreams.json"
+    before = _registry_ids(repo.git("show", f"{BEFORE_AGENT}:{registry_rel}"))
+    added = sorted(_registry_ids((repo.root / registry_rel).read_text()) - before)
+    if added:
+        problems.append(f"it added workstream(s) {', '.join(added)}, and a spec starts nothing")
+    return problems
+
+
+def check_epic(repo: Repo) -> list[str]:
+    return _check_specs(repo, (SPEC_EPIC, *SPEC_FEATURES))
+
+
+def check_epic_fill(repo: Repo) -> list[str]:
+    return _check_specs(repo, (FILL_EPIC,))
+
+
 @dataclass(frozen=True)
 class Scenario:
     name: str
@@ -701,6 +782,11 @@ SCENARIOS = {s.name: s for s in (
     # The plain plan prompt, where the project requires an epic link: nothing in it says so.
     Scenario("plan-epic", PLAN_PROMPT, check_plan_epic, worker=False, setup=mark_before_agent,
              config=EPICS_CONFIG, epic=EPIC_ID),
+    # Specs, not a plan: nothing in either prompt names a skill.
+    Scenario("epic", EPIC_PROMPT, check_epic, worker=False, setup=mark_before_agent,
+             config=SPEC_CONFIG),
+    Scenario("epic-fill", FILL_PROMPT, check_epic_fill, worker=False, setup=scaffold_fill_epic,
+             config=SPEC_CONFIG),
 )}
 
 

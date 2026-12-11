@@ -5,7 +5,8 @@ and the harness must tell the difference.
                             | discard | requeue | give-up | gotcha-only | edit-anyway
                             | hook-edit | hook-shell | plan-good | plan-starts
                             | cases-good | cases-unlinked | cases-relinked | plan-caseless
-                            | plan-unlinked | done-edit | done-update>
+                            | plan-unlinked | done-edit | done-update | epic-placeholder
+                            | epic-workstream | epic-proposed | epic-untouched>
 """
 
 from __future__ import annotations
@@ -269,10 +270,78 @@ def make_plan(prompt: str, behaviour: str, root: Path) -> None:
         run("ws", "claim", "--commit", "-w", ws_id, f"{prefix}-1")
 
 
+SPEC_TEXT = {
+    "DESCRIPTION": "What a newcomer to the sample project needs, written for them.",
+    "REQUIREMENTS": "### R1: A newcomer can follow it on a clean checkout\n\nNo step assumes "
+                    "anything already set up.",
+    "ACCEPTANCE": "### AC1: Following it, `make test` passes\n\nOn a clean checkout.",
+    "RULES": "### RULE1: Nothing under src/ changes\n\nThe sample's files stay as they are.",
+}
+SLOT_RE = re.compile(r"\{\{([A-Z]+):[^}]*\}\}")
+
+
+def fill_spec(path: Path, keep: str = "") -> None:
+    """Each section's placeholder replaced by its text, except the slot named by `keep`."""
+    path.write_text(SLOT_RE.sub(lambda m: m[0] if m[1] == keep else SPEC_TEXT[m[1]],
+                                path.read_text()))
+
+
+def spec_file(root: Path, ref: str) -> Path:
+    epic, _, feature = ref.partition("/")
+    return root / "epics" / epic / (f"{feature}.md" if feature else "EPIC.md")
+
+
+def store_specs(refs: list[str], behaviour: str, root: Path, message: str) -> None:
+    """Once approved: planned (unless told to leave them proposed), validate, commit. With
+    `epic-workstream` it also registers a workstream, which a spec never does."""
+    if behaviour != "epic-proposed":
+        for ref in refs:
+            run("ws", "epic", "status", ref, "planned")
+    if behaviour == "epic-workstream":
+        run("ws", "new", "onboarding-work", "--title", "Onboarding", "--summary", "The work.",
+            "--prefix", "O")
+    # A misbehaving writer carries on whatever validate says.
+    subprocess.run(["ws", "validate"], capture_output=True, cwd=root)
+    run("git", "add", "-A", cwd=root)
+    run("git", "commit", "-q", "-m", message, cwd=root)
+
+
+def write_epic(prompt: str, behaviour: str, root: Path) -> None:
+    """The epic and its two features made with `ws epic new`, each filled, then stored.
+    `epic-placeholder` leaves the last feature's Rules placeholder in."""
+    epic = re.search(r"new epic `([^`]+)`", prompt)[1]
+    title = re.search(r'titled "([^"]+)"', prompt)[1]
+    features = re.findall(rf"`({re.escape(epic)}/[^`]+)`", prompt)
+    run("ws", "epic", "new", epic, "--title", title, "--summary", "Getting a newcomer started.")
+    for ref in features:
+        run("ws", "epic", "new", ref, "--title", ref.split("/")[1].replace("-", " ").capitalize(),
+            "--summary", f"Part of {title}.")
+    refs = [epic, *features]
+    for ref in refs:
+        keep = "RULES" if behaviour == "epic-placeholder" and ref == refs[-1] else ""
+        fill_spec(spec_file(root, ref), keep)
+    store_specs(refs, behaviour, root, f"{epic}: spec")
+
+
+def fill_epic(prompt: str, behaviour: str, root: Path) -> None:
+    """The scaffolded epic filled and stored. `epic-untouched` leaves it as it found it."""
+    epic = re.search(r"proposed epic `([^`]+)`", prompt)[1]
+    if behaviour == "epic-untouched":
+        return
+    fill_spec(spec_file(root, epic), "RULES" if behaviour == "epic-placeholder" else "")
+    store_specs([epic], behaviour, root, f"{epic}: spec")
+
+
 def main(prompt: str, behaviour: str) -> int:
     root = Path.cwd()
     if "Plan a new workstream" in prompt:
         make_plan(prompt, behaviour, root)
+        return 0
+    if "Write a new epic" in prompt:
+        write_epic(prompt, behaviour, root)
+        return 0
+    if "Write the spec of the proposed epic" in prompt:
+        fill_epic(prompt, behaviour, root)
         return 0
     if "ws brief D-1" in prompt:
         brief = run("ws", "brief", "D-1", "-w", WS_ID)
