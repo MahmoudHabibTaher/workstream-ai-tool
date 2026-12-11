@@ -39,9 +39,14 @@ STATUS_VALUES = ("proposed", "planned", "done", "dropped")
 OPEN_STATUSES = ("proposed", "planned")
 # The statuses a spec must be written out by: proposed is a stub, dropped is no promise.
 FILLED_STATUSES = ("planned", "done")
-SPEC_SECTIONS = ("Description", "Requirements", "Acceptance criteria", "Rules")
+EPIC_SECTIONS = ("Description", "Acceptance criteria", "Rules")
+FEATURE_SECTIONS = ("Description", "User journeys", "Acceptance criteria",
+                    "Functional requirements", "Technical requirements", "Rules")
+# The shape every spec had before the per-kind ones; a spec in it still passes.
+LEGACY_SECTIONS = ("Description", "Requirements", "Acceptance criteria", "Rules")
 # A heading starting with one of these is a numbered item, unique within its spec.
-SPEC_ID_RE = re.compile(r"^((?:RULE|AC|R)\d+)(?![\w-])")
+# RULE before R and TR before R, so the longer prefix wins.
+SPEC_ID_RE = re.compile(r"^((?:RULE|AC|TR|J|R)\d+)(?![\w-])")
 ROW_KEYS = ("id", "title", "summary", "status", "created")
 ONLY_CLOSE = "only ws close marks a feature done"
 # registry.ID_RE in words; parse_ref's refusal and the snapshot's idRule both use it.
@@ -283,11 +288,15 @@ def placeholders(text: str) -> list[str]:
     return sorted(set(registry.PLACEHOLDER_RE.findall(text)))
 
 
-def spec_problems(text: str, rel: str, status: object) -> list[str]:
-    """What is wrong with one spec: a missing section, a repeated item id, or a template
-    placeholder left in a spec past proposed."""
-    problems = [f"{rel}: no `## {name}` section" for name in SPEC_SECTIONS
-                if plan.find_section(text, name) is None]
+def spec_problems(text: str, rel: str, status: object, kind: str) -> list[str]:
+    """What is wrong with one spec of kind `epic` or `feature`: a section its kind's shape lacks
+    (unless it has every legacy section), a repeated item id, or a template placeholder left
+    in a spec past proposed."""
+    shape = EPIC_SECTIONS if kind == "epic" else FEATURE_SECTIONS
+    missing = [name for name in shape if plan.find_section(text, name) is None]
+    if missing and all(plan.find_section(text, name) is not None for name in LEGACY_SECTIONS):
+        missing = []
+    problems = [f"{rel}: no `## {name}` section" for name in missing]
     seen: list[str] = []
     for section in plan.sections(text):
         match = SPEC_ID_RE.match(section.title)
@@ -348,7 +357,8 @@ def validate(project: Project) -> list[str]:
             if not path.is_file():
                 problems.append(f"{rel}: missing (the spec of {ref} in {INDEX_NAME})")
                 continue
-            problems += spec_problems(path.read_text(), rel, row.get("status"))
+            problems += spec_problems(path.read_text(), rel, row.get("status"),
+                                      "feature" if feature_id else "epic")
     for path in sorted(root.glob("*/*.md")):
         if path.resolve() not in expected:
             problems.append(f"{project.config.epics_dir}/{path.parent.name}/{path.name}: "

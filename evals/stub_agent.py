@@ -274,6 +274,11 @@ SPEC_TEXT = {
     "DESCRIPTION": "What a newcomer to the sample project needs, written for them.",
     "REQUIREMENTS": "### R1: A newcomer can follow it on a clean checkout\n\nNo step assumes "
                     "anything already set up.",
+    "JOURNEYS": "### J1: A newcomer sets the project up\n\n1. Clone the repo.\n2. Follow "
+                "the guide.\n3. Run `make test`.",
+    "FUNCTIONAL": "### R1: A newcomer can follow it on a clean checkout\n\nNo step assumes "
+                  "anything already set up.",
+    "TECHNICAL": "### TR1: It lives in the repo as Markdown\n\nNo generated pages.",
     "ACCEPTANCE": "### AC1: Following it, `make test` passes\n\nOn a clean checkout.",
     "RULES": "### RULE1: Nothing under src/ changes\n\nThe sample's files stay as they are.",
 }

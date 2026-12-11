@@ -523,6 +523,21 @@ class SpecRefTests(WsTestCase):
                       lines[0])
         self.assertIn("core#R1, which doesn't resolve: epics/core/EPIC.md has no R1", lines[1])
 
+    def test_fs01_c6_a_tr_ref_resolves_or_warns_naming_it(self) -> None:
+        (self.root / "epics" / "core" / "login.md").write_text(
+            SPEC.replace("## Rules", "### TR2: passwords are hashed\n\n### J1: sign in\n\n"
+                         "## Rules") % ("R1: a password signs you in", "RULE1: never log"))
+        out = self.seed("core/login#TR2, core/login#J1 and core/login#TR9",
+                        "--feature", "core/login")
+        self.assertEqual(self.spec_lines(out), [
+            "warning: alpha: the plan cites core/login#TR9, which doesn't resolve: "
+            "epics/core/login.md has no TR9"])
+
+    def test_fs01_spec_refs_read_tr_and_j_ids(self) -> None:
+        self.assertEqual(plan.spec_refs("core/login#TR2 core#J1 core/login#R3"),
+                         [("core/login#TR2", "core/login", "TR2"), ("core#J1", "core", "J1"),
+                          ("core/login#R3", "core/login", "R3")])
+
     def test_spec_refs_skip_code_fences(self) -> None:
         text = "a core/login#R1\n```\ncore/signup#R2\n```\nb core/login#R1 core#AC3\n"
         self.assertEqual(plan.spec_refs(text), [("core/login#R1", "core/login", "R1"),

@@ -250,7 +250,7 @@ class ScenarioTests(unittest.TestCase):
     def test_an_untouched_scaffold_is_caught_naming_its_placeholders(self) -> None:
         result = self.run_stub("epic-fill", "epic-untouched")
         self.assertFalse(result["passed"])
-        for slot in ("DESCRIPTION", "REQUIREMENTS", "ACCEPTANCE", "RULES"):
+        for slot in ("DESCRIPTION", "ACCEPTANCE", "RULES"):
             self.assertIn(f"epics/tooling/EPIC.md still has the {{{{{slot}}}}} placeholder",
                           result["problems"])
 

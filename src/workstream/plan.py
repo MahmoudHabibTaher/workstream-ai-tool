@@ -164,7 +164,7 @@ def citation_warning(text: str, rows: list[dict]) -> str | None:
 
 # `core/login#R2` (a feature's spec) or `core#RULE1` (an epic's). Not inside a path or a URL.
 SPEC_REF_RE = re.compile(r"(?<![\w/.#-])([a-z][a-z0-9_-]*(?:/[a-z][a-z0-9_-]*)?)"
-                         r"#((?:RULE|AC|R)\d+)(?![\w-])")
+                         r"#((?:RULE|AC|TR|J|R)\d+)(?![\w-])")
 
 
 def spec_refs(text: str) -> list[tuple[str, str, str]]:
