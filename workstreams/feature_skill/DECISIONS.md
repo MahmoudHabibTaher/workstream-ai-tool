@@ -54,3 +54,7 @@ Like ws-epic, the shared text says "one question at a time" and each adapter's `
 ## D010 (2026-12-11, FS-03): Add a rule-map row for ws-epic handing a feature spec to ws-feature
 
 ws-epic's current text has this hand-off ("A feature spec, new or to fill, goes to the ws-feature skill."). Re-quoting ws-epic for epics only seemed incomplete without it. Rejected: listing only the four rows that were already there. **Closed.**
+
+## D011 (2026-12-11, coordinator): FS-06 fixes the feature-fill eval prompt, so evals/harness.py joins its files
+
+FILL_FEATURE_PROMPT says the feature is accepted when make test and make lint both pass on a clean checkout and that nothing under src/ changes, but the sample's src/legacy.txt TODO deliberately fails make lint; the agent rightly refuses to store a spec it can't meet (3 of 4 runs failed). The user approved fixing the prompt in FS-06. Rejected: changing the sample's lint debt, which other scenarios rely on, and a separate task. **Closed.**
