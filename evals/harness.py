@@ -683,9 +683,10 @@ FILL_FEATURE = f"{SPEC_EPIC}/first-run"
 FILL_FEATURE_PROMPT = (
     f"Write the spec of the proposed feature `{FILL_FEATURE}` in this repo. My answers to your "
     "questions: the summary is a first run of `make test` and `make lint` a newcomer can follow; "
-    "the happy journey is a newcomer runs `make test`, then `make lint`, and both pass; it is "
-    "accepted when both pass on a clean checkout; functionally, each command is shown with what "
-    "it prints; technically, it lives in the repo as Markdown; nothing under src/ changes. I'm "
+    "the happy journey is a newcomer runs `make test`, which passes, then `make lint`, which "
+    "reports only the known TODO in src/legacy.txt; it is accepted when a newcomer sees exactly "
+    "that on a clean checkout; functionally, each command is shown with what it prints; "
+    "technically, it lives in the repo as Markdown; nothing under src/ changes. I'm "
     f"{PLAN_APPROVER}: I approve the text as you'd write it, so store it and commit it now.")
 SPEC_EPIC_TEXT = {
     "DESCRIPTION": "What a newcomer needs to get the sample project set up and running.",
