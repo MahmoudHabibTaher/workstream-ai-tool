@@ -906,13 +906,13 @@
       "id": "epic_skill",
       "title": "Epic skill",
       "summary": "A ws-epic skill that interviews the user and writes or fills epic and feature specs, stored planned once approved; never plans work.",
-      "status": "active",
+      "status": "done",
       "taskPrefix": "ES",
       "path": "workstreams/epic_skill",
       "tier": "standard",
       "created": "2026-12-10",
       "startedAt": "2026-12-11",
-      "completedAt": null,
+      "completedAt": "2026-12-11",
       "baseCommit": "43bf845",
       "dependsOn": [],
       "epics": [
@@ -929,7 +929,17 @@
         "done": 5,
         "deferred": 0
       },
-      "notes": ""
+      "notes": "",
+      "closed": {
+        "commit": "27b5197ef62d1e3be647aa49067860427f00b119",
+        "pruned": false,
+        "features": {
+          "done": [
+            "core/spec-writing"
+          ],
+          "leftOpen": []
+        }
+      }
     }
   ]
 }
