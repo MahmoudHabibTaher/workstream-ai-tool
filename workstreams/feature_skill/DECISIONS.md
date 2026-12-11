@@ -38,3 +38,7 @@ Per R5 the epic summary names the features it is made of, so `EPIC_PROMPT` says 
 ## D006 (2026-12-11, FS-04): The feature shape check is the harness's own, plus spec_problems' other lines
 
 `_check_feature` names each `FEATURE_SECTIONS` heading the spec lacks (`<rel> has no `## User journeys` section`), since `spec_problems` passes a legacy spec; it adds `spec_problems(..., "feature")` lines other than section ones (repeated ids). C6's test asserts the workstream line is present and no placeholder, section or planned line is, rather than the exact list, because `ws validate` also fails once the stub registers a bare workstream. Rejected: calling `spec_problems` alone, which would let C4 pass. **Closed.**
+
+## D007 (2026-12-11, coordinator): FS-02 changes the rule-map row about creating a spec, so docs/rule-map.md joins its files
+
+Narrowing ws-epic to epics changes its step 2, and tests/test_rule_map.py checks that docs/rule-map.md quotes that step word for word, so make test cannot pass without changing that row. The user approved adding the file to FS-02 (FS-02 P1). FS-03 still adds the ws-feature rows and changes the ws-plan pointer. Rejected: keeping 'and its features' in ws-epic's text so the old quote still matches, which contradicts D003. **Closed.**
