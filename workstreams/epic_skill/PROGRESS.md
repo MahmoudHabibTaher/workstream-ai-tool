@@ -6,6 +6,10 @@ Created 2026-12-10 from `main` at `43bf845`.
 
 ---
 
+## 2026-12-11: ES-04: Install ws-epic in this repo
+
+Merged as `723ee21358`. Verified: test pass, audit pass. [Evidence](evidence/ES-04.md).
+
 ## 2026-12-11: ES-02: ws-plan pointer, rule map and README
 
 Merged as `20c24d823a`. Verified: test pass, audit pass. [Evidence](evidence/ES-02.md).
