@@ -18,3 +18,11 @@ D007: The workstream links a new feature core/feature-specs, created as a propos
 D008: Copilot evals are out of scope; they need the owner's OK on spend.
 
 Approved by user on 2026-12-11. **Closed.**
+
+## D002 (2026-12-11, FS-01): A spec in neither shape is named against its kind's new shape, not the legacy one
+
+`spec_problems` passes the section check when the spec has every section of its kind's shape or every legacy section; otherwise it lists only what the kind's shape lacks (per T1). So a legacy feature spec missing `## Rules` gets four lines (User journeys, Functional and Technical requirements, Rules), which steers it toward the new shape. Rejected: naming whichever shape is closer, which is a judgement the check shouldn't make (RULE3). **Closed.**
+
+## D003 (2026-12-11, FS-01): The eval stub keeps its `REQUIREMENTS` text alongside the three new slots
+
+`SPEC_TEXT` gains `JOURNEYS`, `FUNCTIONAL` and `TECHNICAL`, and keeps `REQUIREMENTS` so a legacy-shaped template still fills. `tests/test_evals.py`'s untouched-scaffold test now lists the epic's three slots (`DESCRIPTION`, `ACCEPTANCE`, `RULES`), since EPIC.md has no `REQUIREMENTS` slot any more. Rejected: dropping `REQUIREMENTS`, which no template uses now but costs nothing to keep. **Closed.**

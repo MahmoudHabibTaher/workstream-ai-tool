@@ -91,13 +91,70 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-11T11:16:38Z",
       "baseCommit": "f2c284936288aab7cddea0e688ba655c381d86a7",
       "claimedBy": "claude-main",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-11T11:36:39Z",
+      "commit": "d0570812bff22286f6efefb67b682d737364e389",
+      "verification": {
+        "tree": "f90bc8e1022eb784cfbf579bfa70c6009c2aba71",
+        "at": "2026-12-11T11:34:42Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_epics.ShapeTests.test_fs01_c1_an_epic_scaffolds_without_requirements_or_journeys"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_epics.ShapeTests.test_fs01_c2_a_feature_scaffolds_the_six_sections"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_epics.ShapeTests.test_fs01_c3_a_planned_legacy_feature_spec_passes",
+              "tests.test_epics.ShapeTests.test_fs01_c3_a_planned_new_shape_feature_spec_passes"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_epics.ShapeTests.test_fs01_c4_a_feature_without_technical_requirements_fails_naming_it"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_epics.ShapeTests.test_fs01_c5_two_tr1_headings_fail_naming_tr1",
+              "tests.test_epics.ShapeTests.test_fs01_c5_two_j1_headings_fail_but_j1_and_j10_pass"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C6",
+            "tests": [
+              "tests.test_plan_tools.SpecRefTests.test_fs01_c6_a_tr_ref_resolves_or_warns_naming_it"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
