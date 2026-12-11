@@ -37,3 +37,7 @@ D-SKILL's example ended "Never plans or starts work." With it, always-on on both
 ## D006 (2026-12-11, ES-01): "never ws new" is written in plain text, not in backticks
 
 `test_every_command_they_mention_parses` parses every backticked `ws ...` in a skill, and a bare `ws new` fails to parse because it needs id, --title and --summary. Rejected: adding `new` to that test's prose-reference allowlist, which would weaken the check for every skill. **Closed.**
+
+## D007 (2026-12-11, ES-02): The "never plans" row quotes "Never run ws new or create a workstream"
+
+ws-epic's description says "Never plans work." but the rule map quotes skill text, and the body line is the rule a reader acts on, and it is the one ES-01's test also pins. Rejected: quoting the frontmatter description, which a later budget trim could reword. **Closed.**
