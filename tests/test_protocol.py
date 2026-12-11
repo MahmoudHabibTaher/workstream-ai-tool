@@ -8,7 +8,7 @@ import unittest
 from unittest import mock
 
 from tests.helpers import WsTestCase, evidence_text, task
-from workstream import audit, gitutil, protocol, tasks
+from workstream import adapt, audit, gitutil, protocol, tasks
 from workstream.cli import build_parser
 from workstream.errors import WsError
 
@@ -76,9 +76,10 @@ class ProtocolTests(unittest.TestCase):
         with self.assertRaisesRegex(WsError, "there is: worker"):
             protocol.section("nope")
 
-    def test_the_five_skills_exist_with_names_matching_their_folders(self) -> None:
+    def test_the_six_skills_exist_with_names_matching_their_folders(self) -> None:
         self.assertEqual(protocol.skill_names(),
-                         ["ws-coordinate", "ws-epic", "ws-plan", "ws-review", "ws-run"])
+                         ["ws-coordinate", "ws-epic", "ws-feature", "ws-plan", "ws-review",
+                          "ws-run"])
         for name in protocol.skill_names():
             self.assertIn(f"name: {name}\n", protocol.skill_text(name))
             self.assertTrue(protocol.description(protocol.skill_text(name)))
@@ -155,7 +156,7 @@ class AuditTests(unittest.TestCase):
         self.assertEqual([r for r in audit.role_rows(self.measured) if not r["ok"]], [])
 
     def test_the_plans_targets_are_what_is_enforced(self) -> None:
-        self.assertEqual(audit.BUDGETS[audit.ALWAYS_ON], 175)
+        self.assertEqual(audit.BUDGETS[audit.ALWAYS_ON], 250)
         self.assertEqual(audit.BUDGETS[audit.WORKER], 2500)
         self.assertEqual(audit.BRIEF_BUDGET, 4500)
         self.assertEqual(audit.BUDGETS[audit.COORDINATOR], 3000)
@@ -163,18 +164,56 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(audit.BUDGETS[audit.PLANNER], 3000)
         self.assertEqual(audit.BUDGETS[audit.SPEC_WRITER], 1500)
         self.assertEqual(audit.SKILLS_BY_ROLE[audit.SPEC_WRITER], ("ws-epic",))
+        self.assertEqual(audit.BUDGETS[audit.FEATURE_WRITER], 1500)
+        self.assertEqual(audit.SKILLS_BY_ROLE[audit.FEATURE_WRITER], ("ws-feature",))
 
-    def test_the_epic_skill_says_how_specs_are_written_and_stored(self) -> None:
-        text = protocol.skill_text("ws-epic")
-        for phrase in ("ws epic new <epic>", "ws epic new <epic>/<feature>", "### R1:",
-                       "### AC1:", "### RULE1:", "ws epic status <ref> planned", "ws validate",
-                       "Never run ws new","never edit `epics.json` by hand",
-                       "Only after the user approves"):
-            self.assertIn(phrase, text)
-        self.assertEqual(protocol.referenced_sections(text), [])
+    def assert_spec_skill(self, name: str, phrases: tuple[str, ...]) -> str:
+        """The phrases are there, it names no protocol section, and its description is short and
+        never says workstream. Returns the description."""
+        text = protocol.skill_text(name)
+        for phrase in phrases:
+            self.assertIn(phrase, text, name)
+        self.assertEqual(protocol.referenced_sections(text), [], name)
         description = protocol.description(text)
-        self.assertLessEqual(audit.tokens(description), 25)
-        self.assertNotIn("workstream", description.lower())
+        self.assertLessEqual(audit.tokens(description), 25, name)
+        self.assertNotIn("workstream", description.lower(), name)
+        return description
+
+    def test_the_epic_skill_writes_epics_only(self) -> None:
+        description = self.assert_spec_skill("ws-epic", (
+            "summary (with the features it is made of), acceptance criteria",
+            "then title", "Ask no requirements and no journeys",
+            "propose them from the answers",
+            "- Description:", "- Acceptance criteria:", "- Rules:",
+            "ws epic new <epic> --title", "### AC1:", "### RULE1:",
+            "ws epic status <ref> planned", "ws validate", "Never run ws new",
+            "never edit `epics.json` by hand", "Only after the user approves",
+            "goes to the ws-feature skill"))
+        text = protocol.skill_text("ws-epic")
+        for phrase in ("ws epic new <epic>/<feature>", "### R1:", "### J1:", "### TR1:"):
+            self.assertNotIn(phrase, text)
+        self.assertNotIn("feature", description.lower())
+
+    def test_the_feature_skill_writes_one_feature_in_the_owners_order(self) -> None:
+        text = protocol.skill_text("ws-feature")
+        self.assert_spec_skill("ws-feature", (
+            "Create or fill one feature", "one question at a time",
+            "in this order: summary, user journeys (at least a happy one), acceptance criteria, "
+            "functional requirements, technical requirements, then title and epic",
+            "propose them from the answers",
+            "scaffold it with `ws epic new <epic> --title", "leave it proposed for the ws-epic skill",
+            "ws epic new <epic>/<feature>", "### J1:", "### AC1:", "### R1:", "### TR1:",
+            "### RULE1:", "ws epic status <ref> planned", "ws validate", "Never run ws new",
+            "never edit `epics.json` by hand", "Only after the user approves"))
+        # The approval comes before the status change, and the status change before validate.
+        self.assertLess(text.index("Only after the user approves"),
+                        text.index("ws epic status <ref> planned"))
+        self.assertLess(text.index("ws epic status <ref> planned"), text.index("ws validate"))
+
+    def test_each_adapter_notes_how_the_feature_skill_asks(self) -> None:
+        for name in ("claude-code", "copilot-cli"):
+            self.assertIn("Ask with the question tool, one at a time.",
+                          adapt.skill_text(adapt.load(name), "ws-feature"), name)
 
     def test_plan_sends_a_spec_to_the_epic_skill_and_keeps_its_description(self) -> None:
         text = protocol.skill_text("ws-plan")
