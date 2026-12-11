@@ -32,12 +32,13 @@ COORDINATOR = "coordinator"
 PER_TASK = "coordinator per task"
 PLANNER = "planner"
 REVIEWER = "reviewer"
-BUDGETS = {ALWAYS_ON: 150, WORKER: 2500, COORDINATOR: 3000, PER_TASK: 400, PLANNER: 3000,
-           REVIEWER: 1500}
+SPEC_WRITER = "spec writer"
+BUDGETS = {ALWAYS_ON: 175, WORKER: 2500, COORDINATOR: 3000, PER_TASK: 400, PLANNER: 3000,
+           REVIEWER: 1500, SPEC_WRITER: 1500}
 # Briefs have their own limit: a task's "Builds on" section grows as its dependencies land.
 BRIEF_BUDGET = 4500
 SKILLS_BY_ROLE = {COORDINATOR: ("ws-run", "ws-coordinate"), PLANNER: ("ws-plan",),
-                  REVIEWER: ("ws-review",)}
+                  REVIEWER: ("ws-review",), SPEC_WRITER: ("ws-epic",)}
 SPAWN_PROMPT = "Run `ws brief {task} -w {ws}` and follow it."
 # What the skill asks a worker to send back.
 SAMPLE_REPORT = "{task}: done, on its branch. Proposed: P1, keep the old format for now."
