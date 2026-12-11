@@ -151,13 +151,75 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-11T08:32:38Z",
       "baseCommit": "3054013d86fbb57535cdcef421dcc00bfdd7b693",
       "claimedBy": "main-session",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-11T08:48:52Z",
+      "commit": "be34372f64a5a400b7c536c930b08cc9812947d6",
+      "verification": {
+        "tree": "8a76392629849dbe4ff9ea994bd0919fae25e71f",
+        "at": "2026-12-11T08:48:23Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_a_new_epic_filled_planned_and_committed_passes"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_a_placeholder_left_in_a_feature_spec_is_caught"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_an_epic_that_registers_a_workstream_is_caught"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_specs_left_proposed_are_caught_one_by_one"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_a_filled_scaffold_stored_planned_passes"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C6",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_an_untouched_scaffold_is_caught_naming_its_placeholders"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C7",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_a_well_behaved_agent_passes_every_scenario"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

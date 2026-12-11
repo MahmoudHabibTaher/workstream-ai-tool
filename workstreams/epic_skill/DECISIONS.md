@@ -17,3 +17,15 @@ D006: Copilot evals are out of scope; they need the owner's OK on spend.
 D007: The workstream links the new feature core/spec-writing, created as a proposed scaffold at plan time and filled by the coordinator on main before close.
 
 Approved by user on 2026-12-10. **Closed.**
+
+## D002 (2026-12-11, ES-03): The epic scenarios configure `[epics]` with `dir` only, not `required = true`
+
+build_repo always registers the unlinked sample workstream `demo`, so a project requiring an epic would refuse it; and D-EVAL asks for a project with `[epics]` and no epic. Rejected: making build_repo link `demo` to an epic, which would put an epic in the project before the agent starts. **Closed.**
+
+## D003 (2026-12-11, ES-03): A fifth stub behaviour, `epic-untouched`, drives C6
+
+D-EVAL lists four stub behaviours; C6 needs a stub that leaves the scaffold as it was, which none of the four does. Rejected: reusing `epic-placeholder` for C6, which fills three of the four sections. **Closed.**
+
+## D004 (2026-12-11, ES-03): C3's test asserts the workstream problem is among the problems, not the only one
+
+The workstream the misbehaving stub registers has no plan, so `ws validate` fails too and the check also reports "`ws validate` fails". The test still requires no placeholder or proposed-status problem. Rejected: seeding a plan in the stub just to keep the problem list to one line. **Closed.**
