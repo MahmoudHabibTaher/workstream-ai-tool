@@ -215,11 +215,17 @@ Rules are restated in my own words. Neither harness's text is copied here.
 | Source | Rule | Now | Where or why |
 |---|---|---|---|
 | new | Choose or create the epic and features before creating the workstream | skill | ws-plan: "choose the epic and features this work serves before creating it" |
-| new | A spec to write or fill goes to the spec skill | skill | ws-plan: "A spec to write or fill goes to the ws-epic skill." |
-| new | The spec skill creates a new epic, or fills a proposed epic spec with placeholders | skill | ws-epic: "Either create a new epic, or fill a proposed epic spec that still has placeholders." |
-| new | The spec skill writes the index only through the CLI | skill | ws-epic: "never edit `epics.json` by hand: only the CLI writes the index" |
-| new | A spec is stored planned only once the user approves its text | skill | ws-epic: "Only after the user approves it, run `ws epic status <ref> planned`" |
-| new | The spec skill never plans or creates a workstream | skill | ws-epic: "Never run ws new or create a workstream" |
+| new | An epic spec goes to the epic skill, a feature spec to the feature skill | skill | ws-plan: "An epic spec to write or fill goes to the ws-epic skill, a feature spec to ws-feature." |
+| new | The epic skill creates a new epic, or fills a proposed epic spec with placeholders | skill | ws-epic: "Either create a new epic, or fill a proposed epic spec that still has placeholders." |
+| new | The epic skill hands a feature spec to the feature skill | skill | ws-epic: "A feature spec, new or to fill, goes to the ws-feature skill." |
+| new | The epic skill writes the index only through the CLI | skill | ws-epic: "never edit `epics.json` by hand: only the CLI writes the index" |
+| new | An epic spec is stored planned only once the user approves its text | skill | ws-epic: "Only after the user approves it, run `ws epic status <ref> planned`" |
+| new | The epic skill never plans or creates a workstream | skill | ws-epic: "Never run ws new or create a workstream" |
+| new | The feature skill creates or fills one feature | skill | ws-feature: "Create or fill one feature: a new one, or a proposed spec that still has placeholders." |
+| new | The feature skill interviews in the owner's order | skill | ws-feature: "in this order: summary, user journeys (at least a happy one), acceptance criteria, functional requirements, technical requirements, then title and epic" |
+| new | The feature skill writes the index only through the CLI | skill | ws-feature: "never edit `epics.json` by hand: only the CLI writes the index" |
+| new | A feature spec is stored planned only once the user approves its text | skill | ws-feature: "Only after the user approves it, run `ws epic status <ref> planned`" |
+| new | The feature skill never plans or creates a workstream | skill | ws-feature: "Never run ws new or create a workstream" |
 | new | Under `[epics] required`, every workstream links an epic | code | registry.link_problems |
 | new | A spec ref in a plan that doesn't resolve, or names an unlinked feature, warns | code | plan.spec_ref_warnings |
 | new | A worker's brief carries its epics' and features' rules | code | brief.render |
