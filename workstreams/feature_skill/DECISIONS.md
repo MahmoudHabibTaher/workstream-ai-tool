@@ -50,3 +50,7 @@ Narrowing ws-epic to epics changes its step 2, and tests/test_rule_map.py checks
 ## D009 (2026-12-11, FS-02): ws-feature's skill text leaves "the question tool" to the adapter notes
 
 Like ws-epic, the shared text says "one question at a time" and each adapter's `[notes] ws-feature` line says "Ask with the question tool, one at a time." Rejected: repeating it in the shared text, which would make the note redundant and its test unable to fail. **Closed.**
+
+## D010 (2026-12-11, FS-03): Add a rule-map row for ws-epic handing a feature spec to ws-feature
+
+ws-epic's current text has this hand-off ("A feature spec, new or to fill, goes to the ws-feature skill."). Re-quoting ws-epic for epics only seemed incomplete without it. Rejected: listing only the four rows that were already there. **Closed.**

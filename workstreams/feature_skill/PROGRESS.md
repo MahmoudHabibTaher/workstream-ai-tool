@@ -6,6 +6,10 @@ Created 2026-12-11 from `main` at `db7d96c`.
 
 ---
 
+## 2026-12-11: FS-03: ws-plan pointer, rule map and README
+
+Merged as `99c887a90d`. Verified: test pass, audit pass. [Evidence](evidence/FS-03.md).
+
 ## 2026-12-11: FS-02: The ws-feature skill, ws-epic narrowed, budget and roles
 
 Merged as `85c4986914`. Verified: test pass, audit pass. [Evidence](evidence/FS-02.md).
