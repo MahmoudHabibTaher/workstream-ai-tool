@@ -273,7 +273,7 @@
         "test",
         "audit"
       ],
-      "branch": "",
+      "branch": "task/es-02",
       "blockedBy": [
         "ES-01"
       ],
@@ -284,10 +284,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-11T09:05:14Z",
+      "baseCommit": "39011f139adabcc4a70391e3f341bac22e9c6c69",
+      "claimedBy": "main-session",
       "completedAt": null,
       "commit": null,
       "verification": null,
