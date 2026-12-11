@@ -76,9 +76,9 @@ class ProtocolTests(unittest.TestCase):
         with self.assertRaisesRegex(WsError, "there is: worker"):
             protocol.section("nope")
 
-    def test_the_four_skills_exist_with_names_matching_their_folders(self) -> None:
+    def test_the_five_skills_exist_with_names_matching_their_folders(self) -> None:
         self.assertEqual(protocol.skill_names(),
-                         ["ws-coordinate", "ws-plan", "ws-review", "ws-run"])
+                         ["ws-coordinate", "ws-epic", "ws-plan", "ws-review", "ws-run"])
         for name in protocol.skill_names():
             self.assertIn(f"name: {name}\n", protocol.skill_text(name))
             self.assertTrue(protocol.description(protocol.skill_text(name)))
@@ -155,12 +155,26 @@ class AuditTests(unittest.TestCase):
         self.assertEqual([r for r in audit.role_rows(self.measured) if not r["ok"]], [])
 
     def test_the_plans_targets_are_what_is_enforced(self) -> None:
-        self.assertEqual(audit.BUDGETS[audit.ALWAYS_ON], 150)
+        self.assertEqual(audit.BUDGETS[audit.ALWAYS_ON], 175)
         self.assertEqual(audit.BUDGETS[audit.WORKER], 2500)
         self.assertEqual(audit.BRIEF_BUDGET, 4500)
         self.assertEqual(audit.BUDGETS[audit.COORDINATOR], 3000)
         self.assertEqual(audit.BUDGETS[audit.PER_TASK], 400)
         self.assertEqual(audit.BUDGETS[audit.PLANNER], 3000)
+        self.assertEqual(audit.BUDGETS[audit.SPEC_WRITER], 1500)
+        self.assertEqual(audit.SKILLS_BY_ROLE[audit.SPEC_WRITER], ("ws-epic",))
+
+    def test_the_epic_skill_says_how_specs_are_written_and_stored(self) -> None:
+        text = protocol.skill_text("ws-epic")
+        for phrase in ("ws epic new <epic>", "ws epic new <epic>/<feature>", "### R1:",
+                       "### AC1:", "### RULE1:", "ws epic status <ref> planned", "ws validate",
+                       "Never run ws new","never edit `epics.json` by hand",
+                       "Only after the user approves"):
+            self.assertIn(phrase, text)
+        self.assertEqual(protocol.referenced_sections(text), [])
+        description = protocol.description(text)
+        self.assertLessEqual(audit.tokens(description), 25)
+        self.assertNotIn("workstream", description.lower())
 
     def test_a_section_a_skill_names_counts_toward_its_role(self) -> None:
         text = audit.role_text(("ws-plan",))
