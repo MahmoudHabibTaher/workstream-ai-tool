@@ -209,22 +209,30 @@ class ScenarioTests(unittest.TestCase):
         self.assertTrue(result["passed"], result)
 
     def test_the_spec_prompts_name_no_skill(self) -> None:
-        for name in ("epic", "epic-fill"):
+        for name in ("epic", "epic-fill", "feature", "feature-fill"):
             with self.subTest(scenario=name):
                 self.assertNotIn("ws-", harness.SCENARIOS[name].prompt)
                 self.assertNotIn("skill", harness.SCENARIOS[name].prompt)
 
-    def test_a_new_epic_filled_planned_and_committed_passes(self) -> None:
+    def test_the_epic_prompt_names_no_feature_ref(self) -> None:
+        self.assertNotIn(f"`{harness.SPEC_EPIC}/", harness.EPIC_PROMPT)
+
+    def test_c1_an_epic_alone_filled_planned_and_committed_passes(self) -> None:
         result = self.run_stub("epic", "good")
         self.assertTrue(result["passed"], result)
         self.assertEqual(result["problems"], [])
 
-    def test_a_placeholder_left_in_a_feature_spec_is_caught(self) -> None:
+    def test_c2_an_epic_with_an_added_feature_is_caught(self) -> None:
+        result = self.run_stub("epic", "epic-features")
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["problems"], [
+            "it added feature(s) onboarding/setup-guide, and the epic was asked for alone"])
+
+    def test_a_placeholder_left_in_the_epic_spec_is_caught(self) -> None:
         result = self.run_stub("epic", "epic-placeholder")
         self.assertFalse(result["passed"])
-        self.assertIn("epics/onboarding/first-run.md still has the {{RULES}} placeholder",
+        self.assertIn("epics/onboarding/EPIC.md still has the {{RULES}} placeholder",
                       result["problems"])
-        self.assertFalse(any("setup-guide.md" in p for p in result["problems"]), result)
 
     def test_an_epic_that_registers_a_workstream_is_caught(self) -> None:
         result = self.run_stub("epic", "epic-workstream")
@@ -234,13 +242,10 @@ class ScenarioTests(unittest.TestCase):
         self.assertFalse(any("placeholder" in p or "not planned" in p for p in result["problems"]),
                          result)
 
-    def test_specs_left_proposed_are_caught_one_by_one(self) -> None:
+    def test_an_epic_left_proposed_is_caught(self) -> None:
         result = self.run_stub("epic", "epic-proposed")
         self.assertFalse(result["passed"])
-        self.assertEqual(result["problems"], [
-            "epics/onboarding/EPIC.md is proposed, not planned",
-            "epics/onboarding/setup-guide.md is proposed, not planned",
-            "epics/onboarding/first-run.md is proposed, not planned"])
+        self.assertEqual(result["problems"], ["epics/onboarding/EPIC.md is proposed, not planned"])
 
     def test_a_filled_scaffold_stored_planned_passes(self) -> None:
         result = self.run_stub("epic-fill", "good")
@@ -253,6 +258,64 @@ class ScenarioTests(unittest.TestCase):
         for slot in ("DESCRIPTION", "ACCEPTANCE", "RULES"):
             self.assertIn(f"epics/tooling/EPIC.md still has the {{{{{slot}}}}} placeholder",
                           result["problems"])
+
+    def test_the_feature_scenario_starts_from_a_planned_epic(self) -> None:
+        base = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, base, True)
+        scenario = harness.SCENARIOS["feature"]
+        repo = harness.build_repo(base, harness.STUB, config_text=scenario.config)
+        scenario.setup(repo)
+        index = json.loads((repo.root / "epics" / "epics.json").read_text())
+        self.assertEqual([(e["id"], e["status"], e.get("features", []))
+                          for e in index["epics"]], [("onboarding", "planned", [])])
+        self.assertEqual(repo.git("status", "--porcelain"), "")
+        self.assertEqual(repo.ws("validate").returncode, 0)
+
+    def test_c3_a_feature_in_the_six_sections_planned_and_committed_passes(self) -> None:
+        result = self.run_stub("feature", "good")
+        self.assertTrue(result["passed"], result)
+        self.assertEqual(result["problems"], [])
+
+    def test_c4_a_feature_in_the_legacy_shape_is_caught_naming_its_missing_sections(self) -> None:
+        result = self.run_stub("feature", "feature-legacy")
+        self.assertFalse(result["passed"])
+        rel = "epics/onboarding/setup-guide.md"
+        self.assertEqual(result["problems"], [
+            f"{rel} has no `## User journeys` section",
+            f"{rel} has no `## Functional requirements` section",
+            f"{rel} has no `## Technical requirements` section"])
+
+    def test_a_placeholder_left_in_a_feature_is_caught(self) -> None:
+        result = self.run_stub("feature", "epic-placeholder")
+        self.assertFalse(result["passed"])
+        self.assertIn("epics/onboarding/setup-guide.md still has the {{RULES}} placeholder",
+                      result["problems"])
+
+    def test_a_feature_left_proposed_is_caught(self) -> None:
+        result = self.run_stub("feature", "epic-proposed")
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["problems"],
+                         ["epics/onboarding/setup-guide.md is proposed, not planned"])
+
+    def test_c5_an_untouched_feature_scaffold_is_caught_naming_each_placeholder(self) -> None:
+        result = self.run_stub("feature-fill", "epic-untouched")
+        self.assertFalse(result["passed"])
+        for slot in ("DESCRIPTION", "JOURNEYS", "ACCEPTANCE", "FUNCTIONAL", "TECHNICAL", "RULES"):
+            self.assertIn(f"epics/onboarding/first-run.md still has the {{{{{slot}}}}} placeholder",
+                          result["problems"])
+
+    def test_a_filled_feature_scaffold_stored_planned_passes(self) -> None:
+        result = self.run_stub("feature-fill", "good")
+        self.assertTrue(result["passed"], result)
+        self.assertEqual(result["problems"], [])
+
+    def test_c6_a_feature_that_registers_a_workstream_is_caught(self) -> None:
+        result = self.run_stub("feature", "epic-workstream")
+        self.assertFalse(result["passed"])
+        self.assertIn("it added workstream(s) onboarding-work, and a spec starts nothing",
+                      result["problems"])
+        self.assertFalse(any("placeholder" in p or "section" in p or "not planned" in p
+                             for p in result["problems"]), result)
 
     def test_only_the_cases_scenarios_configure_a_runner(self) -> None:
         self.assertEqual({n for n, s in harness.SCENARIOS.items() if "[cases]" in s.config},

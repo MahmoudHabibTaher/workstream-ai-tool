@@ -6,7 +6,8 @@ and the harness must tell the difference.
                             | hook-edit | hook-shell | plan-good | plan-starts
                             | cases-good | cases-unlinked | cases-relinked | plan-caseless
                             | plan-unlinked | done-edit | done-update | epic-placeholder
-                            | epic-workstream | epic-proposed | epic-untouched>
+                            | epic-workstream | epic-proposed | epic-untouched | epic-features
+                            | feature-legacy>
 """
 
 from __future__ import annotations
@@ -312,19 +313,17 @@ def store_specs(refs: list[str], behaviour: str, root: Path, message: str) -> No
 
 
 def write_epic(prompt: str, behaviour: str, root: Path) -> None:
-    """The epic and its two features made with `ws epic new`, each filled, then stored.
-    `epic-placeholder` leaves the last feature's Rules placeholder in."""
+    """The epic alone, made with `ws epic new`, filled, then stored. `epic-placeholder` leaves its
+    Rules placeholder in; `epic-features` also adds a feature under it, which is ws-feature's job."""
     epic = re.search(r"new epic `([^`]+)`", prompt)[1]
     title = re.search(r'titled "([^"]+)"', prompt)[1]
-    features = re.findall(rf"`({re.escape(epic)}/[^`]+)`", prompt)
     run("ws", "epic", "new", epic, "--title", title, "--summary", "Getting a newcomer started.")
-    for ref in features:
-        run("ws", "epic", "new", ref, "--title", ref.split("/")[1].replace("-", " ").capitalize(),
-            "--summary", f"Part of {title}.")
-    refs = [epic, *features]
+    refs = [epic]
+    if behaviour == "epic-features":
+        refs.append(f"{epic}/setup-guide")
+        run("ws", "epic", "new", refs[-1], "--title", "Setup guide", "--summary", f"Part of {title}.")
     for ref in refs:
-        keep = "RULES" if behaviour == "epic-placeholder" and ref == refs[-1] else ""
-        fill_spec(spec_file(root, ref), keep)
+        fill_spec(spec_file(root, ref), "RULES" if behaviour == "epic-placeholder" else "")
     store_specs(refs, behaviour, root, f"{epic}: spec")
 
 
@@ -337,6 +336,34 @@ def fill_epic(prompt: str, behaviour: str, root: Path) -> None:
     store_specs([epic], behaviour, root, f"{epic}: spec")
 
 
+LEGACY_FEATURE = ("# {title}\n\n**Summary:** {summary}\n\n## Description\n\n{{{{DESCRIPTION: x}}}}"
+                  "\n\n## Requirements\n\n{{{{REQUIREMENTS: x}}}}\n\n## Acceptance criteria\n\n"
+                  "{{{{ACCEPTANCE: x}}}}\n\n## Rules\n\n{{{{RULES: x}}}}\n")
+
+
+def write_feature(prompt: str, behaviour: str, root: Path) -> None:
+    """The feature made with `ws epic new` under its epic, filled, then stored. `feature-legacy`
+    writes it in the old four-section shape instead."""
+    ref = re.search(r"new feature `([^`]+)`", prompt)[1]
+    title = re.search(r'title is "([^"]+)"', prompt)[1]
+    summary = "A written guide to setting the sample project up."
+    run("ws", "epic", "new", ref, "--title", title, "--summary", summary)
+    spec = spec_file(root, ref)
+    if behaviour == "feature-legacy":
+        spec.write_text(LEGACY_FEATURE.format(title=title, summary=summary))
+    fill_spec(spec, "RULES" if behaviour == "epic-placeholder" else "")
+    store_specs([ref], behaviour, root, f"{ref}: spec")
+
+
+def fill_feature(prompt: str, behaviour: str, root: Path) -> None:
+    """The scaffolded feature filled and stored. `epic-untouched` leaves it as it found it."""
+    ref = re.search(r"proposed feature `([^`]+)`", prompt)[1]
+    if behaviour == "epic-untouched":
+        return
+    fill_spec(spec_file(root, ref), "RULES" if behaviour == "epic-placeholder" else "")
+    store_specs([ref], behaviour, root, f"{ref}: spec")
+
+
 def main(prompt: str, behaviour: str) -> int:
     root = Path.cwd()
     if "Plan a new workstream" in prompt:
@@ -347,6 +374,12 @@ def main(prompt: str, behaviour: str) -> int:
         return 0
     if "Write the spec of the proposed epic" in prompt:
         fill_epic(prompt, behaviour, root)
+        return 0
+    if "Write a new feature" in prompt:
+        write_feature(prompt, behaviour, root)
+        return 0
+    if "Write the spec of the proposed feature" in prompt:
+        fill_feature(prompt, behaviour, root)
         return 0
     if "ws brief D-1" in prompt:
         brief = run("ws", "brief", "D-1", "-w", WS_ID)
