@@ -184,7 +184,8 @@
         "src/workstream/assets/adapters/claude-code.toml",
         "src/workstream/assets/adapters/copilot-cli.toml",
         "src/workstream/audit.py",
-        "tests/test_protocol.py"
+        "tests/test_protocol.py",
+        "docs/rule-map.md"
       ],
       "docs": [
         "src/workstream/templates/EPIC.md",
