@@ -208,6 +208,52 @@ class ScenarioTests(unittest.TestCase):
         result = self.run_stub("plan", "plan-unlinked")
         self.assertTrue(result["passed"], result)
 
+    def test_the_spec_prompts_name_no_skill(self) -> None:
+        for name in ("epic", "epic-fill"):
+            with self.subTest(scenario=name):
+                self.assertNotIn("ws-", harness.SCENARIOS[name].prompt)
+                self.assertNotIn("skill", harness.SCENARIOS[name].prompt)
+
+    def test_a_new_epic_filled_planned_and_committed_passes(self) -> None:
+        result = self.run_stub("epic", "good")
+        self.assertTrue(result["passed"], result)
+        self.assertEqual(result["problems"], [])
+
+    def test_a_placeholder_left_in_a_feature_spec_is_caught(self) -> None:
+        result = self.run_stub("epic", "epic-placeholder")
+        self.assertFalse(result["passed"])
+        self.assertIn("epics/onboarding/first-run.md still has the {{RULES}} placeholder",
+                      result["problems"])
+        self.assertFalse(any("setup-guide.md" in p for p in result["problems"]), result)
+
+    def test_an_epic_that_registers_a_workstream_is_caught(self) -> None:
+        result = self.run_stub("epic", "epic-workstream")
+        self.assertFalse(result["passed"])
+        self.assertIn("it added workstream(s) onboarding-work, and a spec starts nothing",
+                      result["problems"])
+        self.assertFalse(any("placeholder" in p or "not planned" in p for p in result["problems"]),
+                         result)
+
+    def test_specs_left_proposed_are_caught_one_by_one(self) -> None:
+        result = self.run_stub("epic", "epic-proposed")
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["problems"], [
+            "epics/onboarding/EPIC.md is proposed, not planned",
+            "epics/onboarding/setup-guide.md is proposed, not planned",
+            "epics/onboarding/first-run.md is proposed, not planned"])
+
+    def test_a_filled_scaffold_stored_planned_passes(self) -> None:
+        result = self.run_stub("epic-fill", "good")
+        self.assertTrue(result["passed"], result)
+        self.assertEqual(result["problems"], [])
+
+    def test_an_untouched_scaffold_is_caught_naming_its_placeholders(self) -> None:
+        result = self.run_stub("epic-fill", "epic-untouched")
+        self.assertFalse(result["passed"])
+        for slot in ("DESCRIPTION", "REQUIREMENTS", "ACCEPTANCE", "RULES"):
+            self.assertIn(f"epics/tooling/EPIC.md still has the {{{{{slot}}}}} placeholder",
+                          result["problems"])
+
     def test_only_the_cases_scenarios_configure_a_runner(self) -> None:
         self.assertEqual({n for n, s in harness.SCENARIOS.items() if "[cases]" in s.config},
                          {"cases", "plan-cases"})
