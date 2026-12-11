@@ -6,8 +6,9 @@
       "hook": false,
       "files": {
         ".claude/skills/ws-coordinate/SKILL.md": "c111a52599816407833b7fa6ecaffcdd9c22017b901dd5dc4c4aa2f48388bfcb",
-        ".claude/skills/ws-epic/SKILL.md": "7ce8d79a86b56fa90cabc1ce6fa3762b4d66d274c232b1089c58262bc407bffd",
-        ".claude/skills/ws-plan/SKILL.md": "e46087bc4cc60a94d1d082f74b50d6c0965d476aff46ae81576a0f6204a414f4",
+        ".claude/skills/ws-epic/SKILL.md": "72a88ed30b2f4c7980cf6d52815eab9976d368bcce76406cb8c867371374725d",
+        ".claude/skills/ws-feature/SKILL.md": "d1d1f750acd4784c7ce6a408dc2fbdfc88fd168de07463ee403dc80f77b4a538",
+        ".claude/skills/ws-plan/SKILL.md": "e5b6875bb569c0fb4ba812d8d298518f12ce22b3428f4b78bee20a8ca8a58923",
         ".claude/skills/ws-review/SKILL.md": "9fd6ba4f0df86eba25cb38aa05216381129ddedb8ee510713384b7d0094b2654",
         ".claude/skills/ws-run/SKILL.md": "eaa4fed82f54afcef8e76e0be3a30bca94e38aca7ee2c539c309056c4831f9f3",
         ".claude/agents/ws-worker.md": "9f66bcf2d233de9b52c3c799c1f0ce88b0d64dbc9f33466f7cdbce098e433b11"
@@ -18,8 +19,9 @@
       "hook": false,
       "files": {
         ".github/skills/ws-coordinate/SKILL.md": "c111a52599816407833b7fa6ecaffcdd9c22017b901dd5dc4c4aa2f48388bfcb",
-        ".github/skills/ws-epic/SKILL.md": "33074557d7c03088439e7f698d230d1153c320a4de15c9eb9d70d299a09921b4",
-        ".github/skills/ws-plan/SKILL.md": "e5092a69f2984cd5a916a60aa02d8fb4bcd85387ac0d870991c108228081bd7b",
+        ".github/skills/ws-epic/SKILL.md": "f312d5c2cfe937957520c7baf32a9ecc637c5d4a8d5f7fd6cd16d8425f36cef6",
+        ".github/skills/ws-feature/SKILL.md": "ba6b697f029df86c033114dc096cd219867eea5dcd31f7f96e2bc17aded43e88",
+        ".github/skills/ws-plan/SKILL.md": "6db45067475a089dc1a2ddb90e658813b2b2c35a0cba0c43aeb0580995678958",
         ".github/skills/ws-review/SKILL.md": "9fd6ba4f0df86eba25cb38aa05216381129ddedb8ee510713384b7d0094b2654",
         ".github/skills/ws-run/SKILL.md": "2214bff91c6a49d34aa070a490e0d91db8021a003c6f3053a162fb5fd9691d75",
         ".github/agents/ws-worker.agent.md": "f9bf9ff97b6ba8ade5426fbb97483b53178525bc9fd9b3877831fefc5a74fcae"
