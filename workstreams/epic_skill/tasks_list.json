@@ -342,7 +342,7 @@
         "test",
         "audit"
       ],
-      "branch": "",
+      "branch": "task/es-04",
       "blockedBy": [
         "ES-02"
       ],
@@ -353,10 +353,10 @@
       "mode": "foreground",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-11T09:17:10Z",
+      "baseCommit": "a5a9b4b6952634f1074d6d12187047cfe03c02da",
+      "claimedBy": "main-session",
       "completedAt": null,
       "commit": null,
       "verification": null,
