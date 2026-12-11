@@ -6,6 +6,10 @@ Created 2026-12-10 from `main` at `43bf845`.
 
 ---
 
+## 2026-12-11: ES-05: End-to-end proof, evals and record 0027
+
+Merged as `15b3f82af1`. Verified: test pass, audit pass. [Evidence](evidence/ES-05.md).
+
 ## 2026-12-11: ES-04: Install ws-epic in this repo
 
 Merged as `723ee21358`. Verified: test pass, audit pass. [Evidence](evidence/ES-04.md).

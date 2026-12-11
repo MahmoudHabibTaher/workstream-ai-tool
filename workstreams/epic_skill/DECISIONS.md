@@ -41,3 +41,7 @@ D-SKILL's example ended "Never plans or starts work." With it, always-on on both
 ## D007 (2026-12-11, ES-02): The "never plans" row quotes "Never run ws new or create a workstream"
 
 ws-epic's description says "Never plans work." but the rule map quotes skill text, and the body line is the rule a reader acts on, and it is the one ES-01's test also pins. Rejected: quoting the frontmatter description, which a later budget trim could reword. **Closed.**
+
+## D008 (2026-12-11, ES-05): The end-to-end run passed `Bash(ws:*)` and `Bash(git:*)` on the command line
+
+Claude ignores a project's `permissions.allow` in an untrusted folder ("Ignoring 8 permissions.allow entries from .claude/settings.json: this workspace has not been trusted"). So the writing turns passed the two shell rules that `ws adapt` writes, rather than editing `~/.claude.json` to trust a scratch folder. What the end-to-end run proves (the skill is chosen, the specs are filled, stored planned and committed) does not depend on how the permission was granted. Rejected: marking the scratch folder trusted in the user's global Claude config. **Closed.**
