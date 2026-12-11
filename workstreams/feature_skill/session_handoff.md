@@ -1,11 +1,12 @@
 # Session handoff
 
-**State:** 1/6 done on `main` at `d057081`, as of 2026-12-11.
+**State:** 2/6 done on `main` at `c11ac5e`, as of 2026-12-11.
 
-**Just landed:** FS-01 (`d0570812bf`)
+**Just landed:** FS-04 (`c11ac5ecff`)
 
-**Next:** `ws claim --commit FS-02 FS-04` (phase 1).
+**Still in progress:** FS-02 (claude-main)
+
+**Next:** Nothing is ready: see the blocked tasks below, or anything still in progress.
 
 **Gotchas:**
-- FS-01: - The old `test_c1_...`/`test_c2_...` scaffold tests in `tests/test_epics.py` checked for `## Requirements`; their section checks were dropped (the FS-01 shape tests cover them) and the C1 one renamed from "the_four_sections".
-- `src/workstream/assets/skills/ws-epic/SKILL.md` and ws-plan's pointer still describe the old `Requirements` section; they belong to the skill tasks of this workstream, not FS-01.
+- FS-04: - `docs/decisions/0027-epic-skill.md:10` still describes the `epic` eval as asking for an epic with two features; the docs task of this workstream should update it alongside the new `feature` and `feature-fill` scenarios.

@@ -303,13 +303,68 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-11T11:36:47Z",
       "baseCommit": "702e2cb217b8f6760c1b280fa370e64a71a491f5",
       "claimedBy": "claude-main",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-11T11:51:36Z",
+      "commit": "c11ac5ecff66de662416f88c0c66b84c20071524",
+      "verification": {
+        "tree": "8caf8ff85a11d2277264fc250259ff94072582e9",
+        "at": "2026-12-11T11:51:21Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_c1_an_epic_alone_filled_planned_and_committed_passes"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_c2_an_epic_with_an_added_feature_is_caught"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_c3_a_feature_in_the_six_sections_planned_and_committed_passes"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_c4_a_feature_in_the_legacy_shape_is_caught_naming_its_missing_sections"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_c5_an_untouched_feature_scaffold_is_caught_naming_each_placeholder"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C6",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_c6_a_feature_that_registers_a_workstream_is_caught"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

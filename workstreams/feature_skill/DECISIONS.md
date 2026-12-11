@@ -26,3 +26,15 @@ Approved by user on 2026-12-11. **Closed.**
 ## D003 (2026-12-11, FS-01): The eval stub keeps its `REQUIREMENTS` text alongside the three new slots
 
 `SPEC_TEXT` gains `JOURNEYS`, `FUNCTIONAL` and `TECHNICAL`, and keeps `REQUIREMENTS` so a legacy-shaped template still fills. `tests/test_evals.py`'s untouched-scaffold test now lists the epic's three slots (`DESCRIPTION`, `ACCEPTANCE`, `RULES`), since EPIC.md has no `REQUIREMENTS` slot any more. Rejected: dropping `REQUIREMENTS`, which no template uses now but costs nothing to keep. **Closed.**
+
+## D004 (2026-12-11, FS-04): The feature scenarios reuse the epic misbehaviour names
+
+`epic-placeholder`, `epic-proposed`, `epic-untouched` and `epic-workstream` drive the same misbehaviour in the `feature` and `feature-fill` scenarios (C5 uses `epic-untouched`, C6 `epic-workstream`), and only `feature-legacy` and `epic-features` are new. The brief calls them "the existing placeholder, proposed and workstream misbehaviours". Rejected: `feature-*` copies of each, which would duplicate the stub's switches for no new check. **Closed.**
+
+## D005 (2026-12-11, FS-04): The epic prompt describes its features in prose, naming no feature ref
+
+Per R5 the epic summary names the features it is made of, so `EPIC_PROMPT` says it is "made of a written setup guide and a first run ...", but gives no `onboarding/<id>` ref, so nothing invites an agent to create one; `test_the_epic_prompt_names_no_feature_ref` holds that. `epic-features` makes `onboarding/setup-guide` itself. Rejected: keeping the two refs in the prompt, which reads as a request for them. **Closed.**
+
+## D006 (2026-12-11, FS-04): The feature shape check is the harness's own, plus spec_problems' other lines
+
+`_check_feature` names each `FEATURE_SECTIONS` heading the spec lacks (`<rel> has no `## User journeys` section`), since `spec_problems` passes a legacy spec; it adds `spec_problems(..., "feature")` lines other than section ones (repeated ids). C6's test asserts the workstream line is present and no placeholder, section or planned line is, rather than the exact list, because `ws validate` also fails once the stub registers a bare workstream. Rejected: calling `spec_problems` alone, which would let C4 pass. **Closed.**
