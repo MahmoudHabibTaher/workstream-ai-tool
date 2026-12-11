@@ -6,6 +6,10 @@ Created 2026-12-11 from `main` at `db7d96c`.
 
 ---
 
+## 2026-12-11: FS-05: Install both skills in this repo
+
+Merged as `6056256df8`. Verified: test pass, audit pass. [Evidence](evidence/FS-05.md).
+
 ## 2026-12-11: FS-03: ws-plan pointer, rule map and README
 
 Merged as `99c887a90d`. Verified: test pass, audit pass. [Evidence](evidence/FS-03.md).
