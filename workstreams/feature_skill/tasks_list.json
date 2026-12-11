@@ -209,7 +209,7 @@
         "test",
         "audit"
       ],
-      "branch": "",
+      "branch": "task/fs-02",
       "blockedBy": [
         "FS-01"
       ],
@@ -220,10 +220,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-11T11:36:47Z",
+      "baseCommit": "702e2cb217b8f6760c1b280fa370e64a71a491f5",
+      "claimedBy": "claude-main",
       "completedAt": null,
       "commit": null,
       "verification": null,
@@ -292,7 +292,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/fs-04",
       "blockedBy": [
         "FS-01"
       ],
@@ -303,10 +303,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-11T11:36:47Z",
+      "baseCommit": "702e2cb217b8f6760c1b280fa370e64a71a491f5",
+      "claimedBy": "claude-main",
       "completedAt": null,
       "commit": null,
       "verification": null,
