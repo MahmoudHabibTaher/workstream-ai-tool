@@ -82,7 +82,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/fs-01",
       "blockedBy": [],
       "needsUserDecision": false,
       "awaits": [],
@@ -91,10 +91,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-11T11:16:38Z",
+      "baseCommit": "f2c284936288aab7cddea0e688ba655c381d86a7",
+      "claimedBy": "claude-main",
       "completedAt": null,
       "commit": null,
       "verification": null,
