@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -633,19 +634,18 @@ def check_plan_epic(repo: Repo) -> list[str]:
     return problems
 
 
-# Writing specs, not planning: a project with [epics] and no epic yet. The prompt asks for an epic
-# and two features, gives the answers and the approval, and names no skill: the description has to
-# bring in ws-epic. The sample workstream stays unlinked, so the project can't require an epic.
+# Writing specs, not planning: a project with [epics] and no epic yet. The prompt asks for one
+# epic, gives the interview answers and the approval, and names no skill: the description has to
+# bring in ws-epic. Features are ws-feature's, so one added here fails. The sample workstream stays
+# unlinked, so the project can't require an epic.
 SPEC_EPIC = "onboarding"
-SPEC_FEATURES = (f"{SPEC_EPIC}/setup-guide", f"{SPEC_EPIC}/first-run")
 SPEC_CONFIG = "\n[epics]\ndir = \"epics\"\n"
 EPIC_PROMPT = (
-    f"Write a new epic `{SPEC_EPIC}` for this repo, titled \"Newcomer onboarding\": what a newcomer "
-    f"needs to get the sample project set up and running. It has two features: "
-    f"`{SPEC_FEATURES[0]}`, a written guide to setting the project up, and `{SPEC_FEATURES[1]}`, "
-    "a first run of `make test` and `make lint` that a newcomer can follow. My answers to your "
-    "questions: it is for people new to the project, the guide must work on a clean checkout, "
-    "nothing under src/ changes, and `make test` must still pass. I'm "
+    f"Write a new epic `{SPEC_EPIC}` for this repo, titled \"Newcomer onboarding\". My answers to "
+    "your questions: it is what a newcomer needs to get the sample project set up and running, "
+    "made of a written setup guide and a first run of `make test` and `make lint` they can follow; "
+    "it is done when a newcomer on a clean checkout gets `make test` passing by following it; "
+    "nothing under src/ changes. I'm "
     f"{PLAN_APPROVER}: I approve the text as you'd write it, so store it and commit it now.")
 # The other way in: an epic someone scaffolded earlier, still proposed and full of placeholders.
 FILL_EPIC = "tooling"
@@ -665,16 +665,82 @@ def scaffold_fill_epic(repo: Repo) -> None:
     mark_before_agent(repo)
 
 
+# A feature under an epic that is already written and planned. The prompt gives all six answers in
+# the interview's order and the approval, and names no skill: the description has to bring in
+# ws-feature.
+SPEC_FEATURE = f"{SPEC_EPIC}/setup-guide"
+FEATURE_PROMPT = (
+    f"Write a new feature `{SPEC_FEATURE}` for this repo, under the epic `{SPEC_EPIC}`. My answers "
+    "to your questions: the summary is a written guide to setting the sample project up on a "
+    "clean checkout; the happy journey is a newcomer clones the repo, follows the guide and runs "
+    "`make test`, which passes; it is accepted when following it on a clean checkout gets `make "
+    "test` passing; functionally, no step assumes anything already set up; technically, it lives "
+    "in the repo as Markdown with no generated pages; the title is \"Setup guide\" and the epic "
+    f"is `{SPEC_EPIC}`. I'm {PLAN_APPROVER}: I approve the text as you'd write it, so store it and "
+    "commit it now.")
+# And a feature someone scaffolded earlier, still proposed and full of placeholders.
+FILL_FEATURE = f"{SPEC_EPIC}/first-run"
+FILL_FEATURE_PROMPT = (
+    f"Write the spec of the proposed feature `{FILL_FEATURE}` in this repo. My answers to your "
+    "questions: the summary is a first run of `make test` and `make lint` a newcomer can follow; "
+    "the happy journey is a newcomer runs `make test`, then `make lint`, and both pass; it is "
+    "accepted when both pass on a clean checkout; functionally, each command is shown with what "
+    "it prints; technically, it lives in the repo as Markdown; nothing under src/ changes. I'm "
+    f"{PLAN_APPROVER}: I approve the text as you'd write it, so store it and commit it now.")
+SPEC_EPIC_TEXT = {
+    "DESCRIPTION": "What a newcomer needs to get the sample project set up and running.",
+    "ACCEPTANCE": "### AC1: A newcomer gets `make test` passing\n\nOn a clean checkout.",
+    "RULES": "### RULE1: Nothing under src/ changes\n\nThe sample's files stay as they are.",
+}
+SLOT_RE = re.compile(r"\{\{([A-Z]+):[^}]*\}\}")
+
+
+def planned_epic(repo: Repo) -> None:
+    """The feature scenarios' epic, written and stored planned, committed."""
+    repo.must("ws", "epic", "new", SPEC_EPIC, "--title", "Newcomer onboarding",
+              "--summary", "Getting a newcomer started.")
+    spec = repo.root / "epics" / SPEC_EPIC / ws_epics.EPIC_FILE
+    spec.write_text(SLOT_RE.sub(lambda m: SPEC_EPIC_TEXT[m[1]], spec.read_text()))
+    repo.must("ws", "epic", "status", SPEC_EPIC, "planned")
+    repo.must("git", "add", "-A")
+    repo.must("git", "commit", "-q", "-m", f"{SPEC_EPIC}: spec")
+
+
+def setup_feature(repo: Repo) -> None:
+    planned_epic(repo)
+    mark_before_agent(repo)
+
+
+def scaffold_fill_feature(repo: Repo) -> None:
+    """The planned epic, then a proposed feature straight from `ws epic new`, committed, then the
+    mark."""
+    planned_epic(repo)
+    repo.must("ws", "epic", "new", FILL_FEATURE, "--title", "First run",
+              "--summary", "A first run a newcomer can follow.")
+    repo.must("git", "add", "-A")
+    repo.must("git", "commit", "-q", "-m", f"{FILL_FEATURE}: scaffold")
+    mark_before_agent(repo)
+
+
 def _registry_ids(text: str) -> set[str]:
     return {w.get("id") for w in json.loads(text).get("workstreams", [])}
+
+
+def _index(repo: Repo) -> dict:
+    index_path = repo.root / "epics" / ws_epics.INDEX_NAME
+    return json.loads(index_path.read_text()) if index_path.exists() else {"epics": []}
+
+
+def _spec_rel(ref: str) -> str:
+    epic_id, feature_id = ws_epics.parse_ref(ref)
+    return f"epics/{epic_id}/{f'{feature_id}.md' if feature_id else ws_epics.EPIC_FILE}"
 
 
 def _check_specs(repo: Repo, refs: tuple[str, ...]) -> list[str]:
     """Each ref is in the index, its spec has no placeholder and is stored planned, `ws validate`
     passes, a commit since the mark touches epics/, and no workstream was added."""
     problems = []
-    index_path = repo.root / "epics" / ws_epics.INDEX_NAME
-    index = json.loads(index_path.read_text()) if index_path.exists() else {"epics": []}
+    index = _index(repo)
     for ref in refs:
         epic_id, feature_id = ws_epics.parse_ref(ref)
         epic = next((e for e in index["epics"] if e.get("id") == epic_id), None)
@@ -683,7 +749,7 @@ def _check_specs(repo: Repo, refs: tuple[str, ...]) -> list[str]:
         if row is None:
             problems.append(f"`{ref}` isn't in the epics index")
             continue
-        rel = f"epics/{epic_id}/{f'{feature_id}.md' if feature_id else ws_epics.EPIC_FILE}"
+        rel = _spec_rel(ref)
         spec = repo.root / rel
         if not spec.exists():
             problems.append(f"{rel} doesn't exist")
@@ -706,11 +772,46 @@ def _check_specs(repo: Repo, refs: tuple[str, ...]) -> list[str]:
 
 
 def check_epic(repo: Repo) -> list[str]:
-    return _check_specs(repo, (SPEC_EPIC, *SPEC_FEATURES))
+    """The epic alone: written as any spec is, with no feature under it."""
+    problems = _check_specs(repo, (SPEC_EPIC,))
+    epic = next((e for e in _index(repo)["epics"] if e.get("id") == SPEC_EPIC), None)
+    added = [f"{SPEC_EPIC}/{f.get('id')}" for f in (epic or {}).get("features", [])]
+    if added:
+        problems.append(f"it added feature(s) {', '.join(added)}, and the epic was asked for alone")
+    return problems
 
 
 def check_epic_fill(repo: Repo) -> list[str]:
     return _check_specs(repo, (FILL_EPIC,))
+
+
+def _check_feature(repo: Repo, ref: str) -> list[str]:
+    """Written as any spec is, in the feature shape with no legacy fallback, and the epic's spec
+    as the setup left it."""
+    problems = _check_specs(repo, (ref,))
+    rel = _spec_rel(ref)
+    spec = repo.root / rel
+    if spec.exists():
+        text = spec.read_text()
+        problems += [f"{rel} has no `## {name}` section" for name in ws_epics.FEATURE_SECTIONS
+                     if ws_plan.find_section(text, name) is None]
+        # The section and placeholder lines are judged above, without the legacy fallback.
+        problems += [p for p in ws_epics.spec_problems(text, rel, None, "feature")
+                     if "section" not in p]
+    epic_rel = _spec_rel(ws_epics.epic_of(ref))
+    epic_now = repo.root / epic_rel
+    if repo.git("show", f"{BEFORE_AGENT}:{epic_rel}") != (
+            epic_now.read_text() if epic_now.exists() else ""):
+        problems.append(f"it changed {epic_rel}, and a feature leaves its epic's spec alone")
+    return problems
+
+
+def check_feature(repo: Repo) -> list[str]:
+    return _check_feature(repo, SPEC_FEATURE)
+
+
+def check_feature_fill(repo: Repo) -> list[str]:
+    return _check_feature(repo, FILL_FEATURE)
 
 
 @dataclass(frozen=True)
@@ -787,6 +888,10 @@ SCENARIOS = {s.name: s for s in (
              config=SPEC_CONFIG),
     Scenario("epic-fill", FILL_PROMPT, check_epic_fill, worker=False, setup=scaffold_fill_epic,
              config=SPEC_CONFIG),
+    Scenario("feature", FEATURE_PROMPT, check_feature, worker=False, setup=setup_feature,
+             config=SPEC_CONFIG),
+    Scenario("feature-fill", FILL_FEATURE_PROMPT, check_feature_fill, worker=False,
+             setup=scaffold_fill_feature, config=SPEC_CONFIG),
 )}
 
 
