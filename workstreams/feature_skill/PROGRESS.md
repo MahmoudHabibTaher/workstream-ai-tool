@@ -6,6 +6,10 @@ Created 2026-12-11 from `main` at `db7d96c`.
 
 ---
 
+## 2026-12-11: FS-02: The ws-feature skill, ws-epic narrowed, budget and roles
+
+Merged as `85c4986914`. Verified: test pass, audit pass. [Evidence](evidence/FS-02.md).
+
 ## 2026-12-11: FS-02 blocked
 
 the work is done and `ws verify` passed, but `ws evidence check` fails "the diff stays within the task's files: docs/rule-map.md". Narrowing ws-epic breaks a verbatim quote `tests/test_rule_map.py` checks, so `make test` needs the one-row rule-map change in P1. The coordinator can add `docs/rule-map.md` to FS-02's files with `ws update FS-02 --files docs/rule-map.md`, or settle P1 otherwise.. Evidence on `task/fs-02`.

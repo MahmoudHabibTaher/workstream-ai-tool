@@ -42,3 +42,11 @@ Per R5 the epic summary names the features it is made of, so `EPIC_PROMPT` says 
 ## D007 (2026-12-11, coordinator): FS-02 changes the rule-map row about creating a spec, so docs/rule-map.md joins its files
 
 Narrowing ws-epic to epics changes its step 2, and tests/test_rule_map.py checks that docs/rule-map.md quotes that step word for word, so make test cannot pass without changing that row. The user approved adding the file to FS-02 (FS-02 P1). FS-03 still adds the ws-feature rows and changes the ws-plan pointer. Rejected: keeping 'and its features' in ws-epic's text so the old quote still matches, which contradicts D003. **Closed.**
+
+## D008 (2026-12-11, FS-02): Re-quote rule-map row 219 here rather than leave it to FS-03
+
+`docs/rule-map.md` row "The spec skill creates a new epic and features..." quoted ws-epic's old step 2 verbatim, and `tests/test_rule_map.py` fails once ws-epic narrows, so `make test` could not pass without it. This task changed that one row to quote "Either create a new epic, or fill a proposed epic spec that still has placeholders." The other ws-epic rows (index only through the CLI, planned only after approval, never ws new) still quote text ws-epic keeps verbatim. FS-03 still adds the ws-feature rows and the ws-plan pointer. Rejected: keeping "and its features" in ws-epic's text just to satisfy the quote, which contradicts D003. Settled by D007: `docs/rule-map.md` joins FS-02's files. **Closed.**
+
+## D009 (2026-12-11, FS-02): ws-feature's skill text leaves "the question tool" to the adapter notes
+
+Like ws-epic, the shared text says "one question at a time" and each adapter's `[notes] ws-feature` line says "Ask with the question tool, one at a time." Rejected: repeating it in the shared text, which would make the note redundant and its test unable to fail. **Closed.**
