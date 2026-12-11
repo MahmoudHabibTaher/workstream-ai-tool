@@ -486,7 +486,7 @@
         "test",
         "audit"
       ],
-      "branch": "",
+      "branch": "task/fs-05",
       "blockedBy": [
         "FS-03"
       ],
@@ -497,10 +497,10 @@
       "mode": "foreground",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-11T12:26:26Z",
+      "baseCommit": "1c335e2c235ed8f14bf91a64c70df6b26424c6fe",
+      "claimedBy": "claude-main",
       "completedAt": null,
       "commit": null,
       "verification": null,
