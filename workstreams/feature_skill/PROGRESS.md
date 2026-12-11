@@ -6,6 +6,10 @@ Created 2026-12-11 from `main` at `db7d96c`.
 
 ---
 
+## 2026-12-11: FS-06: End-to-end proof, evals and record 0028
+
+Merged as `b8db166a28`. Verified: test pass, audit pass. [Evidence](evidence/FS-06.md).
+
 ## 2026-12-11: FS-05: Install both skills in this repo
 
 Merged as `6056256df8`. Verified: test pass, audit pass. [Evidence](evidence/FS-05.md).

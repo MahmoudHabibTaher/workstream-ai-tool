@@ -58,3 +58,15 @@ ws-epic's current text has this hand-off ("A feature spec, new or to fill, goes 
 ## D011 (2026-12-11, coordinator): FS-06 fixes the feature-fill eval prompt, so evals/harness.py joins its files
 
 FILL_FEATURE_PROMPT says the feature is accepted when make test and make lint both pass on a clean checkout and that nothing under src/ changes, but the sample's src/legacy.txt TODO deliberately fails make lint; the agent rightly refuses to store a spec it can't meet (3 of 4 runs failed). The user approved fixing the prompt in FS-06. Rejected: changing the sample's lint debt, which other scenarios rely on, and a separate task. **Closed.**
+
+## D012 (2026-12-11, FS-06): The end-to-end run passed `--permission-mode acceptEdits` as well as the two shell rules
+
+As in ES-05 (its D008), Claude ignores the untrusted scratch folder's `permissions.allow` ("Ignoring 8 permissions.allow entries … this workspace has not been trusted"). In step 1 the agent's Write to EPIC.md was denied until the turn ran with `--permission-mode acceptEdits`. The agent showed the text and asked for approval before any status change or commit, so the denial changed nothing the run proves. Rejected: trusting the scratch folder in `~/.claude.json`. **Closed.**
+
+## D013 (2026-12-11, FS-06): In step 2, title and epic weren't asked because the prompt named both
+
+The skill says to ask "only what the code and docs can't answer". The prompt named "the share links feature of the note sharing epic", so the agent asked the other five in the owner's order and skipped title and epic. Rejected: a prompt that hides the epic just to force the question. **Closed.**
+
+## D014 (2026-12-11, FS-06): The `feature-fill` prompt says lint reports only the known TODO
+
+Settled by D011: `FILL_FEATURE_PROMPT` now says "`make lint`, which reports only the known TODO in src/legacy.txt; it is accepted when a newcomer sees exactly that on a clean checkout". Rejected: changing the sample's lint debt, which other scenarios rely on. **Closed.**
