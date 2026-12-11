@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-12-10",
+  "updated": "2026-12-11",
   "epics": [
     {
       "id": "core",
@@ -41,7 +41,7 @@
           "id": "spec-writing",
           "title": "Spec writing",
           "summary": "A skill interviews the user and writes epic and feature specs, filled and stored planned once approved.",
-          "status": "proposed",
+          "status": "planned",
           "created": "2026-12-10"
         }
       ]

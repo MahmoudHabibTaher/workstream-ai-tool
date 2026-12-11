@@ -6,16 +6,26 @@ Epic `views`, written 2026-12-08. Its status lives in the index beside it: `ws e
 
 ## Description
 
-{{DESCRIPTION: what this epic delivers and for whom, in a paragraph or two.}}
+People see and steer workstreams outside the terminal: the Claude Code pane, the web UI from `ws serve`, and the VS Code and JetBrains plugins. Each shows the registry, tasks and the epic tree from the CLI's snapshot, and writes only through `ws act`.
 
 ## Requirements
 
-{{REQUIREMENTS: one `### R1: <one line>` heading per requirement, each with a short body.}}
+### R1: Every surface shows the registry, tasks and epic tree from the ws CLI
+
+### R2: Every write is one guarded, committed `ws act`
+
+### R3: Every surface redraws when the registry or the epics index changes
 
 ## Acceptance criteria
 
-{{ACCEPTANCE: one `### AC1: <one line>` heading per criterion someone could check.}}
+### AC1: `make test-mod`, `make test-vscode`, `make test-jetbrains` and `make test` pass
+
+### AC2: A write made while the registry changed underneath is refused and HEAD does not move
 
 ## Rules
 
-{{RULES: one `### RULE1: <one line>` heading per rule every workstream under this epic keeps.}}
+### RULE1: Every fact comes from the ws CLI and every write from ws act
+
+### RULE2: Repo text is shown as text
+
+### RULE3: `snapshotVersion` stays 1; new snapshot keys go into `schema/snapshot.schema.json`
