@@ -1,0 +1,465 @@
+{
+  "schemaVersion": 3,
+  "source": "workstreams/feature_skill/PLAN.md",
+  "updated": "2026-12-11",
+  "protocolVersion": "1",
+  "tier": "standard",
+  "tasks": [
+    {
+      "id": "FS-01",
+      "phase": 1,
+      "priority": 10,
+      "title": "Epic and feature spec shapes",
+      "kind": "behaviour",
+      "findings": [
+        "R1",
+        "R2",
+        "R3",
+        "T1",
+        "T2",
+        "T3",
+        "D-SHAPE"
+      ],
+      "summary": "Give FEATURE.md and EPIC.md the new sections per D-SHAPE, validate each spec against its kind's shape or the legacy four sections, read TR and J ids in SPEC_ID_RE and plan.SPEC_REF_RE, and add the new slots to the eval stub's SPEC_TEXT.",
+      "files": [
+        "src/workstream/templates/EPIC.md",
+        "src/workstream/templates/FEATURE.md",
+        "src/workstream/epics.py",
+        "src/workstream/plan.py",
+        "tests/test_epics.py",
+        "tests/test_plan_tools.py",
+        "evals/stub_agent.py",
+        "tests/test_evals.py"
+      ],
+      "docs": [
+        "docs/decisions/0024-epics.md"
+      ],
+      "acceptance": [
+        {
+          "text": "ws epic new scaffolds the new shapes",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "ws epic new core --title Core --summary s writes epics/core/EPIC.md with Description, Acceptance criteria and Rules sections and no Requirements or User journeys section"
+            },
+            {
+              "id": "C2",
+              "case": "ws epic new core/login --title Login --summary s writes epics/core/login.md with Description, User journeys, Acceptance criteria, Functional requirements, Technical requirements and Rules sections"
+            }
+          ]
+        },
+        {
+          "text": "ws validate accepts each kind's shape or the legacy one",
+          "cases": [
+            {
+              "id": "C3",
+              "case": "A planned, filled feature spec in the old Description/Requirements/Acceptance criteria/Rules shape: ws validate passes"
+            },
+            {
+              "id": "C4",
+              "case": "A feature spec with the new sections but no Technical requirements: ws validate exits non-zero naming `## Technical requirements`"
+            },
+            {
+              "id": "C5",
+              "case": "A feature spec with two ### TR1 headings: ws validate exits non-zero naming TR1; one with ### J1 and ### J10 passes"
+            }
+          ]
+        },
+        {
+          "text": "Plans may cite technical requirements and journeys",
+          "cases": [
+            {
+              "id": "C6",
+              "case": "A plan citing core/login#TR2, where the spec has ### TR2, gives no spec-ref warning; citing core/login#TR9 warns that the spec has no TR9"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "FS-02",
+      "phase": 1,
+      "priority": 20,
+      "title": "The ws-feature skill, ws-epic narrowed, budget and roles",
+      "kind": "prompts",
+      "findings": [
+        "R4",
+        "R5",
+        "R6",
+        "T4",
+        "T5",
+        "T6",
+        "T8",
+        "T9",
+        "T10",
+        "T13",
+        "D-SKILL",
+        "D-AUDIT"
+      ],
+      "summary": "Write src/workstream/assets/skills/ws-feature/SKILL.md and narrow ws-epic to epics per D-SKILL, add the [notes] ws-feature line to both adapter TOMLs, raise always-on to 250 and add the feature writer role per D-AUDIT.",
+      "files": [
+        "src/workstream/assets/skills/ws-feature/SKILL.md",
+        "src/workstream/assets/skills/ws-epic/SKILL.md",
+        "src/workstream/assets/adapters/claude-code.toml",
+        "src/workstream/assets/adapters/copilot-cli.toml",
+        "src/workstream/audit.py",
+        "tests/test_protocol.py"
+      ],
+      "docs": [
+        "src/workstream/templates/EPIC.md",
+        "src/workstream/templates/FEATURE.md",
+        "docs/decisions/0027-epic-skill.md"
+      ],
+      "acceptance": [
+        "tests/test_protocol.py asserts the six skill names ws-coordinate, ws-epic, ws-feature, ws-plan, ws-review, ws-run, the always-on budget of 250 and SKILLS_BY_ROLE[FEATURE_WRITER] == ('ws-feature',)",
+        {
+          "text": "PYTHONPATH=src python3 -B -m workstream audit context prints a feature writer row within its 1500 budget, and every row ok",
+          "expect": "feature writer"
+        },
+        "The ws-feature skill text says: create or fill one feature; interview one question at a time in the order summary, user journeys (at least a happy one), acceptance criteria, functional requirements, technical requirements, title and epic; an unknown epic is scaffolded with ws epic new <epic> and left for ws-epic; ### J1, ### AC1, ### R1, ### TR1 and ### RULE1 headings; ws epic status <ref> planned only after the user approves; ws validate; never ws new; never edit epics.json by hand",
+        "The ws-epic skill text interviews summary (with its features), acceptance criteria and title, asks no requirements or journeys, writes Description, Acceptance criteria and Rules, and points features to ws-feature",
+        "Each spec skill's description is at most 25 tokens (len/4) and does not contain 'workstream'; ws-epic's does not contain 'feature'",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "FS-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "FS-04",
+      "phase": 1,
+      "priority": 25,
+      "title": "Spec eval scenarios",
+      "kind": "behaviour",
+      "findings": [
+        "R4",
+        "R5",
+        "T7",
+        "T8",
+        "D-EVAL"
+      ],
+      "summary": "Make the epic scenario ask for an epic alone and fail on added features, add feature and feature-fill scenarios checking the new feature shape, with stub behaviours and tests, per D-EVAL.",
+      "files": [
+        "evals/harness.py",
+        "evals/stub_agent.py",
+        "tests/test_evals.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "The epic scenario judges an epic written alone",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "The stub's good behaviour on the epic scenario writes the epic only, stored planned and committed: the scenario passes"
+            },
+            {
+              "id": "C2",
+              "case": "A stub that also adds a feature under the epic on the epic scenario: the scenario fails naming the added feature"
+            }
+          ]
+        },
+        {
+          "text": "The feature scenarios judge a feature in the new shape",
+          "cases": [
+            {
+              "id": "C3",
+              "case": "The stub's good behaviour on the feature scenario writes the six sections, stores the feature planned and commits: the scenario passes"
+            },
+            {
+              "id": "C4",
+              "case": "A stub that writes the feature in the old four-section shape: the scenario fails naming a missing section, such as User journeys"
+            },
+            {
+              "id": "C5",
+              "case": "On feature-fill, a stub that leaves the scaffold untouched: the scenario fails naming each placeholder left"
+            },
+            {
+              "id": "C6",
+              "case": "A stub that registers a workstream on the feature scenario: the scenario fails saying a spec starts nothing"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "FS-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "FS-03",
+      "phase": 1,
+      "priority": 30,
+      "title": "ws-plan pointer, rule map and README",
+      "kind": "prompts",
+      "findings": [
+        "R7",
+        "T5",
+        "T6",
+        "D-PLAN"
+      ],
+      "summary": "Point ws-plan's step 6 to ws-epic for epic specs and ws-feature for feature specs, re-quote the ws-epic rows and add ws-feature rows in the rule map, and make the README say six skills, per D-PLAN.",
+      "files": [
+        "src/workstream/assets/skills/ws-plan/SKILL.md",
+        "docs/rule-map.md",
+        "README.md",
+        "tests/test_protocol.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        "ws-plan's step 6 says an epic spec goes to the ws-epic skill and a feature spec to ws-feature, and its frontmatter description is unchanged (tests/test_protocol.py)",
+        "docs/rule-map.md's Epics and features section quotes ws-epic's current text and has a skill row per ws-feature rule (create or fill one feature, interview order, index only through the CLI, planned only on approval, never plans), and tests/test_rule_map.py passes",
+        "README.md says six skills and names ws-feature",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "FS-02"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "FS-05",
+      "phase": 2,
+      "priority": 40,
+      "title": "Install both skills in this repo",
+      "kind": "prompts",
+      "findings": [
+        "R8",
+        "T11"
+      ],
+      "summary": "Run ws adapt claude-code and ws adapt copilot-cli so this repo has ws-feature and the new ws-epic and ws-plan text installed, and both checks print OK.",
+      "files": [
+        ".claude/skills",
+        ".github/skills",
+        ".workstream/adapters.json"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "PYTHONPATH=src python3 -B -m workstream adapt claude-code --check prints OK and exits 0",
+          "expect": "OK"
+        },
+        "PYTHONPATH=src python3 -B -m workstream adapt copilot-cli --check prints OK and exits 0",
+        ".claude/skills/ws-feature/SKILL.md and .github/skills/ws-feature/SKILL.md exist and are listed in .workstream/adapters.json",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "FS-03"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "FS-06",
+      "phase": 2,
+      "priority": 50,
+      "title": "End-to-end proof, evals and record 0028",
+      "kind": "docs",
+      "findings": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8",
+        "T6",
+        "T12",
+        "D-RECORD"
+      ],
+      "summary": "Run the plan's end-to-end verification with a real agent, run the evals, propose the core/feature-specs text and write docs/decisions/0028-feature-skill.md.",
+      "files": [
+        "docs/decisions/0028-feature-skill.md"
+      ],
+      "docs": [],
+      "acceptance": [
+        "Each step in the plan's end-to-end section is run, with its output quoted in the evidence",
+        "make eval AGENT=claude-code passes every scenario, plan, plan-epic, epic, epic-fill, feature and feature-fill included, on Opus 5.5 at medium effort, with each cost recorded",
+        "The evidence holds the proposed filled text for epics/core/feature-specs.md in the new feature shape, for the coordinator to apply on main at close",
+        "docs/decisions/0028-feature-skill.md records what changed, the run, the eval costs and what stays open (surface launches, Copilot evals, old-shape specs)",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "FS-04",
+        "FS-05"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    }
+  ],
+  "scope": {
+    "inScope": [
+      "src/workstream/templates/EPIC.md",
+      "src/workstream/templates/FEATURE.md",
+      "src/workstream/epics.py",
+      "src/workstream/plan.py",
+      "src/workstream/assets/skills/ws-feature/SKILL.md",
+      "src/workstream/assets/skills/ws-epic/SKILL.md",
+      "src/workstream/assets/skills/ws-plan/SKILL.md",
+      "src/workstream/assets/adapters/claude-code.toml",
+      "src/workstream/assets/adapters/copilot-cli.toml",
+      "src/workstream/audit.py",
+      "tests/test_epics.py",
+      "tests/test_plan_tools.py",
+      "tests/test_protocol.py",
+      "evals/harness.py",
+      "evals/stub_agent.py",
+      "tests/test_evals.py",
+      "docs/rule-map.md",
+      "README.md",
+      ".claude/skills",
+      ".github/skills",
+      ".workstream/adapters.json",
+      "docs/decisions/0028-feature-skill.md"
+    ],
+    "outOfScope": [
+      "ui/",
+      "src/workstream/assets/web/",
+      "src/workstream/cli.py",
+      "src/workstream/brief.py",
+      "epics/",
+      "Copilot evals",
+      "migrating existing specs"
+    ],
+    "rule": "Only the spec templates and their validation, the two spec skills, the budget and roles, ws-plan's pointer, the evals, the docs and this repo's install change: no surface, no new CLI command, and no epics/ file on a task branch."
+  },
+  "plan": {
+    "approvedBy": "user",
+    "approvedAt": "2026-12-11",
+    "sha256": "68413f82ac62d3ae2ffaf84f339fdf70a52b4304126cebca386113d5210a6555"
+  }
+}

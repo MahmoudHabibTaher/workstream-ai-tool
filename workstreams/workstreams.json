@@ -940,6 +940,35 @@
           "leftOpen": []
         }
       }
+    },
+    {
+      "id": "feature_skill",
+      "title": "Feature skill",
+      "summary": "A ws-feature skill interviews the user and writes one feature spec with journeys, acceptance, functional and technical requirements; ws-epic narrows to a lighter epic shape.",
+      "status": "planned",
+      "taskPrefix": "FS",
+      "path": "workstreams/feature_skill",
+      "tier": "standard",
+      "created": "2026-12-11",
+      "startedAt": null,
+      "completedAt": null,
+      "baseCommit": "db7d96c",
+      "dependsOn": [],
+      "epics": [
+        "core"
+      ],
+      "features": [
+        "core/feature-specs"
+      ],
+      "progress": {
+        "total": 6,
+        "todo": 6,
+        "in-progress": 0,
+        "blocked": 0,
+        "done": 0,
+        "deferred": 0
+      },
+      "notes": ""
     }
   ]
 }

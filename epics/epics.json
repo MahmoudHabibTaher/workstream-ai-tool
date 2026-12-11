@@ -43,6 +43,13 @@
           "summary": "A skill interviews the user and writes epic and feature specs, filled and stored planned once approved.",
           "status": "done",
           "created": "2026-12-10"
+        },
+        {
+          "id": "feature-specs",
+          "title": "Feature specs",
+          "summary": "A skill interviews the user and writes one feature spec with journeys, acceptance, functional and technical requirements; epics get a lighter shape.",
+          "status": "proposed",
+          "created": "2026-12-11"
         }
       ]
     },
