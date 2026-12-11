@@ -117,7 +117,7 @@ The rules agents follow are in the skills and in `ws protocol`, and `ws audit co
 | Path | What it holds |
 |---|---|
 | `src/workstream/` | The `ws` CLI: state, graph, registry, verify, brief, settle, worktrees, snapshot, guarded writes, review |
-| `src/workstream/assets/` | The protocol and the four skills |
+| `src/workstream/assets/` | The protocol and the five skills: ws-plan, ws-coordinate, ws-run, ws-review and ws-epic |
 | `src/workstream/assets/web/` | The web UI's files, served as they are |
 | `schema/` | JSON Schemas for the files and the `snapshot` read model |
 | `docs/plan.md` | The build plan and its milestones |

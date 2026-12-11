@@ -215,6 +215,11 @@ Rules are restated in my own words. Neither harness's text is copied here.
 | Source | Rule | Now | Where or why |
 |---|---|---|---|
 | new | Choose or create the epic and features before creating the workstream | skill | ws-plan: "choose the epic and features this work serves before creating it" |
+| new | A spec to write or fill goes to the spec skill | skill | ws-plan: "A spec to write or fill goes to the ws-epic skill." |
+| new | The spec skill creates a new epic and features, or fills a proposed spec with placeholders | skill | ws-epic: "Either create a new epic and its features, or fill a proposed spec that still has placeholders." |
+| new | The spec skill writes the index only through the CLI | skill | ws-epic: "never edit `epics.json` by hand: only the CLI writes the index" |
+| new | A spec is stored planned only once the user approves its text | skill | ws-epic: "Only after the user approves it, run `ws epic status <ref> planned`" |
+| new | The spec skill never plans or creates a workstream | skill | ws-epic: "Never run ws new or create a workstream" |
 | new | Under `[epics] required`, every workstream links an epic | code | registry.link_problems |
 | new | A spec ref in a plan that doesn't resolve, or names an unlinked feature, warns | code | plan.spec_ref_warnings |
 | new | A worker's brief carries its epics' and features' rules | code | brief.render |
