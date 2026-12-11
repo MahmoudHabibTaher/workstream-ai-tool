@@ -543,7 +543,8 @@
       ],
       "summary": "Run the plan's end-to-end verification with a real agent, run the evals, propose the core/feature-specs text and write docs/decisions/0028-feature-skill.md.",
       "files": [
-        "docs/decisions/0028-feature-skill.md"
+        "docs/decisions/0028-feature-skill.md",
+        "evals/harness.py"
       ],
       "docs": [],
       "acceptance": [
