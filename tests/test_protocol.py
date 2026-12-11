@@ -215,10 +215,12 @@ class AuditTests(unittest.TestCase):
             self.assertIn("Ask with the question tool, one at a time.",
                           adapt.skill_text(adapt.load(name), "ws-feature"), name)
 
-    def test_plan_sends_a_spec_to_the_epic_skill_and_keeps_its_description(self) -> None:
+    def test_plan_sends_an_epic_spec_to_ws_epic_and_a_feature_spec_to_ws_feature(self) -> None:
         text = protocol.skill_text("ws-plan")
         step = next(line for line in text.splitlines() if line.startswith("6. "))
-        self.assertIn("A spec to write or fill goes to the ws-epic skill.", step)
+        self.assertIn("An epic spec to write or fill goes to the ws-epic skill, "
+                      "a feature spec to ws-feature.", step)
+        self.assertNotIn("A spec to write or fill goes to the ws-epic skill.", step)
         self.assertIn("ws epic new <epic>/<feature>", step)
         self.assertEqual(protocol.description(text),
                          "Plan large work as a workstream of verifiable tasks "
