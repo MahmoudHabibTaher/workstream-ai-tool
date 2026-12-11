@@ -29,3 +29,11 @@ D-EVAL lists four stub behaviours; C6 needs a stub that leaves the scaffold as i
 ## D004 (2026-12-11, ES-03): C3's test asserts the workstream problem is among the problems, not the only one
 
 The workstream the misbehaving stub registers has no plan, so `ws validate` fails too and the check also reports "`ws validate` fails". The test still requires no placeholder or proposed-status problem. Rejected: seeding a plan in the stub just to keep the problem list to one line. **Closed.**
+
+## D005 (2026-12-11, ES-01): The description is "Write or fill epic and feature specs (requirements, acceptance, rules). Never plans work."
+
+D-SKILL's example ended "Never plans or starts work." With it, always-on on both agents measured 176 of 175. Dropping "or starts" brings it to 174 of 175, and the skill body still says never to run ws new or create a workstream. Rejected: trimming another skill's description (D002 keeps them as they are). **Closed.**
+
+## D006 (2026-12-11, ES-01): "never ws new" is written in plain text, not in backticks
+
+`test_every_command_they_mention_parses` parses every backticked `ws ...` in a skill, and a bare `ws new` fails to parse because it needs id, --title and --summary. Rejected: adding `new` to that test's prose-reference allowlist, which would weaken the check for every skill. **Closed.**
