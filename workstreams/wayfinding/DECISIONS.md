@@ -36,3 +36,9 @@ I couldn't check Copilot CLI's docs from this session (no web access used), so t
 Closes: D003.
 
 Checked the installed Copilot CLI 1.0.127 bundle: the ask_user schema is {question, choices?, allow_freeform?}, and its question field says 'Ensure only one question is asked at a time - do not bundle multiple questions together'; its usage text says to ask one focused question per tool call. Rejected: switching the note to claude-code's multi-question wording. **Closed.**
+
+## D005 (2026-12-16, user): WF-01's files include schema/tasks.schema.json and schema/registry.schema.json
+
+Changes: WF-01.
+
+Adding the decide tier to tasks.TIERS makes test_enums_match_the_code require the same enum in both schema files; the diff there only adds "decide". Rejected: dropping the schema change, which leaves the test failing. **Closed.**
