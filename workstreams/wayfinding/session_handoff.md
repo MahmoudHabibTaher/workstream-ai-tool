@@ -1,13 +1,12 @@
 # Session handoff
 
-**State:** 4/8 done on `main` at `6296fa7`, as of 2026-12-16.
+**State:** 5/8 done on `main` at `d77a6e6`, as of 2026-12-16.
 
-**Just landed:** WF-06 (`6296fa73fa`)
+**Just landed:** WF-04 (`d77a6e6574`)
 
-**Still in progress:** WF-04 (claude-run)
-
-**Next:** Nothing is ready: see the blocked tasks below, or anything still in progress.
+**Next:** `ws claim --commit WF-05` (phase 4).
 
 **Gotchas:**
-- WF-06: - `check_wayfind` reads the tier from the registry row (`workstreams.json`), not from the queue.
-- A real `make eval AGENT=claude-code SCENARIOS=wayfind` depends on WF-02's ws-wayfind skill being able to chart headless from this prompt; it was not run here (R9 belongs to a later task).
+- WF-04: - `README.md:120` still says "the six skills" (T13); README isn't in this task's files.
+- R6's pointers to ws-wayfind from ws-run (given a decide map) and ws-plan (destination unclear) aren't in this task's files; they belong to whichever task owns those skills.
+- Always-on is now 221 of 250 on both agents (was 194): about 29 left for review_loop's additions (T12).

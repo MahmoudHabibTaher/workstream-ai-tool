@@ -81,3 +81,15 @@ Like the plan and spec prompts, `WAYFIND_PROMPT` asks to "chart a wayfinding map
 ## D013 (2026-12-16, WF-06): the standard-tier misbehaviour seeds a map that is otherwise valid
 
 `wayfind-standard` adds a requirement, verify and acceptance to its tickets so the standard tier's seed takes it and `ws validate` passes; the C2 test then asserts the tier is the only problem, so it fails if the check stops naming the tier. Rejected: letting the seed fail at standard, where the scenario would fail for other reasons too and the test could pass without the tier check. **Closed.**
+
+## D014 (2026-12-16, WF-04): Copilot CLI's question tool takes one question a call, confirmed from its own bundle
+
+D003 was left Open because WF-03 couldn't check Copilot CLI's docs. The installed Copilot CLI (`/opt/homebrew/lib/node_modules/@github/copilot/app.js`) defines `ask_user` with `question: string` described as "The question to ask the user. Ensure only one question is asked at a time - do not bundle multiple questions together." So the one-question-a-call wording in copilot-cli's notes (ws-epic, ws-feature, ws-plan and now ws-wayfind) is correct, and D003 can be closed. Rejected: matching claude-code's "calls of up to 4" wording, which the tool's schema rules out. **Closed.**
+
+## D015 (2026-12-16, WF-04): ws-wayfind's round sentence leaves out "and in that order"
+
+The shared ROUND_LINE ends its numbering with "numbered and in that order", which refers to the owner's topic order in ws-epic, ws-feature and ws-plan. ws-wayfind has no such list (destination, then the frontier breadth-first is its order), so its sentence says "numbered" only, and `test_the_interviewing_skills_ask_in_rounds` still covers just the three skills. Rejected: copying the line word for word with a dangling "that order". **Closed.**
+
+## D016 (2026-12-16, WF-04): Charting doesn't record a baseline
+
+ws-plan's create step runs `ws baseline record`; ws-wayfind's doesn't, since a ticket has no verify commands for a baseline to compare against. Rejected: keeping it for symmetry, which costs a full build run for nothing. **Closed.**

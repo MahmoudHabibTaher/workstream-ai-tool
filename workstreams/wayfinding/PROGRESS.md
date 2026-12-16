@@ -6,6 +6,10 @@ Created 2026-12-16 from `main` at `244bb22`.
 
 ---
 
+## 2026-12-16: WF-04: The ws-wayfind skill, map-shape protocol and wayfinder role
+
+Merged as `d77a6e6574`. Verified: test pass, audit pass. [Evidence](evidence/WF-04.md).
+
 ## 2026-12-16: WF-06: The wayfind eval scenario
 
 Merged as `6296fa73fa`. Verified: test pass. [Evidence](evidence/WF-06.md).
