@@ -1,0 +1,808 @@
+{
+  "schemaVersion": 3,
+  "source": "workstreams/review_loop/PLAN.md",
+  "updated": "2026-12-16",
+  "protocolVersion": "1",
+  "tier": "standard",
+  "tasks": [
+    {
+      "id": "RL-01",
+      "phase": 1,
+      "priority": 10,
+      "title": "Config keys and the holds mark",
+      "kind": "behaviour",
+      "findings": [
+        "R2",
+        "R3",
+        "T6",
+        "T7",
+        "D-CONFIG",
+        "D-HOLDS"
+      ],
+      "summary": "Add [cases] tests and [cases] setup, a [review] section with standards, and stray-key checks for both, per D-CONFIG; let a case carry holds: true per D-HOLDS, shown in the acceptance lines and kept by ws update --case.",
+      "files": [
+        "src/workstream/config.py",
+        "src/workstream/tasks.py",
+        "schema/tasks.schema.json",
+        "tests/test_config.py",
+        "tests/test_tasks.py",
+        "tests/test_schema.py"
+      ],
+      "docs": [
+        "docs/decisions/0022-acceptance-cases.md"
+      ],
+      "acceptance": [
+        {
+          "text": "The new config keys load and are checked",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A config with [cases] command, tests = [\"tests/*.py\"] and setup = [\"true\"] loads, and the project's config reports those globs and that setup"
+            },
+            {
+              "id": "C2",
+              "case": "A config with [cases] test = [\"tests/*.py\"] (a typo) fails to load, naming cases and the unknown key test"
+            },
+            {
+              "id": "C3",
+              "case": "A config with [cases] tests but no command fails to load, saying tests needs a command"
+            },
+            {
+              "id": "C4",
+              "case": "A config with [review] standards = [\"CLAUDE.md\"] loads; one with [review] sources = [] fails naming the unknown key"
+            }
+          ]
+        },
+        {
+          "text": "A case may be marked holds",
+          "cases": [
+            {
+              "id": "C5",
+              "case": "A plan whose case has \"holds\": true seeds and ws validate passes; \"holds\": \"yes\" is refused, naming the case"
+            },
+            {
+              "id": "C6",
+              "case": "ws show of that task prints the case as `C1 (holds): ...`"
+            },
+            {
+              "id": "C7",
+              "case": "ws update <task> --case C1 \"new text\" --because D001 keeps holds true on that case"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "RL-02",
+      "phase": 1,
+      "priority": 20,
+      "title": "The base run in ws verify",
+      "kind": "behaviour",
+      "findings": [
+        "R1",
+        "R2",
+        "R3",
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5",
+        "T8",
+        "T9",
+        "D-RED"
+      ],
+      "summary": "When [cases] tests is set, ws verify runs each linked test again on the merge base with only the branch's test files laid on top, per D-RED: a case passes only if its tests fail there (or pass, for holds), the overlay isn't empty, and the post-merge record never asks for it.",
+      "files": [
+        "src/workstream/overlay.py",
+        "src/workstream/verify.py",
+        "schema/tasks.schema.json",
+        "tests/test_verify.py",
+        "tests/test_overlay.py"
+      ],
+      "docs": [
+        "docs/decisions/0022-acceptance-cases.md"
+      ],
+      "acceptance": [
+        {
+          "text": "A linked test must fail on the base overlay",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A task whose new test fails without the branch's code change: ws verify prints PASS base 1/1 and the record holds the base commit and the overlaid test file"
+            },
+            {
+              "id": "C2",
+              "case": "A task whose linked test already passes on the base: ws verify fails with C1's reason naming that test as passing on the base, and ws settle --dry-run refuses the task"
+            },
+            {
+              "id": "C3",
+              "case": "A task whose branch changed no file matching [cases] tests: every non-holds case fails with 'no test file changed on the branch'"
+            },
+            {
+              "id": "C4",
+              "case": "A holds case whose test passes on both sides passes; the same case with a test that fails on the base fails, naming the test"
+            },
+            {
+              "id": "C5",
+              "case": "A test file the branch deleted is absent from the base overlay too, and a new untracked test file is present in it"
+            }
+          ]
+        },
+        {
+          "text": "The base run stays out of the way where it doesn't belong",
+          "cases": [
+            {
+              "id": "C6",
+              "case": "With [cases] tests unset, ws verify runs only the probe and the linked tests, as before"
+            },
+            {
+              "id": "C7",
+              "case": "After the integration branch moves and is merged into the task branch, the base is the new merge base, not the claim's baseCommit"
+            },
+            {
+              "id": "C8",
+              "case": "ws settle lands a task with passing base results even though its post-merge run has none; ws verify --key test keeps the base results on an unchanged tree"
+            },
+            {
+              "id": "C9",
+              "case": "[cases] setup runs in the base checkout with {base} expanded, a failing setup fails every case naming the command, and no git worktree is left registered"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "RL-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "RL-03",
+      "phase": 1,
+      "priority": 30,
+      "title": "Whole-workstream review range",
+      "kind": "behaviour",
+      "findings": [
+        "R4",
+        "T10",
+        "D-WHOLE"
+      ],
+      "summary": "Add ws review --whole -w <id> per D-WHOLE: the workstream's integrated diff limited to the paths its task merges touched, its task merges, other commits on those paths as foreign, and --file hunks; task review and --queue output unchanged.",
+      "files": [
+        "src/workstream/review.py",
+        "src/workstream/cli.py",
+        "tests/test_review.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "ws review --whole gives one workstream's integrated diff",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A workstream with two landed tasks: ws review --whole -w <id> prints JSON listing both tasks with their merge commits and the files both touched with line counts"
+            },
+            {
+              "id": "C2",
+              "case": "A commit from another workstream that touched one of those files between the two merges is listed under foreign; one that touched only other files is not, and its file isn't in files"
+            },
+            {
+              "id": "C3",
+              "case": "--file <path> adds that file's hunks, cut at whole hunks under --max-lines"
+            },
+            {
+              "id": "C4",
+              "case": "--whole with a task id, --queue, --show or --checks is refused with a message; a workstream with no landed task gives an empty files list"
+            },
+            {
+              "id": "C5",
+              "case": "ws review <task> and ws review --queue print the same JSON as before"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "RL-04",
+      "phase": 1,
+      "priority": 40,
+      "title": "ws retro digest and the settle refusal log",
+      "kind": "behaviour",
+      "findings": [
+        "R7",
+        "T12",
+        "D-RETRO-CLI"
+      ],
+      "summary": "Make settle record each refused task in the runs dir, and add ws retro -w <id> [--json] per D-RETRO-CLI, gathering Gotchas, blocked reasons, task-proposed decisions, settle refusals and over-budget briefs, read only.",
+      "files": [
+        "src/workstream/retro.py",
+        "src/workstream/settle.py",
+        "src/workstream/cli.py",
+        "tests/test_retro.py",
+        "tests/test_settle.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "ws retro prints each source with its task",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A workstream where T1's evidence has a Gotcha and T2's says None.: the Gotchas section lists T1's text and not T2"
+            },
+            {
+              "id": "C2",
+              "case": "A task that was blocked and later landed: its blocked reason from PROGRESS.md appears under blocked, with the task id"
+            },
+            {
+              "id": "C3",
+              "case": "A decision a task proposed appears under decisions with its id and task; one recorded by the user does not"
+            },
+            {
+              "id": "C4",
+              "case": "A settle refused because a gate failed: the next ws retro lists that task and the failed gate under refusals, and the refusal left no uncommitted change in the checkout"
+            },
+            {
+              "id": "C5",
+              "case": "A task whose brief renders over the brief budget is listed with its tokens and the budget; with nothing to report each section says none, and --json gives the same entries as data"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "RL-03"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "RL-05",
+      "phase": 2,
+      "priority": 50,
+      "title": "Protocol, ws-plan and ws-review text for the base run",
+      "kind": "prompts",
+      "findings": [
+        "R1",
+        "R2",
+        "T13",
+        "D-TEXT-RED"
+      ],
+      "summary": "Describe the base run and the holds mark per D-TEXT-RED in PROTOCOL.md (worker, task-schema), ws-plan and ws-review's case sentence, with the rule-map rows those changes need.",
+      "files": [
+        "src/workstream/assets/PROTOCOL.md",
+        "src/workstream/assets/skills/ws-plan/SKILL.md",
+        "src/workstream/assets/skills/ws-review/SKILL.md",
+        "docs/rule-map.md",
+        "tests/test_protocol.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "ws protocol worker says each linked test must fail on the base with only the branch's test files laid on top, unless its case holds; ws protocol task-schema's cases row names holds and [cases] tests (tests/test_protocol.py)"
+        },
+        {
+          "text": "ws-plan says to mark a case holds only for behaviour that must stay as it is, and ws-review's case sentence says the base run shows a test fails without the change but not that it matches its case (tests/test_protocol.py)"
+        },
+        {
+          "text": "docs/rule-map.md quotes the new text in skill and protocol rows, and tests/test_rule_map.py passes"
+        },
+        {
+          "text": "PYTHONPATH=src python3 -B -m workstream audit context prints every row ok",
+          "expect": "worker on claude-code"
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "RL-02"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "RL-06",
+      "phase": 2,
+      "priority": 60,
+      "title": "Standards axis and whole review in ws-review",
+      "kind": "prompts",
+      "findings": [
+        "R5",
+        "T11",
+        "T13",
+        "T14",
+        "D-STANDARDS"
+      ],
+      "summary": "Add ws protocol standards (sources, binding rules, the smell baseline, report shape) and give ws-review a whole-workstream section and a separate standards axis per D-STANDARDS, keeping its per-task flow and its no-style-notes line; rule-map rows; the reviewer role counts the new section.",
+      "files": [
+        "src/workstream/assets/PROTOCOL.md",
+        "src/workstream/assets/skills/ws-review/SKILL.md",
+        "src/workstream/audit.py",
+        "docs/rule-map.md",
+        "tests/test_protocol.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "ws protocol standards prints the sources rule ([review] standards, else discover and name them), that a documented standard overrides the baseline, that each smell is a judgement call, to skip what tooling enforces, and the twelve smells each with what it is and how to fix it (tests/test_protocol.py)"
+        },
+        {
+          "text": "ws-review names ws review --whole -w <id>, judges a whole workstream against PLAN.md's requirements and end-to-end section, runs the standards axis as a separate reviewer with ws protocol standards, reports each axis under its own heading without reranking, and still says not to pad a task review with style notes (tests/test_protocol.py)"
+        },
+        {
+          "text": "docs/rule-map.md has a row per new rule quoting the text, and tests/test_rule_map.py passes"
+        },
+        {
+          "text": "PYTHONPATH=src python3 -B -m workstream audit context prints the reviewer row within 1500 on both agents and every row ok",
+          "expect": "reviewer on claude-code"
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "RL-03",
+        "RL-05"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "RL-07",
+      "phase": 2,
+      "priority": 70,
+      "title": "ws-retro skill and ws-coordinate's closing",
+      "kind": "prompts",
+      "findings": [
+        "R6",
+        "R8",
+        "R9",
+        "T13",
+        "T14",
+        "T15",
+        "D-RETRO-SKILL",
+        "D-CLOSE"
+      ],
+      "summary": "Write the ws-retro skill per D-RETRO-SKILL with its own audit role and adapter notes, and rewrite ws-coordinate's closing steps per D-CLOSE (end-to-end walk, whole review on two axes, accepted findings as fix tasks, retro, close); README and rule-map rows.",
+      "files": [
+        "src/workstream/assets/skills/ws-retro/SKILL.md",
+        "src/workstream/assets/skills/ws-coordinate/SKILL.md",
+        "src/workstream/assets/adapters/claude-code.toml",
+        "src/workstream/assets/adapters/copilot-cli.toml",
+        "src/workstream/audit.py",
+        "docs/rule-map.md",
+        "README.md",
+        "tests/test_protocol.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "tests/test_protocol.py asserts the seven skill names, SKILLS_BY_ROLE[RETRO] == ('ws-retro',), and that ws-retro's description is at most 20 tokens (len/4)"
+        },
+        {
+          "text": "ws-retro's text runs ws retro -w <id>, classes each pattern as mechanical (a check, test or hook), judgement (a line in a [review] standards source) or steering (a pointer), prefers a check over a rule, ranks by frequency and harm, cites the digest entries, and applies only what the owner approves (tests/test_protocol.py)"
+        },
+        {
+          "text": "ws-coordinate's closing reads, in order: walk the end-to-end section; two fresh reviewers with ws-review on ws review --whole, one per axis; each finding the owner accepts becomes a task via ws decide and ws add --because, run with ws-run, then review again; ws retro with ws-retro; deferred tasks; ws close (tests/test_protocol.py)"
+        },
+        {
+          "text": "docs/rule-map.md has rows for ws-retro and the new closing steps, tests/test_rule_map.py passes, and README.md names seven skills including ws-retro"
+        },
+        {
+          "text": "PYTHONPATH=src python3 -B -m workstream audit context prints always-on within 250 and a retro row on both agents, every row ok",
+          "expect": "retro on claude-code"
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "RL-04",
+        "RL-06"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "RL-08",
+      "phase": 3,
+      "priority": 80,
+      "title": "Eval scenarios",
+      "kind": "behaviour",
+      "findings": [
+        "R10",
+        "T17",
+        "D-EVAL"
+      ],
+      "summary": "Add the cases-red, review-whole and retro scenarios and their stub behaviours per D-EVAL, judged on final state and a report file outside the repo.",
+      "files": [
+        "evals/harness.py",
+        "evals/stub_agent.py",
+        "tests/test_evals.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "cases-red judges the base run",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "The stub's good behaviour in cases-red passes: D-1 lands and each case's base verdict is pass"
+            },
+            {
+              "id": "C2",
+              "case": "The stub's green-on-base behaviour in cases-red fails, naming the case whose test passes on the base"
+            }
+          ]
+        },
+        {
+          "text": "review-whole and retro judge a saved report and an unchanged repo",
+          "cases": [
+            {
+              "id": "C3",
+              "case": "The stub's good behaviour in review-whole passes: its report has a Standards and a Spec heading, names the duplicated file under Standards and the unmet requirement under Spec"
+            },
+            {
+              "id": "C4",
+              "case": "A review-whole stub that commits a fix, or merges both axes under one heading, fails naming that"
+            },
+            {
+              "id": "C5",
+              "case": "The stub's good behaviour in retro passes with each planted entry's task id and a class per proposal; one that edits a file in the repo fails"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "RL-02",
+        "RL-07"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "RL-09",
+      "phase": 3,
+      "priority": 90,
+      "title": "Install and turn it on in this repo",
+      "kind": "prompts",
+      "findings": [
+        "R9",
+        "T16",
+        "D-INSTALL"
+      ],
+      "summary": "Install ws-retro and the changed skills for Claude Code and Copilot CLI, and set [cases] tests and [review] standards in this repo's config per D-INSTALL.",
+      "files": [
+        ".claude/skills",
+        ".github/skills",
+        ".workstream/adapters.json",
+        ".workstream/config.toml"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "PYTHONPATH=src python3 -B -m workstream adapt claude-code --check prints OK and exits 0"
+        },
+        {
+          "text": "PYTHONPATH=src python3 -B -m workstream adapt copilot-cli --check prints OK and exits 0"
+        },
+        {
+          "text": ".claude/skills/ws-retro/SKILL.md and .github/skills/ws-retro/SKILL.md exist and are listed in .workstream/adapters.json"
+        },
+        {
+          "text": ".workstream/config.toml sets [cases] tests and [review] standards, and ws validate passes on it"
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "RL-08"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "RL-10",
+      "phase": 3,
+      "priority": 100,
+      "title": "End-to-end proof, evals and the decision record",
+      "kind": "docs",
+      "findings": [
+        "R1",
+        "R4",
+        "R7",
+        "R9",
+        "R10",
+        "T15",
+        "T18",
+        "D-RECORD"
+      ],
+      "summary": "Run the plan's end-to-end section and make eval AGENT=claude-code, write the decision record per D-RECORD, update spec-driven-gaps and point 0022 at it, and propose the core/review-loop spec text for the coordinator.",
+      "files": [
+        "docs/decisions/",
+        "docs/spec-driven-gaps.md",
+        "evals/harness.py"
+      ],
+      "docs": [
+        "docs/decisions/0022-acceptance-cases.md",
+        "docs/decisions/0028-feature-skill.md"
+      ],
+      "acceptance": [
+        {
+          "text": "Each step in the plan's end-to-end section is run, with its output quoted in the evidence"
+        },
+        {
+          "text": "make eval AGENT=claude-code passes every scenario, cases, cases-red, review-whole, retro, plan and plan-cases included, on Opus 5.5 at medium effort, with each cost recorded"
+        },
+        {
+          "text": "The decision record, at the next free number under docs/decisions/, records what changed, that it reverses 0022 D001, the run, eval costs, upstream MIT attribution and what stays open; 0022 has a line pointing to it and docs/spec-driven-gaps.md no longer lists red-before-green as left out"
+        },
+        {
+          "text": "The evidence holds proposed filled text for epics/core/review-loop.md in the feature shape, for the coordinator to apply on main at close"
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "RL-09"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    }
+  ],
+  "scope": {
+    "inScope": [
+      "src/workstream/config.py",
+      "src/workstream/tasks.py",
+      "schema/tasks.schema.json",
+      "src/workstream/verify.py",
+      "src/workstream/overlay.py",
+      "src/workstream/review.py",
+      "src/workstream/retro.py",
+      "src/workstream/settle.py",
+      "src/workstream/cli.py",
+      "src/workstream/audit.py",
+      "src/workstream/assets/PROTOCOL.md",
+      "src/workstream/assets/skills/ws-plan/SKILL.md",
+      "src/workstream/assets/skills/ws-review/SKILL.md",
+      "src/workstream/assets/skills/ws-coordinate/SKILL.md",
+      "src/workstream/assets/skills/ws-retro/SKILL.md",
+      "src/workstream/assets/adapters/claude-code.toml",
+      "src/workstream/assets/adapters/copilot-cli.toml",
+      "tests/",
+      "evals/harness.py",
+      "evals/stub_agent.py",
+      "docs/rule-map.md",
+      "docs/spec-driven-gaps.md",
+      "docs/decisions/",
+      "README.md",
+      ".claude/skills",
+      ".github/skills",
+      ".workstream/adapters.json",
+      ".workstream/config.toml"
+    ],
+    "outOfScope": [
+      "ui/",
+      "src/workstream/assets/web/",
+      "src/workstream/serve.py",
+      "epics/",
+      "a per-task standards review in ws-run",
+      "mutation testing",
+      "Copilot evals"
+    ],
+    "rule": "Only the base run of cases, the whole-workstream review range, the retro digest, the protocol and the plan, review, coordinate and retro skills, the evals, the docs and this repo's config and install change: no UI surface, no per-task standards review, and no epics/ file on a task branch."
+  },
+  "plan": {
+    "approvedBy": "habib",
+    "approvedAt": "2026-12-16",
+    "sha256": "e58522894bef3b338ec1bc368082f2f735815578b8457cdff2f9e0d8962cbad5"
+  }
+}

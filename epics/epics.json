@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-12-11",
+  "updated": "2026-12-16",
   "epics": [
     {
       "id": "core",
@@ -50,6 +50,13 @@
           "summary": "A skill interviews the user and writes one feature spec with journeys, acceptance, functional and technical requirements; epics get a lighter shape.",
           "status": "done",
           "created": "2026-12-11"
+        },
+        {
+          "id": "review-loop",
+          "title": "Review loop",
+          "summary": "Linked tests must fail before the change, each workstream gets a spec and a standards review of its whole diff before close, and a retro turns what went wrong into proposed checks, standards and pointers.",
+          "status": "proposed",
+          "created": "2026-12-16"
         }
       ]
     },

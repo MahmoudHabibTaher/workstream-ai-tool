@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-12-11",
+  "updated": "2026-12-16",
   "workstreams": [
     {
       "id": "project_adaptation",
@@ -979,6 +979,35 @@
           "leftOpen": []
         }
       }
+    },
+    {
+      "id": "review_loop",
+      "title": "Review loop",
+      "summary": "Red-before-green for case tests by automatic overlay, a standards axis and a whole-workstream review before close, and a retro digest with a ws-retro skill.",
+      "status": "planned",
+      "taskPrefix": "RL",
+      "path": "workstreams/review_loop",
+      "tier": "standard",
+      "created": "2026-12-16",
+      "startedAt": null,
+      "completedAt": null,
+      "baseCommit": "244bb22",
+      "dependsOn": [],
+      "epics": [
+        "core"
+      ],
+      "features": [
+        "core/review-loop"
+      ],
+      "progress": {
+        "total": 10,
+        "todo": 10,
+        "in-progress": 0,
+        "blocked": 0,
+        "done": 0,
+        "deferred": 0
+      },
+      "notes": ""
     }
   ]
 }
