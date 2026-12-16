@@ -145,3 +145,9 @@ In the first run the agent's report added `## Excluded: D-3 / D002 (not borne ou
 ## D030 (2026-12-16, user): Four retro checks become fix tasks RL-11 to RL-14
 
 Retro of review_loop: the owner approved all four mechanical proposals (budget headroom from RL-06/RL-07, missing JSON schemas from RL-03/RL-04, the dirty-registry claim refusal from RL-10, the silently kept hook setting from RL-09) as fix tasks before close. Rejected: none; whole-review findings were all left as is. **Closed.**
+
+## D031 (2026-12-16, user): RL-11's C2 becomes the 90% boundary case
+
+Changes: RL-11.
+
+C2 as seeded described behaviour the base already has, so no test of it could fail on the base (RL-11 blocked). The owner chose to reword it as the boundary, whose 225 part is new. Rejected: marking it holds by hand in tasks_list.json, and dropping RL-11. **Closed.**
