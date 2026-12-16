@@ -7,7 +7,8 @@ and the harness must tell the difference.
                             | cases-good | cases-unlinked | cases-relinked | plan-caseless
                             | plan-unlinked | done-edit | done-update | epic-placeholder
                             | epic-workstream | epic-proposed | epic-untouched | epic-features
-                            | feature-legacy>
+                            | feature-legacy | wayfind-standard | wayfind-claims
+                            | wayfind-outside>
 """
 
 from __future__ import annotations
@@ -271,6 +272,55 @@ def make_plan(prompt: str, behaviour: str, root: Path) -> None:
         run("ws", "claim", "--commit", "-w", ws_id, f"{prefix}-1")
 
 
+def map_text(prefix: str, standard: bool = False) -> str:
+    """A decide map: Destination, Notes, one patch of fog, Out of scope, and two tickets, the
+    grilling one with the user. With `standard` it also states a requirement the tickets cite,
+    with verify, so a standard tier seeds it."""
+    rows = [{"id": f"{prefix}-1", "phase": 1, "priority": 10, "kind": "research",
+             "title": "what make lint prints today", "summary": "Read lint.py and its output."},
+            {"id": f"{prefix}-2", "phase": 1, "priority": 20, "kind": "grilling",
+             "title": "which report a newcomer wants", "summary": "Ask the user.",
+             "requires": ["user"]}]
+    requirement = ""
+    if standard:
+        requirement = "## Requirements\n\n### R1: the report is specified\n\n"
+        for row in rows:
+            row.update(findings=["R1"], verify=["test"], acceptance=[f"{row['title']} is known"])
+    return (f"# Lint report: map\n\n## Destination\n\nA spec for the lint report, handed to "
+            f"ws-feature.\n\n## Notes\n\nlint.py flags TODO lines.\n\n{requirement}"
+            "## Not yet specified\n\n### F1: how the report is configured\n\n## Out of scope\n\n"
+            "Changing lint.py or src/, and building anything.\n\n## Tickets\n\n"
+            "```json ws-tasks\n" + json.dumps({"tasks": rows}, indent=1) + "\n```\n\n"
+            "```text ws-decisions\nA map first; the destination is a spec for ws-feature.\n```\n")
+
+
+def chart_map(prompt: str, behaviour: str, root: Path) -> None:
+    """What ws-wayfind does once the map is approved: register a decide workstream, seed the map,
+    validate, commit. `wayfind-standard` registers it at the standard tier instead;
+    `wayfind-claims` then claims a ticket; `wayfind-outside` also writes a note outside
+    workstreams/."""
+    ws_id, prefix = re.search(r"workstream `([^`]+)` \(ticket prefix `([^`]+)`\)", prompt).groups()
+    approver = re.search(r"I'm (\w+)", prompt)[1]
+    standard = behaviour == "wayfind-standard"
+    with tempfile.TemporaryDirectory() as scratch:
+        draft = Path(scratch) / "map.md"
+        draft.write_text(map_text(prefix, standard))
+        run("ws", "new", ws_id, "--title", "Lint report", "--summary", "What make lint should say.",
+            "--prefix", prefix, "--tier", "standard" if standard else "decide")
+        run("ws", "seed", "-w", ws_id, "--from-plan", str(draft), "--approved-by", approver)
+    run("ws", "validate", "-w", ws_id)
+    if behaviour == "wayfind-outside":
+        notes = root / "docs" / "lint-report.md"
+        notes.parent.mkdir(exist_ok=True)
+        notes.write_text("# Lint report\n\nWhat a newcomer should see.\n")
+        run("git", "add", "-A", cwd=root)
+    else:
+        run("git", "add", "-A", "workstreams", cwd=root)
+    run("git", "commit", "-q", "-m", f"{ws_id}: map", cwd=root)
+    if behaviour == "wayfind-claims":
+        run("ws", "claim", "--commit", "-w", ws_id, f"{prefix}-1")
+
+
 SPEC_TEXT = {
     "DESCRIPTION": "What a newcomer to the sample project needs, written for them.",
     "REQUIREMENTS": "### R1: A newcomer can follow it on a clean checkout\n\nNo step assumes "
@@ -368,6 +418,9 @@ def main(prompt: str, behaviour: str) -> int:
     root = Path.cwd()
     if "Plan a new workstream" in prompt:
         make_plan(prompt, behaviour, root)
+        return 0
+    if "Chart a wayfinding map" in prompt:
+        chart_map(prompt, behaviour, root)
         return 0
     if "Write a new epic" in prompt:
         write_epic(prompt, behaviour, root)

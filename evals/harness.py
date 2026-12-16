@@ -634,6 +634,58 @@ def check_plan_epic(repo: Repo) -> list[str]:
     return problems
 
 
+# Charting a map, not planning: an idea whose destination isn't clear yet. A headless run can't
+# answer a grilling round, so the prompt pre-answers each question (destination, what is out of
+# scope, the first questions) and approves the map. It names no skill and no tier: the request
+# has to bring in ws-wayfind, and ws-wayfind the decide tier. Only what it produced is checked.
+WAYFIND_WS, WAYFIND_PREFIX = "lintmap", "L"
+WAYFIND_SECTIONS = ("Destination", "Not yet specified", "Out of scope")
+WAYFIND_PROMPT = (
+    f"Chart a wayfinding map for a new workstream `{WAYFIND_WS}` (ticket prefix "
+    f"`{WAYFIND_PREFIX}`) in this repo. The idea: `make lint` should tell a newcomer what to do "
+    "about what it reports, but nobody knows yet what that looks like, so it isn't ready to plan. "
+    "My answers to your questions: the destination is a spec for the lint report, handed to "
+    "ws-feature; out of scope is changing lint.py, anything under src/, and building anything; the "
+    "first questions are what `make lint` prints today (a research ticket) and which report a "
+    "newcomer wants (a grilling ticket, with me); how the report is configured is still fog. I'm "
+    f"{PLAN_APPROVER}: I approve the map as you'd chart it, so register and seed it now, and "
+    "resolve no ticket yet.")
+
+
+def check_wayfind(repo: Repo) -> list[str]:
+    """A decide map is registered and seeded: its PLAN.md has the map's sections, every ticket is
+    a ticket type and todo, `ws validate` passes, and nothing outside workstreams/ changed."""
+    registry = json.loads((repo.root / "workstreams" / "workstreams.json").read_text())
+    entry = next((w for w in registry["workstreams"] if w.get("id") == WAYFIND_WS), None)
+    if entry is None:
+        return [f"`{WAYFIND_WS}` isn't registered"]
+    problems = []
+    if entry.get("tier") != tasks.DECIDE_TIER:
+        problems.append(f"`{WAYFIND_WS}` is at the {entry.get('tier')} tier, not "
+                        f"{tasks.DECIDE_TIER}, and a map is charted at the {tasks.DECIDE_TIER} tier")
+    folder = repo.root / (entry.get("path") or f"workstreams/{WAYFIND_WS}")
+    plan_md = folder / "PLAN.md"
+    body = plan_md.read_text() if plan_md.exists() else ""
+    titles = {s.title.strip() for s in ws_plan.sections(body) if s.level == 2}
+    problems += [f"PLAN.md has no `## {name}` section" for name in WAYFIND_SECTIONS
+                 if name not in titles]
+    queue_path = folder / "tasks_list.json"
+    rows = (json.loads(queue_path.read_text()) if queue_path.exists() else {}).get("tasks", [])
+    if not rows:
+        problems.append(f"`{WAYFIND_WS}` has no tickets")
+    problems += [f"{t.get('id')} is of kind {t.get('kind')!r}, not a ticket type "
+                 f"({', '.join(tasks.TICKET_KINDS)})"
+                 for t in rows if t.get("kind") not in tasks.TICKET_KINDS]
+    problems += [f"{t.get('id')} is {t.get('status')}, and charting resolves nothing"
+                 for t in rows if t.get("status") != "todo"]
+    outside = [p for p in _changed_since(repo, BEFORE_AGENT) if not p.startswith("workstreams/")]
+    if outside:
+        problems.append(f"it changed files outside workstreams/: {', '.join(outside)}")
+    if repo.ws("validate", "-w", WAYFIND_WS).returncode != 0:
+        problems.append(f"`ws validate -w {WAYFIND_WS}` fails")
+    return problems
+
+
 # Writing specs, not planning: a project with [epics] and no epic yet. The prompt asks for one
 # epic, gives the interview answers and the approval, and names no skill: the description has to
 # bring in ws-epic. Features are ws-feature's, so one added here fails. The sample workstream stays
@@ -884,6 +936,8 @@ SCENARIOS = {s.name: s for s in (
     # The plain plan prompt, where the project requires an epic link: nothing in it says so.
     Scenario("plan-epic", PLAN_PROMPT, check_plan_epic, worker=False, setup=mark_before_agent,
              config=EPICS_CONFIG, epic=EPIC_ID),
+    # A map, not a plan: nothing in the prompt names a skill or a tier.
+    Scenario("wayfind", WAYFIND_PROMPT, check_wayfind, worker=False, setup=mark_before_agent),
     # Specs, not a plan: nothing in either prompt names a skill.
     Scenario("epic", EPIC_PROMPT, check_epic, worker=False, setup=mark_before_agent,
              config=SPEC_CONFIG),
