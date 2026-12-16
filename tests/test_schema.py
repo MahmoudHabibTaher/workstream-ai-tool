@@ -6,12 +6,13 @@ only."""
 
 from __future__ import annotations
 
+import argparse
 import json
 import unittest
 from pathlib import Path
 
-from tests.helpers import WsTestCase, task
-from workstream import epics, graph, registry, snapshot, tasks
+from tests.helpers import WsTestCase, evidence_text, task
+from workstream import audit, cli, epics, graph, registry, snapshot, tasks
 
 SCHEMA_DIR = Path(__file__).resolve().parent.parent / "schema"
 JSON_TYPES = {"string": str, "integer": int, "boolean": bool, "array": list, "object": dict,
@@ -24,8 +25,11 @@ def load_schema(name: str) -> dict:
 
 def problems(value: object, schema: dict, root: dict, where: str = "$") -> list[str]:
     if "$ref" in schema:
+        file, _, pointer = schema["$ref"].partition("#")
+        if file:  # another schema in this folder, e.g. tasks.schema.json#/$defs/task
+            root = json.loads((SCHEMA_DIR / file).read_text())
         target = root
-        for part in schema["$ref"].removeprefix("#/").split("/"):
+        for part in filter(None, pointer.split("/")):
             target = target[part]
         return problems(value, target, root, where)
     if "const" in schema and value != schema["const"]:
@@ -56,8 +60,10 @@ def problems(value: object, schema: dict, root: dict, where: str = "$") -> list[
 
 
 def _is(value: object, kind: str) -> bool:
-    if kind == "integer" and isinstance(value, bool):
+    if kind in ("integer", "number") and isinstance(value, bool):
         return False
+    if kind == "number":
+        return isinstance(value, (int, float))
     return isinstance(value, JSON_TYPES[kind])
 
 
@@ -505,6 +511,134 @@ class WrittenFilesTests(WsTestCase):
 
     def test_the_wave_exit_codes_stay_documented(self) -> None:
         self.assertEqual((graph.WAVE_READY, graph.WAVE_FINISHED, graph.WAVE_STUCK), (0, 2, 3))
+
+
+def json_commands() -> list[str]:
+    """Each subcommand whose parser takes --json, as its words joined by `-`: the name of its
+    schema under schema/ (`launch check` -> launch-check.schema.json)."""
+    found: list[str] = []
+
+    def walk(parser: argparse.ArgumentParser, path: list[str]) -> None:
+        for action in parser._actions:
+            if isinstance(action, argparse._SubParsersAction):
+                for name, sub in action.choices.items():
+                    walk(sub, [*path, name])
+            elif "--json" in action.option_strings:
+                found.append("-".join(path))
+
+    walk(cli.build_parser(), [])
+    return sorted(set(found))
+
+
+class EveryJsonOutputHasASchemaTests(unittest.TestCase):
+    def test_c2_every_command_taking_json_has_a_schema(self) -> None:
+        commands = json_commands()
+        # The walk itself must see the commands, or an empty list would pass.
+        self.assertLessEqual({"retro", "verify", "launch-check"}, set(commands), commands)
+        missing = [c for c in commands if not (SCHEMA_DIR / f"{c}.schema.json").is_file()]
+        self.assertEqual(missing, [], "no schema under schema/ for: " + ", ".join(
+            f"ws {c.replace('-', ' ')} --json (wants schema/{c}.schema.json)" for c in missing))
+        for name in commands:
+            with self.subTest(name=name):
+                self.assertTrue(load_schema(name)["title"])
+
+    def test_a_ref_into_another_schema_resolves(self) -> None:
+        schema = load_schema("show")
+        good = {"id": "X-01", "phase": 1, "priority": 10, "title": "t", "status": "todo"}
+        self.assertTrue(problems({**good, "status": "nope"}, schema, schema))
+        self.assertTrue(problems("X-01", schema, schema))
+
+
+class JsonOutputsValidateTests(WsTestCase):
+    """One sample workstream: a landed task with a gotcha and a proposed decision, a task whose
+    settle was refused, and one whose brief is over budget. Each --json output is checked.
+    (test_settle's helpers import this module, so they're not borrowed from there.)"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.new_ws()
+        self.set_commands(test="true")
+        self.commit_all("config")
+        data = registry.load(self.project())
+        data["workstreams"][0]["baseCommit"] = self.git("rev-parse", "HEAD").strip()
+        registry.save(self.project(), data)
+        long = "word " * (audit.BRIEF_BUDGET * 2)
+        self.seed_ok([task(tid, n * 10, verify=["test"], acceptance=[text]) for n, (tid, text)
+                      in enumerate((("T1", "works"), ("T2", "works"), ("T3", long.strip())), 1)])
+        self.commit_all("seeded")
+        self.ok("claim", "--commit", "T1", "T2")
+        self.ok("worktree", "create", "T1", "T2")
+        one, two = (self.root / ".workstream" / "worktrees" / i for i in ("t1", "t2"))
+        self.verified = json.loads(self.finish(one, "T1", evidence_text(
+            "T1", gotchas="The fixture leaks a temp dir.",
+            proposals="### P1: cache the parse\nFaster. Rejected: reparse."), verify=True))
+        self.finish(two, "T2", evidence_text("T2"), verify=False)
+        self.ws("settle", "T1", "T2")
+        self.assertEqual(self.by_id("T1")["status"], "done")
+        self.assertEqual(self.by_id("T2")["status"], "in-progress")
+
+    def finish(self, where: Path, task_id: str, evidence: str, verify: bool) -> str:
+        """Code, verify (its --json output), evidence, commit, as a worker does."""
+        (where / "src").mkdir(exist_ok=True)
+        (where / "src" / f"{task_id}.txt").write_text("x\n")
+        out = ""
+        if verify:
+            code, out, err = self.ws_at(where, "verify", task_id, "-w", "alpha", "--json")
+            self.assertEqual(code, 0, out + err)
+        folder = where / "workstreams" / "alpha" / "evidence"
+        folder.mkdir(exist_ok=True)
+        (folder / f"{task_id}.md").write_text(evidence)
+        self.git_at(where, "add", "-A")
+        self.git_at(where, "commit", "-q", "-m", f"{task_id} work")
+        return out
+
+    def assert_valid(self, name: str, value: object) -> None:
+        schema = load_schema(name)
+        self.assertEqual(problems(value, schema, schema), [], json.dumps(value, indent=1)[:800])
+
+    def test_c1_review_whole_validates(self) -> None:
+        whole = json.loads(self.ok("review", "--whole", "-w", "alpha"))
+        self.assertNotIn("error", whole)
+        self.assertEqual([t["id"] for t in whole["tasks"]], ["T1"])
+        self.assertTrue(whole["files"])
+        self.assert_valid("review-whole", whole)
+        with_hunks = json.loads(self.ok("review", "--whole", "-w", "alpha", "--file",
+                                        "src/T1.txt"))
+        self.assertIn("hunks", with_hunks)
+        self.assert_valid("review-whole", with_hunks)
+        schema = load_schema("review-whole")
+        for bad in ({**whole, "extra": 1}, {**whole, "tasks": [{"id": "T1"}]},
+                    {k: v for k, v in whole.items() if k != "foreign"}):
+            with self.subTest(bad=bad):
+                self.assertTrue(problems(bad, schema, schema))
+
+    def test_c1_retro_json_validates(self) -> None:
+        digest = json.loads(self.ok("retro", "-w", "alpha", "--json"))
+        for source in ("gotchas", "decisions", "refusals", "briefs"):
+            self.assertTrue(digest[source], source)
+        self.assert_valid("retro", digest)
+        schema = load_schema("retro")
+        for bad in ({**digest, "extra": 1}, {**digest, "gotchas": [{"task": "T1"}]},
+                    {**digest, "briefs": [{"task": "T3", "tokens": "many", "budget": 1}]}):
+            with self.subTest(bad=bad):
+                self.assertTrue(problems(bad, schema, schema))
+
+    def test_the_other_json_outputs_validate(self) -> None:
+        self.assert_valid("verify", self.verified)
+        self.assert_valid("show", json.loads(self.ok("show", "T1", "-w", "alpha", "--json")))
+        self.assert_valid("next", json.loads(self.ok("next", "-w", "alpha", "--json")))
+        _, out, _ = self.ws("doctor", "--json")
+        self.assert_valid("doctor", json.loads(out))
+        _, out, _ = self.ws("audit", "context", "-w", "alpha", "--json")
+        self.assert_valid("audit", json.loads(out))
+        self.assert_valid("launch-check", json.loads(self.ok(
+            "launch", "check", "-w", "alpha", "--kind", "run", "--json")))
+        agents = json.loads(self.ok("launch", "agents", "--json"))
+        self.assertTrue(agents["agents"])
+        self.assert_valid("launch-agents", agents)
+        self.assert_valid("launch-argv", json.loads(self.ok(
+            "launch", "argv", "-w", "alpha", "--agent", agents["agents"][0]["agent"],
+            "--prompt-kind", "run", "--json")))
 
 
 if __name__ == "__main__":

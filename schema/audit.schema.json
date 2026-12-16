@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ws audit --json",
+  "description": "audit context: one row per role against its limit. audit usage: one report per agent with transcripts.",
+  "type": "array",
+  "items": {
+    "oneOf": [
+      {
+        "$ref": "#/$defs/roleRow"
+      },
+      {
+        "$ref": "#/$defs/usageReport"
+      }
+    ]
+  },
+  "$defs": {
+    "roleRow": {
+      "type": "object",
+      "required": [
+        "role",
+        "tokens",
+        "budget",
+        "ok"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "type": "string"
+        },
+        "tokens": {
+          "type": "integer"
+        },
+        "budget": {
+          "type": "integer"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      }
+    },
+    "usageReport": {
+      "type": "object",
+      "required": [
+        "agent",
+        "since",
+        "until",
+        "roles"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "since": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "until": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "roles": {
+          "description": "Per role: the sessions counted and the median of each figure; null where no session reached it.",
+          "type": "object"
+        }
+      }
+    }
+  }
+}

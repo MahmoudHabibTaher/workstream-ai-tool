@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ws retro --json",
+  "description": "A workstream's retro digest: what its tasks left behind, each entry with its task.",
+  "type": "object",
+  "required": [
+    "workstream",
+    "gotchas",
+    "blocked",
+    "decisions",
+    "refusals",
+    "briefs"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "workstream": {
+      "type": "string"
+    },
+    "gotchas": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "blocked": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "decisions": {
+      "description": "Decisions tasks proposed; task is who proposed it.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "refusals": {
+      "description": "Settle refusals recorded on this machine.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "briefs": {
+      "description": "Briefs over budget.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "task",
+          "tokens",
+          "budget"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "task": {
+            "type": "string"
+          },
+          "tokens": {
+            "type": "integer"
+          },
+          "budget": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": [
+        "task",
+        "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "task": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
