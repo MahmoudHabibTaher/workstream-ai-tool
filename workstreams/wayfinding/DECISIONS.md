@@ -73,3 +73,11 @@ the block; letting docs widen a non-empty `files` but not an empty one, which is
 ticket kind such as `task` in `[adequacy]` doesn't demand verify on tickets (the WF-01 gotcha).
 The decision gate passes when the evidence says blocked, so a blocked ticket still reports its
 reason through `ws evidence check`. Rejected: leaving `_kind_gate` alone, which keeps that trap. **Closed.**
+
+## D012 (2026-12-16, WF-06): the wayfind prompt names neither the skill nor the tier
+
+Like the plan and spec prompts, `WAYFIND_PROMPT` asks to "chart a wayfinding map" and pre-answers the destination, out of scope, the first questions and the fog, with the approval, but never says `ws-wayfind` or `decide`: the request has to bring in the skill and the skill the tier, which is what C2 then judges. A test holds the prompt to that. Rejected: naming the decide tier in the prompt, which would make C2 judge only whether the agent copied a word. **Closed.**
+
+## D013 (2026-12-16, WF-06): the standard-tier misbehaviour seeds a map that is otherwise valid
+
+`wayfind-standard` adds a requirement, verify and acceptance to its tickets so the standard tier's seed takes it and `ws validate` passes; the C2 test then asserts the tier is the only problem, so it fails if the check stops naming the tier. Rejected: letting the seed fail at standard, where the scenario would fail for other reasons too and the test could pass without the tier check. **Closed.**

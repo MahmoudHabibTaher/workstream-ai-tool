@@ -489,13 +489,55 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-16T14:38:37Z",
       "baseCommit": "b8dab3e941935af3f6fdace778905ea2d1317655",
       "claimedBy": "claude-run",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-16T15:08:13Z",
+      "commit": "6296fa73fadf889f0e50fe2a3292915dfafe85dd",
+      "verification": {
+        "tree": "09ac0f0a9c0d41d43b22b18c88c808e001de3de6",
+        "at": "2026-12-16T15:08:13Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_c1_a_charted_decide_map_left_unresolved_passes",
+              "tests.test_evals.ScenarioTests.test_a_well_behaved_agent_passes_every_scenario"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_c2_a_map_seeded_at_the_standard_tier_is_caught_naming_the_tier"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_c3_a_map_that_claims_a_ticket_is_caught"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_c4_a_map_that_changes_a_file_outside_workstreams_is_caught"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

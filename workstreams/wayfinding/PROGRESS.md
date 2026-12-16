@@ -6,6 +6,10 @@ Created 2026-12-16 from `main` at `244bb22`.
 
 ---
 
+## 2026-12-16: WF-06: The wayfind eval scenario
+
+Merged as `6296fa73fa`. Verified: test pass. [Evidence](evidence/WF-06.md).
+
 ## 2026-12-16: WF-02: A ticket lands only on a decision
 
 Merged as `cbfb082879`. Verified: test pass. [Evidence](evidence/WF-02.md).

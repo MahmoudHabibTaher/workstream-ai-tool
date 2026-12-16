@@ -1,16 +1,13 @@
 # Session handoff
 
-**State:** 3/8 done on `main` at `cbfb082`, as of 2026-12-16.
+**State:** 4/8 done on `main` at `6296fa7`, as of 2026-12-16.
 
-**Just landed:** WF-02 (`cbfb082879`)
+**Just landed:** WF-06 (`6296fa73fa`)
 
-**Still in progress:** WF-06 (claude-run)
+**Still in progress:** WF-04 (claude-run)
 
-**Next:** `ws claim --commit WF-04` (phase 3).
+**Next:** Nothing is ready: see the blocked tasks below, or anything still in progress.
 
 **Gotchas:**
-- WF-02: - `tasks._verify_errors` (validate time) still applies `[adequacy]` to a ticket's kind; only the
-  settle-time `_kind_gate` is exempted here, since `tasks.py` isn't in this task's files.
-- The worker rules section of every brief (`protocol.section("worker")`) still mentions
-  `ws verify` ("Stop rather than guess when `ws verify` can't pass"); a ticket's finish steps
-  don't. C7 checks only the finish section.
+- WF-06: - `check_wayfind` reads the tier from the registry row (`workstreams.json`), not from the queue.
+- A real `make eval AGENT=claude-code SCENARIOS=wayfind` depends on WF-02's ws-wayfind skill being able to chart headless from this prompt; it was not run here (R9 belongs to a later task).
