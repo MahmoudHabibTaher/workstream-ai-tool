@@ -446,14 +446,15 @@ def _check_decision(project: Project, ws: dict, because: str) -> None:
 
 def _added_by(project: Project, ws: dict, path: Path, because: str | None,
               command: str) -> str | None:
-    """The decision new tasks record as addedBy. A standard or full queue seeded from an
-    approved plan needs one, since the plan no longer covers them; a lite workstream may have
-    no log, and a queue with no plan record has nothing approved to depart from."""
+    """The decision new tasks record as addedBy. A standard, full or decide queue seeded from
+    an approved plan needs one, since the plan no longer covers them (on a decide map, fog
+    graduates into a ticket only by a decision); a lite workstream may have no log, and a
+    queue with no plan record has nothing approved to depart from."""
     if because:
         _check_decision(project, ws, because)
         return because
     approved = "plan" in tasks.read_raw(path)
-    if approved and ws.get("tier", "standard") in tasks.REQUIREMENT_TIERS:
+    if approved and ws.get("tier", "standard") in tasks.LOGGED_TIERS:
         raise Refused(f"{command} on a queue with an approved plan needs --because <Dnnn>, "
                       "the decision that added the task; record it first")
     return None

@@ -8,7 +8,7 @@ left once a folder has been pruned.
         "id": str, "title": str, "summary": str, "status": str,
         "taskPrefix": str | null,   # every task id starts with this, when set
         "path": str,                # the folder, relative to the repo root
-        "tier": "lite" | "standard" | "full",
+        "tier": "lite" | "standard" | "full" | "decide",
         "created": "YYYY-MM-DD", "startedAt": str | null, "completedAt": str | null,
         "baseCommit": str,          # the commit the plan was written against
         "dependsOn": [str],         # other workstream ids that must be done first
@@ -50,9 +50,11 @@ REQUIRED_FILES = {
     "lite": ("PLAN.md", TASKS_NAME),
     "standard": ("PLAN.md", TASKS_NAME, "DECISIONS.md", "PROGRESS.md", "session_handoff.md"),
     "full": ("PLAN.md", TASKS_NAME, "DECISIONS.md", "PROGRESS.md", "session_handoff.md"),
+    # A decision map: its tickets are resolved by decisions, so it keeps the log.
+    "decide": ("PLAN.md", TASKS_NAME, "DECISIONS.md", "PROGRESS.md", "session_handoff.md"),
 }
 # A file a tier starts from a different template for.
-TEMPLATE_FOR = {("lite", "PLAN.md"): "PLAN.lite.md"}
+TEMPLATE_FOR = {("lite", "PLAN.md"): "PLAN.lite.md", ("decide", "PLAN.md"): "PLAN.decide.md"}
 
 
 def new_registry() -> dict:

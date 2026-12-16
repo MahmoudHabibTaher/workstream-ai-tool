@@ -63,6 +63,76 @@ class LiteTests(TierCase):
         self.assertNotIn("release:", self.ok("status", "-w", "w"))
 
 
+BLOCKING_GATES = '[gates]\nscope = "block"\nverify = "block"\n'
+
+
+class DecideTests(TierCase):
+    """A decide map: typed tickets, resolved by decisions, with no verify or files."""
+
+    def test_c1_new_decide_scaffolds_a_map(self) -> None:
+        self.ok("new", "m", "--title", "M", "--summary", "s", "--tier", "decide")
+        folder = self.ws_dir / "m"
+        names = {p.name for p in folder.iterdir()}
+        self.assertLessEqual({"PLAN.md", "DECISIONS.md", "PROGRESS.md", "session_handoff.md",
+                              "tasks_list.json"}, names)
+        plan = (folder / "PLAN.md").read_text()
+        for heading in ("## Destination", "## Notes", "## Not yet specified",
+                        "## Out of scope", "## Tickets"):
+            self.assertIn(heading, plan)
+        self.assertNotIn("## 2. Requirements", plan)
+        self.assertEqual(self.entry("m")["tier"], "decide")
+
+    def test_c2_a_ticket_needs_no_verify_or_files_under_blocking_gates(self) -> None:
+        self.append_config(BLOCKING_GATES)
+        self.make("decide")
+        self.seed_ok([task("W1", 10, kind="research")], "w")
+        out = self.ok("validate", "-w", "w")
+        self.assertNotIn("[gates]", out)
+
+    def test_c3_a_kind_outside_the_ticket_types_is_refused(self) -> None:
+        self.make("decide")
+        self.place([task("W1", 10, kind="behaviour")], "w")
+        out = self.fails("validate", "-w", "w")
+        self.assertIn("'behaviour'", out)
+        for kind in ("research", "prototype", "grilling", "task"):
+            self.assertIn(kind, out.split("'behaviour'", 1)[1])
+
+    def test_c4_a_grilling_ticket_needs_the_user(self) -> None:
+        self.make("decide")
+        self.place([task("W1", 10, kind="grilling")], "w")
+        out = self.fails("validate", "-w", "w")
+        self.assertIn("W1: a grilling ticket needs the user", out)
+        self.assertIn("requires ['user']", out)
+        self.write_queue([], "w")
+        self.place([task("W1", 10, kind="grilling", requires=["user"])], "w")
+        self.ok("validate", "-w", "w")
+        self.assertIn("foreground", self.ok("show", "W1", "-w", "w"))
+
+    def test_a_prototype_ticket_needs_the_user_too(self) -> None:
+        self.make("decide")
+        self.place([task("W1", 10, kind="prototype")], "w")
+        self.assertIn("a prototype ticket needs the user", self.fails("validate", "-w", "w"))
+
+    def test_a_project_that_does_not_allow_user_is_told_why(self) -> None:
+        self.append_config('[requires]\nvalues = ["browser"]\nforeground = ["browser"]\n')
+        self.make("decide")
+        self.place([task("W1", 10, kind="grilling")], "w")
+        out = self.fails("validate", "-w", "w")
+        self.assertIn("[requires] doesn't allow 'user'", out)
+
+    def test_c5_a_standard_task_still_needs_verify_under_the_gate(self) -> None:
+        self.append_config('[gates]\nverify = "block"\n')
+        self.make("standard")
+        self.place([task("S1", 10, files=["a.txt"])], "w")
+        out = self.fails("validate", "-w", "w")
+        self.assertIn('S1: has no verify commands, which [gates] verify = "block" needs', out)
+
+    def test_other_tiers_ignore_ticket_kinds(self) -> None:
+        self.make("standard")
+        self.place([task("S1", 10, kind="grilling")], "w")
+        self.assertNotIn("ticket", self.ok("validate", "-w", "w"))
+
+
 class StandardTests(TierCase):
     def test_a_standard_workstream_keeps_the_log_files(self) -> None:
         self.ok("new", "w", "--title", "T", "--summary", "s")

@@ -5,7 +5,7 @@ Envelope, schema version 3:
     {
       "schemaVersion": 3, "source": str, "updated": "YYYY-MM-DD",
       "protocolVersion": str,      # the protocol this workstream was planned against
-      "tier": "lite" | "standard" | "full",
+      "tier": "lite" | "standard" | "full" | "decide",
       "scope": {"inScope": [str], "outOfScope": [str], "rule": str},   # optional
       "plan": {"approvedBy": str, "approvedAt": "YYYY-MM-DD", "sha256": str},   # from a plan
       "tasks": [...]
@@ -30,12 +30,21 @@ from workstream.fsutil import now_iso, today, write_json
 
 SCHEMA_VERSION = 3
 PROTOCOL_VERSION = "1"
-TIERS = ("lite", "standard", "full")
+TIERS = ("lite", "standard", "full", "decide")
 # The tier that ships: only this one must say what each task does to a release.
 RELEASING_TIER = "full"
 # Tiers on which a plan must state requirements and cite every one, and a task of a kind in
 # [cases] kinds must state a case.
 REQUIREMENT_TIERS = ("standard", "full")
+# Tiers on which `ws add` to a seeded queue must name a logged decision (`--because`).
+LOGGED_TIERS = ("standard", "full", "decide")
+# A decision map: its tasks are tickets, resolved by a recorded decision, not verify commands.
+DECIDE_TIER = "decide"
+# The kinds a ticket on a decide map may be.
+TICKET_KINDS = ("research", "prototype", "grilling", "task")
+# The ticket kinds that need the user, so must list `user` in requires.
+HITL_KINDS = ("grilling", "prototype")
+HITL_REQUIRES = "user"
 STATUS_VALUES = ("todo", "in-progress", "blocked", "done", "deferred")
 # The statuses the open-task rules apply to; done and deferred are history.
 OPEN_STATUSES = ("todo", "in-progress", "blocked")
@@ -443,9 +452,34 @@ def _verify_errors(task: dict, label: str, config: Config) -> list[str]:
     return errors
 
 
-def _gate_errors(task: dict, label: str, config: Config) -> list[str]:
+def _ticket_errors(task: dict, label: str, config: Config) -> list[str]:
+    """A decide-map ticket's kind outside TICKET_KINDS, or a HITL kind without `user` in
+    requires (saying why when the project's [requires] doesn't allow `user`)."""
+    kind = task.get("kind")
+    if kind not in TICKET_KINDS:
+        return [f"{label}: kind {kind!r} is not a ticket type on a decide map; it must be one "
+                f"of {', '.join(TICKET_KINDS)}"]
+    requires = task.get("requires", [])
+    if kind in HITL_KINDS and not (is_type(requires, STR_LIST) and HITL_REQUIRES in requires):
+        message = (f"{label}: a {kind} ticket needs the user: it must list requires "
+                   f"[{HITL_REQUIRES!r}]")
+        if HITL_REQUIRES not in config.requires_values:
+            message += (f", but [requires] doesn't allow {HITL_REQUIRES!r}, so add it to "
+                        f"[requires] values to write one")
+        elif HITL_REQUIRES not in config.foreground_requires:
+            message += (f", and [requires] foreground must include {HITL_REQUIRES!r} so it "
+                        f"runs in the foreground")
+        return [message]
+    return []
+
+
+def _gate_errors(task: dict, label: str, config: Config,
+                 tier: str = "standard") -> list[str]:
     """What a blocking [gates] setting would stop at settle, reported early: an open task with
-    no `files` under scope = "block", or no verify commands under verify = "block"."""
+    no `files` under scope = "block", or no verify commands under verify = "block". A ticket
+    on a decide map is resolved by a decision, so neither gate applies to it."""
+    if tier == DECIDE_TIER:
+        return []
     errors = []
     if config.scope_gate == "block" and not task.get("files"):
         errors.append(f'{label}: lists no files, which [gates] scope = "block" needs')
@@ -516,7 +550,8 @@ def validate_tasks(tasks: list[dict], repo_root: Path, config: Config,
     only, a missing releaseImpact (on a full workstream), a docs path that doesn't
     exist, a mode that requires contradicts, an unknown verify key, a verify that falls
     short of the task's kind, no files or no verify commands where [gates] makes that gate
-    block, cases with no [cases] command, or awaits naming a decision not in `decision_ids` (the log's
+    block (not on a decide map), on a decide map a kind outside TICKET_KINDS or a HITL kind
+    without requires user, cases with no [cases] command, or awaits naming a decision not in `decision_ids` (the log's
     ids; None skips the check). Warnings: an open task's needsUserDecision with nothing in
     awaits, a files path missing on an open task (it may be one the task creates), an open task's verify command whose leading VAR=x stops at its first
     step, an open task's acceptance item naming a tracking file, an open task
@@ -552,7 +587,9 @@ def validate_tasks(tasks: list[dict], repo_root: Path, config: Config,
             errors.append(f"{label}: requires {forcing} but mode is "
                           f"{t.get('mode', 'background')!r}; it must be 'foreground'")
         errors += _verify_errors(t, label, config)
-        errors += _gate_errors(t, label, config)
+        errors += _gate_errors(t, label, config, tier)
+        if tier == DECIDE_TIER:
+            errors += _ticket_errors(t, label, config)
         if is_type(t.get("acceptance", []), ACCEPTANCE) and cases(t) and not config.case_command:
             errors.append(f"{label}: has cases but the project has no [cases] command")
         if tier in REQUIREMENT_TIERS and missing_cases(t, config):

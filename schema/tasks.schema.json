@@ -23,7 +23,8 @@
       "enum": [
         "lite",
         "standard",
-        "full"
+        "full",
+        "decide"
       ]
     },
     "scope": {
