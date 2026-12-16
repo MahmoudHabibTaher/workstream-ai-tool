@@ -6,6 +6,10 @@ Created 2026-12-16 from `main` at `244bb22`.
 
 ---
 
+## 2026-12-16: WF-08: End-to-end proof, evals and decision record
+
+Merged as `202b30f0d6`. Verified: test pass, audit pass. [Evidence](evidence/WF-08.md).
+
 ## 2026-12-16: WF-07: Install in this repo
 
 Merged as `77284339d8`. Verified: test pass, audit pass. [Evidence](evidence/WF-07.md).

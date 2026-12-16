@@ -107,3 +107,11 @@ It also carries ws-plan's pointer and a protocol row for HITL tickets needing th
 Changes: WF-08.
 
 The wayfind eval failed because charting created epics/ in a project with no epics folder: ws-wayfind's step 6 linked or created an epic unconditionally, while ws-plan does so only 'if the project has an epics folder' and D008 applies the epics requirement to maps. Rejected: loosening check_wayfind to allow an epic scaffold, which would add epics/ to every project that charts a map. **Closed.**
+
+## D020 (2026-12-16, WF-08): Fog graduation in the end-to-end run needed a nudge; the plan's step 3 is otherwise met
+
+Step 3 expected the agent to graduate one fog patch with `ws decide` then `ws add --because`. The ticket's fifth answer settled F2, but the agent acted on it only when asked whether the map needed to change. It then recorded D003 with `ws decide` and updated two tickets `--because D003`. It added no ticket, which is right for a patch that needs none. `ws add --because` is covered by WF-01's tests and was checked by hand to refuse without a decision. This is recorded as left open in 0029. Rejected: re-running step 3 with a prompt naming fog, which would prove only that the agent follows the prompt. **Closed.**
+
+## D021 (2026-12-16, WF-08): Only `wayfind` and `plan-epic` were re-run after D019
+
+D019 changed only ws-wayfind's text. `wayfind` is the scenario that loads it, and `plan-epic` is the one with `[epics]` required where the epic wording matters. The other 17 scenarios passed on the same code apart from that one skill file. Rejected: a second full run (about $6.30) for text those scenarios never load. **Closed.**

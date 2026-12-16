@@ -1,10 +1,11 @@
 # Session handoff
 
-**State:** 7/8 done on `main` at `7728433`, as of 2026-12-16.
+**State:** 8/8 done on `main` at `202b30f`, as of 2026-12-16.
 
-**Just landed:** WF-07 (`77284339d8`)
+**Just landed:** WF-08 (`202b30f0d6`)
 
-**Next:** `ws claim --commit WF-08` (phase 6).
+**Next:** The queue is finished; `ws close` closes the workstream.
 
 **Gotchas:**
-- WF-07: - `ws status` and `ws list` still don't print a workstream's tier (WF-05's gotcha); a coordinator can't tell a decide-tier map from them.
+- WF-08: - `ws status` and `ws list` don't print a workstream's tier (WF-05's gotcha).
+- ws-wayfind doesn't prompt the agent to check fog after a ticket's answer settles a patch (D020). A line in "Work the map" could ask for it.
