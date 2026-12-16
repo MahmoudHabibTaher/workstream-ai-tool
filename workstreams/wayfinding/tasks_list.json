@@ -654,7 +654,7 @@
         "test",
         "audit"
       ],
-      "branch": "",
+      "branch": "task/wf-05",
       "blockedBy": [
         "WF-04"
       ],
@@ -665,10 +665,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-16T15:22:45Z",
+      "baseCommit": "b894d7f4b7bbc2ad418fdc55f73f6ca225fc7b9b",
+      "claimedBy": "claude-run",
       "completedAt": null,
       "commit": null,
       "verification": null,
