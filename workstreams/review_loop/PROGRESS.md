@@ -6,6 +6,10 @@ Created 2026-12-16 from `main` at `244bb22`.
 
 ---
 
+## 2026-12-16: RL-13: A dirty-registry refusal says how to clear it
+
+Merged as `9ba584f110`. Verified: test pass. [Evidence](evidence/RL-13.md).
+
 ## 2026-12-16: RL-12: A schema for every JSON output
 
 Merged as `14cb8774cf`. Verified: test pass. [Evidence](evidence/RL-12.md).

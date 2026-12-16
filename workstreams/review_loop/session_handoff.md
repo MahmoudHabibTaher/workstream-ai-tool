@@ -1,16 +1,16 @@
 # Session handoff
 
-**State:** 11/14 done on `main` at `14cb877`, as of 2026-12-16.
+**State:** 12/14 done on `main` at `9ba584f`, as of 2026-12-16.
 
-**Just landed:** RL-12 (`14cb8774cf`)
+**Just landed:** RL-13 (`9ba584f110`)
 
-**Still in progress:** RL-11 (coordinator), RL-13 (coordinator)
+**Still in progress:** RL-11 (coordinator), RL-14 (coordinator)
 
 **Text to apply:**
 - RL-10: epics/core/review-loop.md (evidence/RL-10.md)
 
-**Next:** `ws claim --commit RL-14` (phase 4).
+**Next:** Nothing is ready: see the blocked tasks below, or anything still in progress.
 
 **Gotchas:**
-- RL-12: - test_settle imports `load_schema` and `problems` from test_schema, so test_schema can't import SettleTestCase (a circular import); the sample workstream's few worker steps are written out in JsonOutputsValidateTests.
-- `audit context` and `audit usage` print different row shapes under one --json; audit.schema.json takes either per item (oneOf).
+- RL-13: - `src/workstream/launch.py` (the launch-time "dirty" check, around line 86) still says only "uncommitted tracking paths (an orchestrator may be mid-step): ..." without the fix. It is outside this task's expected files, so it was left alone; it could reuse `act.dirty_refusal`'s wording.
+- `src/workstream/settle.py` `check_checkout` refuses with "uncommitted changes:" and no fix either; same note.

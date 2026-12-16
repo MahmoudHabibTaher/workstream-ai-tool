@@ -1316,13 +1316,34 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-16T21:21:13Z",
       "baseCommit": "e7c1ab9ee2ea22b4f92263d1936b749b370830b9",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-16T22:01:55Z",
+      "commit": "9ba584f110647ab4190e1bcd1589f28f2d632560",
+      "verification": {
+        "tree": "b55b4282a1d46288bd1c7dfa137f293361d1076e",
+        "at": "2026-12-16T22:01:55Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_act.RefusalTests.test_c1_a_claim_after_an_uncommitted_ws_new_says_to_commit_the_registry"
+            ],
+            "verdict": "pass",
+            "base": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
