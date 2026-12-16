@@ -30,7 +30,9 @@
         "src/workstream/plan.py",
         "src/workstream/cli.py",
         "tests/test_tiers.py",
-        "tests/test_plan_tools.py"
+        "tests/test_plan_tools.py",
+        "schema/tasks.schema.json",
+        "schema/registry.schema.json"
       ],
       "docs": [],
       "acceptance": [
