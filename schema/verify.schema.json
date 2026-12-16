@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ws verify --json",
+  "description": "The run verify recorded: each verify command's result, and with cases each case's tests.",
+  "type": "object",
+  "required": [
+    "workstream",
+    "task",
+    "tree",
+    "at",
+    "branch",
+    "results",
+    "changedTree",
+    "missingOutput",
+    "problems"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "workstream": {
+      "type": "string"
+    },
+    "task": {
+      "type": "string"
+    },
+    "tree": {
+      "description": "The hash of the code verified; empty when git can't say.",
+      "type": "string"
+    },
+    "at": {
+      "type": "string"
+    },
+    "branch": {
+      "type": "string"
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "command",
+          "exit",
+          "seconds",
+          "verdict",
+          "reason",
+          "new",
+          "gone",
+          "known",
+          "log"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          },
+          "exit": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "seconds": {
+            "type": "number"
+          },
+          "verdict": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "new": {
+            "type": "array"
+          },
+          "gone": {
+            "type": "integer"
+          },
+          "known": {
+            "type": "integer"
+          },
+          "log": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "changedTree": {
+      "type": "boolean"
+    },
+    "missingOutput": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "item",
+          "expect"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "type": "integer"
+          },
+          "expect": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cases": {
+      "description": "With cases only: each case's tests, verdict and, on a branch record, its base run.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "overlay": {
+      "type": "object"
+    },
+    "branchBase": {
+      "description": "On a post-merge record: each case id's base verdict from the branch record.",
+      "type": "object"
+    },
+    "problems": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

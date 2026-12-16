@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ws launch argv --json",
+  "description": "The command line that starts an agent on a launch's prompt.",
+  "type": "object",
+  "required": [
+    "argv",
+    "effortLevels",
+    "permissionChoices"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "argv": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "effortLevels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "permissionChoices": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

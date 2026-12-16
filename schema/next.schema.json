@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ws next --json",
+  "description": "The next actionable task, as the queue holds it. With none, the command prints a line of text instead.",
+  "$ref": "tasks.schema.json#/$defs/task"
+}

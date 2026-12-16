@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ws doctor --json",
+  "description": "Every check, in order; the command exits 1 when a blocking one failed.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "name",
+      "ok",
+      "detail",
+      "blocking"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "name": {
+        "type": "string"
+      },
+      "ok": {
+        "type": "boolean"
+      },
+      "detail": {
+        "type": "string"
+      },
+      "blocking": {
+        "type": "boolean"
+      }
+    }
+  }
+}

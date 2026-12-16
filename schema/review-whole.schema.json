@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ws review --whole",
+  "description": "One workstream's integrated diff, from its baseCommit to the integration tip, limited to the paths its landed tasks touched. A git failure comes back as error, with what was gathered before it.",
+  "type": "object",
+  "required": [
+    "workstream",
+    "range",
+    "tasks",
+    "files",
+    "foreign"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "workstream": {
+      "type": "string"
+    },
+    "range": {
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      }
+    },
+    "tasks": {
+      "description": "The landed tasks whose diffs set the paths.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "commit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "added",
+          "removed"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "added": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "removed": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "foreign": {
+      "description": "First-parent commits in the range on those paths whose subject doesn't start with this workstream's id.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "commit",
+          "subject"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "commit": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "hunks": {
+      "description": "With --file: that file's hunks, cut at a whole hunk.",
+      "type": "object",
+      "required": [
+        "path",
+        "text",
+        "truncated"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "error": {
+      "type": "string"
+    }
+  }
+}
