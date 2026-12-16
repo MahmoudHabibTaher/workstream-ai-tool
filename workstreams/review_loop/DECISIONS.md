@@ -91,3 +91,15 @@ The wording D-STANDARDS suggested has ": " in it, which tests/test_adapt.py reje
 ## D017 (2026-12-16, RL-06): audit.py gets only a comment
 
 `role_text` already counts every section a skill names, so the reviewer stays `("ws-review",)` and picks up `standards` with no code change. Rejected: a code change that doesn't change behaviour. **Closed.**
+
+## D018 (2026-12-16, RL-07): there are eight skills, not seven, and the test and README say eight
+
+`wayfinding` landed first and already added ws-wayfind as the seventh skill (T15 expected six), so ws-retro is the eighth. Items 1 and 4 say "seven"; the test asserts all eight names and the README says "eight skills" and lists ws-retro. Rejected: keeping the word "seven", which would be false. **Closed.**
+
+## D019 (2026-12-16, RL-07): ws-retro's description is "Rank a workstream's retro digest into proposals; applies nothing unasked."
+
+D-RETRO-SKILL's example ("Turn a closing workstream's retro digest into ranked proposals; applies nothing unasked.") is 88 characters, 22 tokens by `audit.tokens`, over the 20 the plan allows. Rejected: the example wording. **Closed.**
+
+## D020 (2026-12-16, RL-07): the adapter notes for ws-retro say how to ask the owner which proposals to apply
+
+Claude Code: in calls of up to 4 questions, one per proposal in rank order. Copilot CLI: one call per proposal. Both put approving as the first option, the way the other skills' notes put the recommended answer first. Rejected: an empty note, since approval is the one step where the agents' tools differ. **Closed.**
