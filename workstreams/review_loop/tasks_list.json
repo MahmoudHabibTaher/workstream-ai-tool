@@ -452,13 +452,63 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-16T18:22:04Z",
       "baseCommit": "9f1272f40756b6d39b20bcac9a9dc283a097bab1",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-16T18:52:18Z",
+      "commit": "156d3b3a6de9950bfdee6a6d2c2030a0b532a42a",
+      "verification": {
+        "tree": "0c88a8760308b68334db1dfc977ca23764b50da6",
+        "at": "2026-12-16T18:51:26Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_retro.GotchaTests.test_c1_a_gotcha_is_listed_and_none_is_not"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_retro.BlockedTests.test_c2_a_blocked_reason_survives_the_task_landing"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_retro.DecisionTests.test_c3_a_tasks_decision_is_listed_and_the_users_is_not"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_retro.RefusalTests.test_c4_a_refused_settle_is_listed_with_its_failed_gate"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_retro.BriefAndEmptyTests.test_c5_a_brief_over_budget_is_listed_with_its_tokens",
+              "tests.test_retro.BriefAndEmptyTests.test_c5_with_nothing_to_report_each_section_says_none",
+              "tests.test_retro.BriefAndEmptyTests.test_c5_json_gives_the_same_entries_as_the_text"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

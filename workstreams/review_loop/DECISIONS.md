@@ -47,3 +47,15 @@ Rejected: `tests/*.py` and `CLAUDE.md` in the template, which name a stack and a
 
 `_case_errors` reports `case C1 holds must be true or false, got 'yes'`; `held_cases` reads only `holds is True`. `ws update --case` edits the case dict in place, so it keeps `holds` without new code (C7 proves it).
 Rejected: a third element on `item_cases`, per T7. **Closed.**
+
+## D008 (2026-12-16, RL-04): a `--dry-run` settle records no refusal
+
+A dry run is documented as "change nothing", and the log should hold only settles that were actually refused. Rejected: logging every stopped outcome including dry runs, which D-RETRO-CLI's "each stopped outcome" could be read to ask for. Tested by `tests.test_retro.RefusalTests.test_a_dry_run_records_nothing`. **Closed.**
+
+## D009 (2026-12-16, RL-04): a refusal entry is `{task, date, why, gates}`, and the digest renders it as `{task, text}` with text `<date>: <why> (<gate>: <detail>; ...)`
+
+Only blocking failed gates are kept. The date tells repeated refusals apart. Rejected: extra keys in the digest's entries, which D-RETRO-CLI fixes at `{task, text}`. **Closed.**
+
+## D010 (2026-12-16, RL-04): a Gotchas section counts as empty when it is blank or reads "None" (any case, with or without the full stop)
+
+Evidence is read from the integration checkout, or from the task's branch when the checkout has none (a task still blocked). Rejected: matching only the exact template text "None.". **Closed.**

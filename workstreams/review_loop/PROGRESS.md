@@ -6,6 +6,10 @@ Created 2026-12-16 from `main` at `244bb22`.
 
 ---
 
+## 2026-12-16: RL-04: ws retro digest and the settle refusal log
+
+Merged as `156d3b3a6d`. Verified: test pass. [Evidence](evidence/RL-04.md).
+
 ## 2026-12-16: RL-01: Config keys and the holds mark
 
 Merged as `1782f51183`. Verified: test pass. [Evidence](evidence/RL-01.md).
