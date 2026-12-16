@@ -22,3 +22,11 @@ D011: A decide map's PLAN.md has its own template: Destination, Notes, Not yet s
 D012: The wayfinder role's budget is 3000 tokens, like the planner's.
 
 Approved by user on 2026-12-16. **Closed.**
+
+## D002 (2026-12-16, WF-03): ws-plan step 2 also says "in this order" before its three topics
+
+The round line says "numbered and in that order", so ws-plan's list (outcome, out of scope, trade-off) became "in this order:" to give the line a referent, and the same sentence is used word for word in all three skills so one test constant and one rule-map wording cover them. Rejected: a different round sentence in ws-plan without an order reference. **Closed.**
+
+## D003 (2026-12-16, WF-03): Copilot CLI's question tool is taken to carry one question a call
+
+I couldn't check Copilot CLI's docs from this session (no web access used), so the note follows T11's premise: one call per question, in frontier order, recommended answer first. If its tool takes several, the note should match claude-code's wording. **Open.**

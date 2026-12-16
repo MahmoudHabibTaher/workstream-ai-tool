@@ -1,7 +1,12 @@
 # Session handoff
 
-**State: new.** Created 2026-12-16 from `main` at `244bb22`. No task has started.
+**State:** 1/8 done on `main` at `49a37c5`, as of 2026-12-16.
 
-**Next:** `ws claim --commit WF-01 WF-03` (phase 1).
+**Just landed:** WF-03 (`49a37c5d6e`)
 
-**Gotchas:** None.
+**Still in progress:** WF-01 (claude-run)
+
+**Open decisions:**
+- D003: Copilot CLI's question tool is taken to carry one question a call (waiting: WF-04, WF-05, WF-07, WF-08)
+
+**Next:** Nothing is ready: see the blocked tasks below, or anything still in progress.
