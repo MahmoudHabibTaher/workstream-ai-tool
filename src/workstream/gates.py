@@ -146,8 +146,7 @@ def verification_gates(project: Project, ws: dict, task: dict, trees: set[str],
     out.append(gate("the verified code is what would land", same,
                     "" if same else f"code changed since: `ws verify {task['id']}` on the branch"))
     if tasks.cases(task):
-        unproven = verify.case_problems(run, task, verify.case_links(text),
-                                         base=bool(project.config.case_tests))
+        unproven = verify.case_problems(run, task, verify.case_links(text))
         out.append(gate("every acceptance case has a passing test", not unproven,
                         f"{'; '.join(unproven)} (`ws verify {task['id']}`)" if unproven else ""))
     return out

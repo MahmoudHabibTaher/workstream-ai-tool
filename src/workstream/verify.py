@@ -291,12 +291,12 @@ def _same_links(case: dict, links: dict[str, list[str]]) -> bool:
     return {t["test"] for t in case.get("tests", [])} == set(links.get(case.get("id"), []))
 
 
-def case_problems(run: dict, task: dict, links: dict[str, list[str]],
-                  base: bool = False) -> list[str]:
+def case_problems(run: dict, task: dict, links: dict[str, list[str]]) -> list[str]:
     """Why this record doesn't show a passing test for every case the task has now, with the
-    tests the evidence links now. With base (a branch record under `[cases] tests`), each case
-    must also have passed on the base overlay. A post-merge record is never asked: on landed
-    work the merge base is HEAD and nothing is laid on top."""
+    tests the evidence links now. A record that ran the base (it has `overlay`: a branch record
+    under `[cases] tests`) also needs each case to have passed there. A post-merge record never
+    has one: on landed work the merge base is HEAD and nothing is laid on top."""
+    base = isinstance(run.get("overlay"), dict)
     recorded = {case.get("id"): case for case in run.get("cases", [])}
     problems = []
     for _, case_id, _ in tasks.cases(task):
@@ -372,10 +372,18 @@ def verify_task(project: Project, ws: dict, task: dict, keys: list[str] | None =
         run["cases"] = cases
         if laid is not None:
             run["overlay"] = laid
-    base = bool(project.config.case_tests) and record == LATEST
-    run["problems"] = run_problems(run, labels) + case_problems(run, task, links, base)
+        if record != LATEST and project.config.case_tests:
+            run["branchBase"] = _branch_base(load_run(project, ws["id"], task["id"]))
+    run["problems"] = run_problems(run, labels) + case_problems(run, task, links)
     write_json(directory / f"{record}.json", run)
     return run
+
+
+def _branch_base(branch: dict | None) -> dict[str, str]:
+    """{case id: its base verdict} from the branch record, for a post-merge record to carry: it
+    never runs the base itself, and what a settled task keeps reads it from here."""
+    return {case["id"]: case["base"]["verdict"] for case in (branch or {}).get("cases", [])
+            if isinstance(case.get("base"), dict) and case["base"].get("verdict")}
 
 
 def missing_output(task: dict, labels: list[str], results: list[dict]) -> list[dict]:
@@ -407,10 +415,10 @@ def run_problems(run: dict, labels: list[str]) -> list[str]:
     return problems
 
 
-def summary(run: dict, post_merge: str, branch: dict | None = None) -> dict:
+def summary(run: dict, post_merge: str) -> dict:
     """What a settled task keeps in its queue: the log and the command stay out. Each case's
-    base verdict comes from run, or from the branch record when run is a post-merge one, which
-    never runs the base."""
+    base verdict comes from its own base run, or for a post-merge record, which never runs the
+    base, from the branch record's verdict it carries."""
     results = []
     for r in run.get("results", []):
         entry = {"key": r["key"], "exit": r.get("exit"), "verdict": r.get("verdict")}
@@ -423,14 +431,15 @@ def summary(run: dict, post_merge: str, branch: dict | None = None) -> dict:
     kept = {"tree": run.get("tree", ""), "at": run.get("at", ""), "postMerge": post_merge,
             "results": results}
     if run.get("cases"):
-        on_branch = {case.get("id"): case for case in (branch or {}).get("cases", [])}
+        carried = run.get("branchBase") or {}
         kept["cases"] = []
         for case in run["cases"]:
             entry = {"id": case["id"], "tests": [t["test"] for t in case["tests"]],
                      "verdict": case["verdict"]}
-            based = case.get("base") or on_branch.get(case["id"], {}).get("base")
-            if isinstance(based, dict) and based.get("verdict") in (baseline.PASS, baseline.FAIL):
-                entry["base"] = based["verdict"]
+            based = (case["base"].get("verdict") if isinstance(case.get("base"), dict)
+                     else carried.get(case["id"]))
+            if based in (baseline.PASS, baseline.FAIL):
+                entry["base"] = based
             kept["cases"].append(entry)
     return kept
 

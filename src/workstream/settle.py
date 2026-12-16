@@ -292,8 +292,7 @@ def _record(project: Project, ws: dict, outcomes: list[dict], note: str | None) 
         for out in merged:
             how = out["postMerge"]
             tasks.update(queue, out["id"], config, status="done", commit=out["commit"],
-                         verification=verify.summary(out["run"] or {}, how,
-                                                      verify.load_run(project, ws["id"], out["id"])))
+                         verification=verify.summary(out["run"] or {}, how))
         for out in blocked:
             tasks.update(queue, out["id"], config, status="blocked",
                          blocked_reason=f"{out['why']}; evidence on {out['branch']}")
