@@ -28,7 +28,67 @@ class ProtocolTests(unittest.TestCase):
 
     def test_sections(self) -> None:
         self.assertEqual(set(protocol.sections()),
-                         {"worker", "files", "plan-shape", "task-schema", "stop"})
+                         {"worker", "files", "plan-shape", "map-shape", "task-schema", "stop"})
+
+    def test_map_shape_gives_the_decide_plan_the_ticket_types_and_the_fog_test(self) -> None:
+        text = protocol.section("map-shape")
+        # The sections in order, fog as ### F1 patches.
+        order = ["**Destination:**", "**Notes:**", "**Not yet specified:**",
+                 "**Out of scope:**", "**Tickets:**"]
+        self.assertEqual(sorted(order, key=text.index), order)
+        self.assertIn("one `### F1: <one line>` patch each", text)
+        self.assertIn("refuses it without a Destination", text)
+        # The four types and who drives each.
+        for row in ("| `research` | reading sources outside the repo and quoting them | "
+                    "AFK: a background worker |",
+                    "| `prototype` | building something small under its `files`, with the user | "
+                    "HITL: `requires` lists `user`",
+                    "| `grilling` | asking the user in rounds, never answering for them | "
+                    "HITL: `requires` lists `user` |",
+                    "| `task` | doing the work, or giving the user a checklist | "
+                    "Either: its `requires` chooses |"):
+            self.assertIn(row, text)
+        self.assertEqual({k for k in tasks.TICKET_KINDS if f"| `{k}` |" in text},
+                         set(tasks.TICKET_KINDS))
+        self.assertIn("**Fog or ticket:** can the question be stated precisely now?", text)
+        self.assertIn("Graduating a patch into a ticket, or ruling a ticket or a patch out of "
+                      "scope, is a decision naming it, recorded with `ws decide`.", text)
+        self.assertIn("`ws add --because <Dnnn>` and cites the patch in `findings`", text)
+        self.assertIn("`ws update <ticket> --status deferred`", text)
+
+    def test_the_wayfind_skill_charts_works_one_ticket_and_hands_off(self) -> None:
+        text = protocol.skill_text("ws-wayfind")
+        chart = text[text.index("## Chart a map"):text.index("## Work the map")]
+        work = text[text.index("## Work the map"):text.index("## Finish")]
+        finish = text[text.index("## Finish"):]
+        # Charting: the destination, then the frontier breadth-first.
+        self.assertLess(chart.index("**Grill the destination:**"),
+                        chart.index("**Grill the frontier breadth-first:**"))
+        self.assertIn("Interview in rounds", chart)
+        self.assertIn("**If no fog shows, make no map:** say so, and ask the user how to proceed",
+                      chart)
+        self.assertIn("ws new <id> --tier decide --epic <epic>", chart)
+        self.assertIn("ws seed -w <id> --from-plan <plan file>", chart)
+        self.assertIn("**Start research workers:** for each ready research ticket", chart)
+        self.assertIn("a background worker whose whole prompt is: run `ws brief <ticket> -w <id>`",
+                      chart)
+        # Working: one ticket, HITL only with the user, settle, graduate by decision.
+        self.assertIn("One ticket a session, research excepted", work)
+        self.assertIn("Never a second ticket in a session.", work)
+        self.assertIn("Resolve a grilling or prototype ticket only with the user", work)
+        self.assertIn("`ws settle -w <id> <ticket>`", work)
+        self.assertLess(work.index("ws decide"), work.index("ws add --because <Dnnn>"))
+        self.assertIn("`ws update <ticket> --status deferred --commit -w <id>`", work)
+        # Finishing: close and hand off, never build.
+        self.assertIn("`ws wave -w <id>` exits 2 and no fog is left", finish)
+        self.assertIn("`ws close -w <id>`", finish)
+        self.assertIn("hand off to ws-epic, ws-feature or ws-plan", finish)
+        self.assertIn("Never build the destination.", finish)
+        self.assertIn("ws protocol map-shape", text)
+        description = protocol.description(text)
+        self.assertEqual(description, "Chart a foggy idea as a map of decision tickets, and "
+                                      "resolve one a session. Never builds it.")
+        self.assertLessEqual(audit.tokens(description), 25)
 
     def test_the_schema_says_how_to_catch_a_filter_that_matches_nothing(self) -> None:
         row = next(line for line in protocol.section("task-schema").splitlines()
@@ -76,10 +136,10 @@ class ProtocolTests(unittest.TestCase):
         with self.assertRaisesRegex(WsError, "there is: worker"):
             protocol.section("nope")
 
-    def test_the_six_skills_exist_with_names_matching_their_folders(self) -> None:
+    def test_the_seven_skills_exist_with_names_matching_their_folders(self) -> None:
         self.assertEqual(protocol.skill_names(),
                          ["ws-coordinate", "ws-epic", "ws-feature", "ws-plan", "ws-review",
-                          "ws-run"])
+                          "ws-run", "ws-wayfind"])
         for name in protocol.skill_names():
             self.assertIn(f"name: {name}\n", protocol.skill_text(name))
             self.assertTrue(protocol.description(protocol.skill_text(name)))
@@ -166,6 +226,8 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(audit.SKILLS_BY_ROLE[audit.SPEC_WRITER], ("ws-epic",))
         self.assertEqual(audit.BUDGETS[audit.FEATURE_WRITER], 1500)
         self.assertEqual(audit.SKILLS_BY_ROLE[audit.FEATURE_WRITER], ("ws-feature",))
+        self.assertEqual(audit.BUDGETS[audit.WAYFINDER], 3000)
+        self.assertEqual(audit.SKILLS_BY_ROLE[audit.WAYFINDER], ("ws-wayfind",))
 
     def assert_spec_skill(self, name: str, phrases: tuple[str, ...]) -> str:
         """The phrases are there, it names no protocol section, and its description is short and
@@ -238,6 +300,20 @@ class AuditTests(unittest.TestCase):
                 text = adapt.skill_text(adapter, skill)
                 self.assertIn(note, text, (name, skill))
                 self.assertNotIn("one at a time", text, (name, skill))
+
+    def test_each_adapter_notes_wayfinds_rounds_and_research_workers(self) -> None:
+        notes = {
+            "claude-code": ("calls of up to 4 questions",
+                            'Start each research worker with the Agent tool: '
+                            '`subagent_type: "ws-worker"`, in the background'),
+            "copilot-cli": ("which takes one question a call",
+                            "Start each research worker with the `task` tool: agent type "
+                            "`ws-worker`, `mode: background`"),
+        }
+        for name, phrases in notes.items():
+            text = adapt.skill_text(adapt.load(name), "ws-wayfind")
+            for phrase in phrases:
+                self.assertIn(phrase, text, name)
 
     def test_plan_sends_an_epic_spec_to_ws_epic_and_a_feature_spec_to_ws_feature(self) -> None:
         text = protocol.skill_text("ws-plan")
