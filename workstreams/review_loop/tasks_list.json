@@ -1159,7 +1159,7 @@
             },
             {
               "id": "C2",
-              "case": "A row using 224 of 250 prints `ok`, and one using 251 of 250 still fails as over"
+              "case": "224 of 250 prints ok and 225 of 250 prints near, and 251 of 250 still fails as over (changed by D031)"
             }
           ]
         },
