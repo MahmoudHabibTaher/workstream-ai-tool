@@ -312,6 +312,20 @@ class SettingsTests(AdaptCase):
         self.assertFalse(self.path(".github/copilot/settings.json").exists())
 
 
+class KeptHookTests(AdaptCase):
+    def test_a_run_without_a_hook_flag_says_the_hook_stays_on(self) -> None:
+        self.ok("adapt", CLAUDE, "--hook")
+        out = self.ok("adapt", CLAUDE)
+        self.assertIn("hook: stays on, kept from .workstream/adapters.json", out)
+
+    def test_a_run_with_a_hook_flag_prints_no_kept_line(self) -> None:
+        for flag in ("--hook", "--no-hook", "--hook"):
+            out = self.ok("adapt", CLAUDE, flag)
+            self.assertNotIn("kept from", out)
+        out = self.ok("adapt", CLAUDE)
+        self.assertIn("kept from", out)
+
+
 class PluginTests(AdaptCase):
     def test_it_writes_a_plugin_with_names_as_a_plugin_has_them(self) -> None:
         out = self.root.parent / "plugin"
