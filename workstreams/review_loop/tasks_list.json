@@ -1133,6 +1133,223 @@
         ]
       },
       "blockedReason": null
+    },
+    {
+      "id": "RL-11",
+      "phase": 4,
+      "priority": 110,
+      "title": "Audit marks a row near its budget",
+      "kind": "behaviour",
+      "findings": [
+        "D030"
+      ],
+      "summary": "Make `ws audit context` mark a row `near` when it uses 90% or more of its budget and is still within it, so a plan sees the squeeze before adding a skill. Rows over budget stay as they are, and `near` doesn't fail the audit.",
+      "files": [
+        "src/workstream/audit.py",
+        "tests/test_audit.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "ws audit context marks a row near at 90% of its budget",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A row using 225 of 250 prints `near`, and the audit still exits 0"
+            },
+            {
+              "id": "C2",
+              "case": "A row using 224 of 250 prints `ok`, and one using 251 of 250 still fails as over"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": "D030",
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "RL-12",
+      "phase": 4,
+      "priority": 120,
+      "title": "A schema for every JSON output",
+      "kind": "behaviour",
+      "findings": [
+        "D030"
+      ],
+      "summary": "Add schemas under schema/ for `ws review --whole` and `ws retro --json`, and a test that every command taking `--json` has a schema there that its output validates against, so a new JSON output can't land without one.",
+      "files": [
+        "schema/",
+        "tests/test_schema.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "Every --json output has a schema it validates against",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "The output of `ws review --whole` and of `ws retro --json` on a sample workstream validates against their new schemas"
+            },
+            {
+              "id": "C2",
+              "case": "The test lists every subcommand whose parser takes --json and fails naming any that has no schema under schema/"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": "D030",
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "RL-13",
+      "phase": 4,
+      "priority": 130,
+      "title": "A dirty-registry refusal says how to clear it",
+      "kind": "behaviour",
+      "findings": [
+        "D030"
+      ],
+      "summary": "When an action refuses for a dirty tracking path, its message names the fix: commit those paths (for example after `ws new`), so the coordinator doesn't have to work it out.",
+      "files": [
+        "src/workstream/act.py",
+        "tests/test_act.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "The dirty tracking path refusal names the fix",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "After `ws new` leaves the registry uncommitted, `ws claim` refuses with a message naming the registry path and saying to commit it"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": "D030",
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "RL-14",
+      "phase": 4,
+      "priority": 140,
+      "title": "ws adapt says which hook setting it kept",
+      "kind": "behaviour",
+      "findings": [
+        "D030"
+      ],
+      "summary": "When `ws adapt <agent>` runs with neither --hook nor --no-hook, it prints the hook state it kept from adapters.json, so a past --hook doesn't stay on unnoticed.",
+      "files": [
+        "src/workstream/cli.py",
+        "src/workstream/adapt.py",
+        "tests/test_adapt.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "ws adapt prints the hook state it kept",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "After `ws adapt <agent> --hook`, a run with no hook flag prints that the hook stays on, kept from adapters.json"
+            },
+            {
+              "id": "C2",
+              "case": "A run with --hook or --no-hook prints no kept-setting line"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": "D030",
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
     }
   ],
   "scope": {

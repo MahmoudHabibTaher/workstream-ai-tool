@@ -1039,8 +1039,8 @@
         "core/review-loop"
       ],
       "progress": {
-        "total": 10,
-        "todo": 0,
+        "total": 14,
+        "todo": 4,
         "in-progress": 0,
         "blocked": 0,
         "done": 10,
