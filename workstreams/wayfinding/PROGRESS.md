@@ -6,6 +6,10 @@ Created 2026-12-16 from `main` at `244bb22`.
 
 ---
 
+## 2026-12-16: WF-07: Install in this repo
+
+Merged as `77284339d8`. Verified: test pass, audit pass. [Evidence](evidence/WF-07.md).
+
 ## 2026-12-16: WF-05: ws-run and ws-plan point to ws-wayfind; rule map and README
 
 Merged as `6815a5ca00`. Verified: test pass, audit pass. [Evidence](evidence/WF-05.md).
