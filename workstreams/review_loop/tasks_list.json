@@ -901,7 +901,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/rl-08",
       "blockedBy": [
         "RL-02",
         "RL-07"
@@ -913,10 +913,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-16T20:04:22Z",
+      "baseCommit": "497dc2c7f1a83516a3b9811c4e343d4fbb3343af",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
