@@ -105,14 +105,14 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "blocked",
       "startedAt": "2026-12-16T13:47:39Z",
       "baseCommit": "1995eef87c1a728123fca84582ec0c1b9a8b14b9",
       "claimedBy": "claude-run",
       "completedAt": null,
       "commit": null,
       "verification": null,
-      "blockedReason": null
+      "blockedReason": "the work is done and verified, but `make test` needs `decide` in the tier enums of schema/tasks.schema.json and schema/registry.schema.json, which are outside the task's files, so the scope gate fails; the coordinator must add both paths to WF-01's files, see P4; evidence on task/wf-01"
     },
     {
       "id": "WF-03",

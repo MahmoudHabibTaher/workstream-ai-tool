@@ -6,6 +6,10 @@ Created 2026-12-16 from `main` at `244bb22`.
 
 ---
 
+## 2026-12-16: WF-01 blocked
+
+the work is done and verified, but `make test` needs `decide` in the tier enums of schema/tasks.schema.json and schema/registry.schema.json, which are outside the task's files, so the scope gate fails; the coordinator must add both paths to WF-01's files, see P4. Evidence on `task/wf-01`.
+
 ## 2026-12-16: WF-03: Grilling rounds in ws-epic, ws-feature and ws-plan
 
 Merged as `49a37c5d6e`. Verified: test pass, audit pass. [Evidence](evidence/WF-03.md).
