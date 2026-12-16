@@ -63,6 +63,29 @@ Q1: a question only the user can settle
 
 Each `Qn:` line becomes an open decision, and seed refuses one that no task names in `awaits`.
 
+## map-shape
+
+A decide map's plan is one Markdown file with these sections, then the blocks `ws protocol plan-shape` shows. It needs no requirements, and `ws seed --from-plan` refuses it without a Destination.
+
+1. **Destination:** where the map leads: the decision or spec it ends in, and which of ws-epic, ws-feature or ws-plan it hands off to.
+2. **Notes:** what is already known, with sources and `file:line`, so no ticket redoes it.
+3. **Not yet specified:** the fog, one `### F1: <one line>` patch each: what isn't known well enough to ticket yet.
+4. **Out of scope:** what the map deliberately does not decide.
+5. **Tickets:** a table of id, type, title and blocked-by.
+
+A ticket is a task whose `kind` is its type. It has no `verify`: it lands only on a decision its evidence proposes.
+
+| Type | Resolved by | Driven |
+|---|---|---|
+| `research` | reading sources outside the repo and quoting them | AFK: a background worker |
+| `prototype` | building something small under its `files`, with the user | HITL: `requires` lists `user`, so it runs in the foreground |
+| `grilling` | asking the user in rounds, never answering for them | HITL: `requires` lists `user` |
+| `task` | doing the work, or giving the user a checklist | Either: its `requires` chooses |
+
+**Fog or ticket:** can the question be stated precisely now? If so, it is a ticket; if not, it stays fog.
+
+`PLAN.md` is immutable, so fog is never crossed out. Graduating a patch into a ticket, or ruling a ticket or a patch out of scope, is a decision naming it, recorded with `ws decide`. A graduated ticket follows with `ws add --because <Dnnn>` and cites the patch in `findings`, so its brief carries it; a ticket ruled out goes `ws update <ticket> --status deferred`.
+
 ## task-schema
 
 Required: `id` (`<PREFIX>-01`), `phase`, `priority` (10, 20, 30; the real order), `title`.

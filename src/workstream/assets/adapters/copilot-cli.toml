@@ -15,6 +15,7 @@ frontmatter = "tools: [\"read\", \"grep\", \"glob\", \"edit\", \"execute\"]\nstr
 ws-epic = "Ask a round with the question tool, which takes one question a call: one call per question, in frontier order, the recommended answer as the first choice."
 ws-feature = "Ask a round with the question tool, which takes one question a call: one call per question, in frontier order, the recommended answer as the first choice."
 ws-plan = "Ask a round with the question tool, which takes one question a call: one call per question, in frontier order, the recommended answer as the first choice. The plan file you write is what `ws seed --from-plan` reads."
+ws-wayfind = "Ask a round with the question tool, which takes one question a call: one call per question, in frontier order, the recommended answer as the first choice. Start each research worker with the `task` tool: agent type `{worker}`, `mode: background`, and `model` set to the model you are running as. It runs in the worktree `ws worktree create` already made."
 ws-run = "Start each worker with the `task` tool: agent type `{worker}`, `mode: background`, and `model` set to the model you are running as, because a default may be weaker. Each runs in a worktree `ws worktree create` already made. You are notified as each finishes; read its result once."
 
 [hook]
