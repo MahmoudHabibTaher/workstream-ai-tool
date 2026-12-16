@@ -11,7 +11,7 @@
         ".claude/skills/ws-plan/SKILL.md": "edfde85aeea6f3e3a45c0bab61ea33d0857a9ab228ee490a55a95a3d60ab5e20",
         ".claude/skills/ws-review/SKILL.md": "9fd6ba4f0df86eba25cb38aa05216381129ddedb8ee510713384b7d0094b2654",
         ".claude/skills/ws-run/SKILL.md": "d83a67b3ba9e61e58a95670b96c70d0bdcbec3c99985ed9844e14aac8586a916",
-        ".claude/skills/ws-wayfind/SKILL.md": "eb1a896cb7369fb92a626df036ee25fee8398795727bac3ca0837350e03c19fa",
+        ".claude/skills/ws-wayfind/SKILL.md": "13cf31623962dcf735787fcb744a044f465720c0c482552212aa8d4bf9bd2243",
         ".claude/agents/ws-worker.md": "9f66bcf2d233de9b52c3c799c1f0ce88b0d64dbc9f33466f7cdbce098e433b11"
       }
     },
@@ -25,7 +25,7 @@
         ".github/skills/ws-plan/SKILL.md": "1edb73c208ba36f8d21cded5be6e7af429765bdaf44248291be4933d4d80b4d7",
         ".github/skills/ws-review/SKILL.md": "9fd6ba4f0df86eba25cb38aa05216381129ddedb8ee510713384b7d0094b2654",
         ".github/skills/ws-run/SKILL.md": "023771807f9a8a2978692c78eea671d9e53bedee23d258a78b398814729dcd21",
-        ".github/skills/ws-wayfind/SKILL.md": "bb503bd0255eb5335e0e3fa18d64277e7cf9969be577084d2487dee6191e4264",
+        ".github/skills/ws-wayfind/SKILL.md": "cf1cb8c6ea48ed8e80e4049b2026c61b3ba33a7c9061d59b3c865fbb231c723c",
         ".github/agents/ws-worker.agent.md": "f9bf9ff97b6ba8ade5426fbb97483b53178525bc9fd9b3877831fefc5a74fcae"
       }
     }

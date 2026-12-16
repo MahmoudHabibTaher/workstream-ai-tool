@@ -14,9 +14,9 @@ A map is a decide-tier workstream whose tasks are tickets, each resolved by a de
 3. **Grill the frontier breadth-first:** every question one step from what is known, before going deeper on any. Each that can be stated precisely now is a ticket; the rest is fog.
 4. **If no fog shows, make no map:** say so, and ask the user how to proceed (ws-epic, ws-feature or ws-plan).
 5. **Write the map** per `ws protocol map-shape` and `ws protocol task-schema`, and present it compactly. Approving it creates the map; it starts nothing.
-6. **Create it,** linked to the epic its destination serves: choose one with `ws epic list`, or create it with `ws epic new <epic> --title "..." --summary "..."`.
+6. **Create it.** If the project has an epics folder, choose the epic its destination serves (`ws epic list`), or create it with `ws epic new <epic> --title "..." --summary "..."`, and pass it to the `new` command below as `--epic <epic>`.
    ```
-   ws new <id> --tier decide --epic <epic> --title "..." --summary "..." --prefix <PREFIX>
+   ws new <id> --tier decide --title "..." --summary "..." --prefix <PREFIX>
    ws seed -w <id> --from-plan <plan file> --approved-by <who>
    ws validate -w <id>
    ```

@@ -67,7 +67,11 @@ class ProtocolTests(unittest.TestCase):
         self.assertIn("Interview in rounds", chart)
         self.assertIn("**If no fog shows, make no map:** say so, and ask the user how to proceed",
                       chart)
-        self.assertIn("ws new <id> --tier decide --epic <epic>", chart)
+        self.assertIn("ws new <id> --tier decide --title", chart)
+        # The epic link is conditional, as in ws-plan (D019).
+        self.assertIn("If the project has an epics folder, choose the epic its destination serves",
+                      chart)
+        self.assertIn("pass it to the `new` command below as `--epic <epic>`", chart)
         self.assertIn("ws seed -w <id> --from-plan <plan file>", chart)
         self.assertIn("**Start research workers:** for each ready research ticket", chart)
         self.assertIn("a background worker whose whole prompt is: run `ws brief <ticket> -w <id>`",
