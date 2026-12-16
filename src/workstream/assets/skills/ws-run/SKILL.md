@@ -7,7 +7,7 @@ description: Run a planned workstream (claim a batch, start a clean worker per t
 
 You coordinate; workers do the tasks, each in a clean context. Never do a background task yourself, and never chain tasks in one context. Starting this skill is the go-ahead for the whole loop, up to the conditions in `ws protocol stop`.
 
-**Once, first:** `ws validate -w <id>`, `ws reconcile` and `ws status -w <id>`. Tell the user how many tasks and phases this covers. With no id, `ws list`; if several are open, ask which.
+**Once, first:** `ws validate -w <id>`, `ws reconcile` and `ws status -w <id>`. Tell the user how many tasks and phases this covers. With no id, `ws list`; if several are open, ask which. A decide-tier workstream is a map, worked with ws-wayfind: say so and stop before claiming anything.
 
 **Then loop:**
 

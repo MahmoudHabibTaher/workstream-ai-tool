@@ -72,7 +72,7 @@ ws seed -w my_work --from-plan approved-plan.md --approved-by "Your Name"
 ws baseline record
 ```
 
-A small job can use `--tier lite`, and one that ships a release `--tier full`. Commit that, then repeat until `ws wave` exits 2. The coordinator runs these:
+A small job can use `--tier lite`, and one that ships a release `--tier full`. An idea whose destination isn't clear yet is charted first with the ws-wayfind skill as `--tier decide`: a map of decision tickets, resolved one a session, that ends by handing off to a plan rather than building anything. Commit that, then repeat until `ws wave` exits 2. The coordinator runs these:
 
 ```bash
 ws claim --commit MW-01 MW-02
@@ -117,7 +117,7 @@ The rules agents follow are in the skills and in `ws protocol`, and `ws audit co
 | Path | What it holds |
 |---|---|
 | `src/workstream/` | The `ws` CLI: state, graph, registry, verify, brief, settle, worktrees, snapshot, guarded writes, review |
-| `src/workstream/assets/` | The protocol and the six skills: ws-plan, ws-coordinate, ws-run, ws-review, ws-epic and ws-feature |
+| `src/workstream/assets/` | The protocol and the seven skills: ws-plan, ws-coordinate, ws-run, ws-review, ws-epic, ws-feature and ws-wayfind |
 | `src/workstream/assets/web/` | The web UI's files, served as they are |
 | `schema/` | JSON Schemas for the files and the `snapshot` read model |
 | `docs/plan.md` | The build plan and its milestones |

@@ -326,6 +326,22 @@ class AuditTests(unittest.TestCase):
                          "Plan large work as a workstream of verifiable tasks "
                          "(traps, design, baseline). Never implements it.")
 
+    def test_run_sends_a_decide_map_to_ws_wayfind_and_stops(self) -> None:
+        text = protocol.skill_text("ws-run")
+        once = next(line for line in text.splitlines() if line.startswith("**Once, first:**"))
+        self.assertIn("A decide-tier workstream is a map, worked with ws-wayfind: say so and stop "
+                      "before claiming anything.", once)
+        # It is said before the loop claims anything.
+        self.assertLess(text.index("ws-wayfind"), text.index("ws claim"))
+
+    def test_plan_sends_an_unclear_destination_to_ws_wayfind(self) -> None:
+        text = protocol.skill_text("ws-plan")
+        step = next(line for line in text.splitlines() if line.startswith("2. "))
+        self.assertIn("Work whose destination isn't clear yet goes to ws-wayfind", step)
+        self.assertEqual(protocol.description(text),
+                         "Plan large work as a workstream of verifiable tasks "
+                         "(traps, design, baseline). Never implements it.")
+
     def test_a_section_a_skill_names_counts_toward_its_role(self) -> None:
         text = audit.role_text(("ws-plan",))
         self.assertIn(protocol.section("task-schema"), text)
