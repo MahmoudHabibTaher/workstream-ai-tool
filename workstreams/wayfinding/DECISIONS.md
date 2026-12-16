@@ -42,3 +42,19 @@ Checked the installed Copilot CLI 1.0.127 bundle: the ask_user schema is {questi
 Changes: WF-01.
 
 Adding the decide tier to tasks.TIERS makes test_enums_match_the_code require the same enum in both schema files; the diff there only adds "decide". Rejected: dropping the schema change, which leaves the test failing. **Closed.**
+
+## D006 (2026-12-16, WF-01): seed --from-plan passes the tier to validate_tasks only on a decide map
+
+T4 says "pass the workstream's tier". Passing it on every tier would make seeding a full plan refuse tasks without releaseImpact, which it accepts today, and the scope rule says every other tier lands exactly as before. So `plan.seed_from_plan` passes `decide` on a decide map and `standard` (the old default) otherwise. Rejected: passing the tier on every tier. **Closed.**
+
+## D007 (2026-12-16, WF-01): a decide map's ticket kind is checked on open tickets only, and an empty kind is refused
+
+`_ticket_errors` runs with the other open-task rules in `validate_tasks`, so a done ticket's history stays valid untouched. A ticket with no kind (`""`) is outside TICKET_KINDS and refused, since the brief and the plan say every ticket is one of the four types. Rejected: defaulting a missing kind to `task`. **Closed.**
+
+## D008 (2026-12-16, WF-01): the message for a HITL ticket without `user` adds why when [requires] stops it (T16)
+
+When `user` isn't in `[requires] values`, the error says to add it there; when it is allowed but not in `[requires] foreground`, it says foreground must include it. Rejected: a separate generic "unknown requires" message. **Closed.**
+
+## D009 (2026-12-16, WF-01): the task's files grow by schema/tasks.schema.json and schema/registry.schema.json
+
+`tests.test_schema.SchemaAgainstCodeTests.test_enums_match_the_code` requires the tasks schema's tier enum to equal `tasks.TIERS`, so adding `decide` fails `make test` unless the schema lists it; the registry schema's tier enum gets `decide` too so a decide row validates. Settled by D005, which adds both to WF-01's files. Rejected: leaving the schemas stale (make test fails) or skipping the schema test. **Closed.**

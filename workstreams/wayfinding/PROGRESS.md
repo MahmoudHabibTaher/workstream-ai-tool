@@ -6,6 +6,10 @@ Created 2026-12-16 from `main` at `244bb22`.
 
 ---
 
+## 2026-12-16: WF-01: The decide tier: scaffold, validate and seed a map
+
+Merged as `840cb21d92`. Verified: test pass. [Evidence](evidence/WF-01.md).
+
 ## 2026-12-16: WF-01 blocked
 
 the work is done and verified, but `make test` needs `decide` in the tier enums of schema/tasks.schema.json and schema/registry.schema.json, which are outside the task's files, so the scope gate fails; the coordinator must add both paths to WF-01's files, see P4. Evidence on `task/wf-01`.

@@ -105,14 +105,84 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "blocked",
+      "status": "done",
       "startedAt": "2026-12-16T13:47:39Z",
       "baseCommit": "1995eef87c1a728123fca84582ec0c1b9a8b14b9",
       "claimedBy": "claude-run",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
-      "blockedReason": "the work is done and verified, but `make test` needs `decide` in the tier enums of schema/tasks.schema.json and schema/registry.schema.json, which are outside the task's files, so the scope gate fails; the coordinator must add both paths to WF-01's files, see P4; evidence on task/wf-01"
+      "completedAt": "2026-12-16T14:38:31Z",
+      "commit": "840cb21d9238b1d8e53eec225262b148d7456b76",
+      "verification": {
+        "tree": "8de367edabc6dcfca4f44245c7daaaf43a860cdb",
+        "at": "2026-12-16T14:38:31Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_tiers.DecideTests.test_c1_new_decide_scaffolds_a_map"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_tiers.DecideTests.test_c2_a_ticket_needs_no_verify_or_files_under_blocking_gates",
+              "tests.test_plan_tools.DecideSeedFromPlanTests.test_c6_seeds_a_map_with_no_requirements_or_verify"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_tiers.DecideTests.test_c3_a_kind_outside_the_ticket_types_is_refused"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_tiers.DecideTests.test_c4_a_grilling_ticket_needs_the_user"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_tiers.DecideTests.test_c5_a_standard_task_still_needs_verify_under_the_gate"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C6",
+            "tests": [
+              "tests.test_plan_tools.DecideSeedFromPlanTests.test_c6_seeds_a_map_with_no_requirements_or_verify"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C7",
+            "tests": [
+              "tests.test_plan_tools.DecideSeedFromPlanTests.test_c7_a_map_without_a_destination_is_refused_and_nothing_written"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C8",
+            "tests": [
+              "tests.test_plan_tools.DecideSeedFromPlanTests.test_c8_fog_graduates_only_by_a_logged_decision"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
+      "blockedReason": null
     },
     {
       "id": "WF-03",
