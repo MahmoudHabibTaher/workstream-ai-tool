@@ -1023,13 +1023,13 @@
       "id": "review_loop",
       "title": "Review loop",
       "summary": "Red-before-green for case tests by automatic overlay, a standards axis and a whole-workstream review before close, and a retro digest with a ws-retro skill.",
-      "status": "active",
+      "status": "done",
       "taskPrefix": "RL",
       "path": "workstreams/review_loop",
       "tier": "standard",
       "created": "2026-12-16",
       "startedAt": "2026-12-16",
-      "completedAt": null,
+      "completedAt": "2026-12-16",
       "baseCommit": "244bb22",
       "dependsOn": [],
       "epics": [
@@ -1046,7 +1046,17 @@
         "done": 14,
         "deferred": 0
       },
-      "notes": ""
+      "notes": "",
+      "closed": {
+        "commit": "08d9ebceb1b28cbbe4a3bf69a59757acc81d8863",
+        "pruned": false,
+        "features": {
+          "done": [
+            "core/review-loop"
+          ],
+          "leftOpen": []
+        }
+      }
     }
   ]
 }
