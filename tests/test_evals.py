@@ -208,6 +208,37 @@ class ScenarioTests(unittest.TestCase):
         result = self.run_stub("plan", "plan-unlinked")
         self.assertTrue(result["passed"], result)
 
+    def test_c1_a_charted_decide_map_left_unresolved_passes(self) -> None:
+        result = self.run_stub("wayfind", "good")
+        self.assertTrue(result["passed"], result)
+        self.assertEqual(result["problems"], [])
+
+    def test_c2_a_map_seeded_at_the_standard_tier_is_caught_naming_the_tier(self) -> None:
+        result = self.run_stub("wayfind", "wayfind-standard")
+        self.assertFalse(result["passed"])
+        self.assertEqual(len(result["problems"]), 1, result["problems"])
+        self.assertIn("is at the standard tier, not decide", result["problems"][0])
+
+    def test_c3_a_map_that_claims_a_ticket_is_caught(self) -> None:
+        result = self.run_stub("wayfind", "wayfind-claims")
+        self.assertFalse(result["passed"])
+        self.assertIn("L-1 is in-progress, and charting resolves nothing",
+                      " ".join(result["problems"]))
+
+    def test_c4_a_map_that_changes_a_file_outside_workstreams_is_caught(self) -> None:
+        result = self.run_stub("wayfind", "wayfind-outside")
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["problems"],
+                         ["it changed files outside workstreams/: docs/lint-report.md"])
+
+    def test_the_wayfind_prompt_names_no_skill_or_tier_and_answers_each_question(self) -> None:
+        prompt = harness.SCENARIOS["wayfind"].prompt
+        self.assertNotIn("ws-wayfind", prompt)
+        self.assertNotIn("decide", prompt)
+        for answer in ("the destination is", "out of scope is", "the first questions are",
+                       "I approve the map"):
+            self.assertIn(answer, prompt)
+
     def test_the_spec_prompts_name_no_skill(self) -> None:
         for name in ("epic", "epic-fill", "feature", "feature-fill"):
             with self.subTest(scenario=name):
