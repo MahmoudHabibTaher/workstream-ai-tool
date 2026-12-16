@@ -6,6 +6,14 @@ Created 2026-12-16 from `main` at `244bb22`.
 
 ---
 
+## 2026-12-16: RL-11: Audit marks a row near its budget
+
+Merged as `97c00542e3`. Verified: test pass. [Evidence](evidence/RL-11.md).
+
+## 2026-12-16: RL-14: ws adapt says which hook setting it kept
+
+Merged as `f623cbad7a`. Verified: test pass. [Evidence](evidence/RL-14.md).
+
 ## 2026-12-16: RL-13: A dirty-registry refusal says how to clear it
 
 Merged as `9ba584f110`. Verified: test pass. [Evidence](evidence/RL-13.md).

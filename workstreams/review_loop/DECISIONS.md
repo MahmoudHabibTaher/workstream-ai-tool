@@ -155,3 +155,11 @@ C2 as seeded described behaviour the base already has, so no test of it could fa
 ## D032 (2026-12-16, RL-12): schema file names follow the subcommand's words joined by `-`
 
 `launch check --json` -> `schema/launch-check.schema.json`, so the test derives the expected name from the parser and needs no list to keep current. `show` and `next` refer to `tasks.schema.json#/$defs/task` rather than copying it; the test's checker now resolves a ref into another file in schema/, and knows `number` (verify's `seconds` is a float). Rejected: a hand-kept map from command to schema, which a new command could skip. **Closed.**
+
+## D033 (2026-12-16, RL-11): `near` is a printed status only, not a new key in `--json` rows
+
+`audit.row_status` turns a row into `OVER`, `near` (tokens * 10 >= budget * 9, integer maths so 225 of 250 is exactly 90%) or `ok`, and `format_rows` prints it. The JSON rows keep `{role, tokens, budget, ok}` unchanged so no consumer of `--json` breaks; it can compute near from tokens and budget. Rejected: adding a `status` or `near` key to every row, which widens the JSON contract for a display hint. **Closed.**
+
+## D034 (2026-12-16, RL-14): A run without a hook flag also says when the hook stays off
+
+`ws adapt <agent>` with neither flag prints `hook: stays on, kept from .workstream/adapters.json (--no-hook turns it off)` or `hook: stays off, kept from .workstream/adapters.json (--hook turns it on)`, so it always reports the state it kept. Agents whose adapter has no hook print nothing. Rejected: printing only when the hook stays on. That is quieter, but it doesn't report the "off" state the task title asks for. **Closed.**

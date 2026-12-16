@@ -1180,13 +1180,42 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-16T21:21:13Z",
       "baseCommit": "e7c1ab9ee2ea22b4f92263d1936b749b370830b9",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-16T22:34:56Z",
+      "commit": "97c00542e310418f7a3a45ae189125e902b07d8c",
+      "verification": {
+        "tree": "84e97c60054aa2303c5f65c8a3f0bf0ba913ca48",
+        "at": "2026-12-16T22:13:34Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_audit.NearBudgetTests.test_c1_a_row_at_ninety_percent_is_near_and_passes"
+            ],
+            "verdict": "pass",
+            "base": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_audit.NearBudgetTests.test_c2_ninety_percent_boundary_ok_near_and_over"
+            ],
+            "verdict": "pass",
+            "base": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
@@ -1393,13 +1422,42 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-16T21:40:16Z",
       "baseCommit": "f48f04a969fa71260e9ff9aeb5fd0eed8a42dc2a",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-16T22:34:56Z",
+      "commit": "f623cbad7a769feb5623ce1b023343130531f33f",
+      "verification": {
+        "tree": "b44d344d4995a4d28e8b69a47e1ab2257700df76",
+        "at": "2026-12-16T22:34:56Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_adapt.KeptHookTests.test_a_run_without_a_hook_flag_says_the_hook_stays_on"
+            ],
+            "verdict": "pass",
+            "base": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_adapt.KeptHookTests.test_a_run_with_a_hook_flag_prints_no_kept_line"
+            ],
+            "verdict": "pass",
+            "base": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     }
   ],
