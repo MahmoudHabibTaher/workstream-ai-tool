@@ -8,7 +8,8 @@
 would run, each acceptance item beside its quoted proof, and the evidence, read from the task's
 branch while it's still there. `ws review --queue` lists what can be reviewed across the open
 workstreams. `ws review <TASK> --show <path> --side old|new` prints one file of the diffstat as
-it stands on one side, `{path, side, rev, text, binary}`, for a diff editor.
+it stands on one side, `{path, side, rev, text, binary}`, for a diff editor. `ws review --whole
+-w <id>` gives one workstream's integrated diff (build_whole).
 
 - review_range(task, parents_of, branch_exists): pure. A task's `commit` is usually a
   `--no-ff` merge, whose `git show` is an empty combined diff, so a merge is reviewed
@@ -345,3 +346,77 @@ def build_queue(project: Project) -> dict:
     landed = sorted((e for e in found if e["state"] == "landed"), key=lambda e: e["when"] or "",
                     reverse=True)
     return {"tasks": on_branch + landed}
+
+
+# --- the whole workstream -----------------------------------------------------------------
+
+
+def is_own_subject(subject: str, ws_id: str) -> bool:
+    """Whether a commit subject is this workstream's: ws writes `<id>: ...` for its own."""
+    return subject.startswith(f"{ws_id}:")
+
+
+def build_whole(project: Project, ws_id: str, file: str | None = None,
+                max_lines: int = DEFAULT_MAX_LINES) -> dict:
+    """One workstream's integrated diff, as JSON-ready data:
+
+        {workstream, range: {from, to}, tasks: [{id, commit}], files: [{path, added, removed}],
+         foreign: [{commit, subject}], hunks?, error?}
+
+    From the workstream's `baseCommit` to the integration tip, limited to the paths its landed
+    tasks' own diffs touched, since other workstreams land on the same branch meanwhile. The
+    first-parent commits in that range that touched those paths and aren't this workstream's
+    (their subject doesn't start `<id>:`) are listed as `foreign`. Reads only; a git failure
+    comes back as `error`."""
+    root = project.root
+    ws = registry.find(registry.load(project), ws_id)
+    path = project.tasks_path(ws)
+    if not path.is_file():
+        raise WsError(f"{ws_id} has no queue left to review")
+    base = ws.get("baseCommit") or ""
+    if not base:
+        raise WsError(f"{ws_id} has no baseCommit to review from")
+    if base.startswith("-"):
+        raise WsError(f"{ws_id} names a revision that starts with '-'")
+    integration = project.config.integration
+    tip = gitutil.rev_parse(root, integration)
+    out = {"workstream": ws_id, "range": {"from": base, "to": tip or integration},
+           "tasks": [], "files": [], "foreign": []}
+    landed = [t for t in tasks.load(path, project.config)["tasks"]
+              if t.get("status") == "done" and t.get("commit") and not _is_option_like(t)]
+    paths: set[str] = set()
+    for t in landed:
+        spec = diff_spec(_range_of(project, t))
+        if spec is None:
+            continue
+        out["tasks"].append({"id": t["id"], "commit": t["commit"]})
+        argv = ("diff", *DIFF_FLAGS, "--numstat", spec, "--")
+        proc = _git(root, *argv)
+        if proc.returncode != 0:
+            return {**out, "error": _git_error(proc, argv)}
+        paths.update(f["path"] for f in parse_numstat(proc.stdout))
+    if not paths:
+        return out
+    spec = f"{base}..{out['range']['to']}"
+    limit = ("--", *(f":(literal){p}" for p in sorted(paths)))
+    argv = ("diff", *DIFF_FLAGS, "--numstat", spec, *limit)
+    proc = _git(root, *argv)
+    if proc.returncode != 0:
+        return {**out, "error": _git_error(proc, argv)}
+    out["files"] = parse_numstat(proc.stdout)
+    argv = ("log", "--first-parent", "--no-color", "--format=%H%x09%s", spec, *limit)
+    proc = _git(root, *argv)
+    if proc.returncode != 0:
+        return {**out, "error": _git_error(proc, argv)}
+    for line in proc.stdout.splitlines():
+        commit, _, subject = line.partition("\t")
+        if commit and not is_own_subject(subject, ws_id):
+            out["foreign"].append({"commit": commit, "subject": subject})
+    if file is not None:
+        argv = ("diff", *DIFF_FLAGS, spec, "--", f":(literal){file}")
+        proc = _git(root, *argv)
+        if proc.returncode != 0:
+            return {**out, "error": _git_error(proc, argv)}
+        text, truncated = cap_hunks(proc.stdout, max_lines)
+        out["hunks"] = {"path": file, "text": text, "truncated": truncated}
+    return out

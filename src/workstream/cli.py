@@ -1287,6 +1287,16 @@ def cmd_launch(args: argparse.Namespace) -> int:
 
 def cmd_review(args: argparse.Namespace) -> int:
     project = _project(args)
+    if args.whole:
+        if args.task or args.queue or args.checks or args.show or args.side:
+            raise WsError("--whole reviews a workstream's integrated diff, so it takes no task, "
+                          "--queue, --checks or --show; only --file and --max-lines")
+        if args.max_lines < 1:
+            raise WsError("--max-lines must be at least 1")
+        ws = _resolve_ws(project, args)
+        print(json.dumps(review.build_whole(project, ws["id"], args.file, args.max_lines),
+                         indent=2))
+        return 0
     if args.queue:
         if args.task or args.file or args.checks or args.show or args.side:
             raise WsError("--queue lists every task, so it takes no task, --file, --checks "
@@ -1673,6 +1683,10 @@ def build_parser() -> argparse.ArgumentParser:
                         "proof, and the evidence, from the task's branch while it has one")
     p.add_argument("--queue", action="store_true",
                    help="instead, what can be reviewed across the open workstreams")
+    p.add_argument("--whole", action="store_true",
+                   help="instead, the workstream's integrated diff from its baseCommit, limited "
+                        "to the paths its landed tasks touched, with other commits on them "
+                        "listed as foreign; takes --file and --max-lines")
     p.add_argument("--show", metavar="PATH",
                    help="instead, a path from the diffstat as it stands on one --side, as JSON "
                         "{path, side, rev, text, binary}; a branch's old side is its merge base")
