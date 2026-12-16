@@ -24,6 +24,13 @@ prompts = ["test", "audit"]
 [cases]
 command = "make test TESTS={test}"
 kinds = ["behaviour"]
+# A linked test in these files must also fail on the task's base with only the branch's
+# test files laid on top (pass there, for a case marked holds).
+tests = ["tests/*.py"]
+
+# The documented standards the whole-workstream review reads.
+[review]
+standards = ["epics/core/EPIC.md", "docs/rule-map.md"]
 
 # Each new worktree installs the VS Code extension's locked dev dependencies.
 [worktree]

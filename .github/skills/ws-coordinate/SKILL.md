@@ -20,7 +20,9 @@ description: Manage workstreams over their life (what's next, adding a task, pau
 **Closing,** once `ws wave` exits 2:
 
 1. Walk the end-to-end section of `PLAN.md`. Each check must be covered by a task's evidence. Run any that isn't, or stop and list it.
-2. Deferred tasks are the user's call: see `ws protocol stop`.
-3. `ws close -w <id>`, then commit as `<id>: close`. Close without asking only if the user asked for the run to finish. A workstream linked to features names each one: `--done <epic>/<feature>` for what it implemented, `--leave-open <epic>/<feature>` for the rest; `--dry-run` shows what it would do. For features linked after close, `ws close -w <id> --record` takes the same flags.
+2. Whole review: start two fresh reviewers with the ws-review skill on `ws review --whole -w <id>`, one per axis (spec and standards). Their findings go to the user. Each finding the user accepts becomes a fix task: `ws decide` to record it, then `ws add --because <Dnnn>` (`ws seed <json> --because <Dnnn>` for one with cases). Run them with ws-run, then review again on the new range, until the user is satisfied.
+3. Retro: `ws retro -w <id>` with the ws-retro skill.
+4. Deferred tasks are the user's call: see `ws protocol stop`.
+5. `ws close -w <id>`, then commit as `<id>: close`. Close without asking only if the user asked for the run to finish. A workstream linked to features names each one: `--done <epic>/<feature>` for what it implemented, `--leave-open <epic>/<feature>` for the rest; `--dry-run` shows what it would do. For features linked after close, `ws close -w <id> --record` takes the same flags.
 
 **Releasing,** for a `full` workstream: `ws status` prints the bump, the highest `releaseImpact` among done tasks, and where the runbook is. `none` means no release. `major` is a stop. Otherwise follow the runbook; its steps belong to the project, and a fix found there is not a change to `PLAN.md`.
