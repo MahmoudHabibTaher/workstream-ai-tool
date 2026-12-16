@@ -782,7 +782,11 @@
       "summary": "Run the end-to-end section with a real agent, run every Claude Code eval, and write the decision record.",
       "files": [
         "docs/decisions/*-wayfinding.md",
-        "evals/harness.py"
+        "evals/harness.py",
+        "src/workstream/assets/skills/ws-wayfind/SKILL.md",
+        ".claude/skills",
+        ".github/skills",
+        ".workstream/adapters.json"
       ],
       "docs": [],
       "acceptance": [
