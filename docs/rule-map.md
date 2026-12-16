@@ -240,3 +240,16 @@ Rules are restated in my own words. Neither harness's text is copied here.
 | new | Closing names each linked feature as done or left open | skill | ws-coordinate: "`--done <epic>/<feature>` for what it implemented" |
 | new | Close refuses an unnamed linked feature, or a named unlinked one | code | registry.close_plan |
 | new | Features linked after close are settled with `--record` | skill | ws-coordinate: "`ws close -w <id> --record` takes the same flags" |
+
+## Wayfinding
+
+| Source | Rule | Now | Where or why |
+|---|---|---|---|
+| new | A map is worked one ticket a session; research tickets may run alongside it | skill | ws-wayfind: "One ticket a session, research excepted" |
+| new | Never a second ticket in one session | skill | ws-wayfind: "Never a second ticket in a session." |
+| new | A HITL ticket is resolved only with the user; the agent never answers for them | skill | ws-wayfind: "Resolve a grilling or prototype ticket only with the user, in rounds as above; never answer for them." |
+| new | Grilling and prototype tickets need the user | protocol | map-shape: "HITL: `requires` lists `user`" |
+| new | Wayfinding never builds the destination, even when asked to carry on | skill | ws-wayfind: "never build the destination, even if asked to carry on" |
+| new | A finished map is closed and handed off to the skill its Destination names | skill | ws-wayfind: "Then hand off to ws-epic, ws-feature or ws-plan, as the Destination says, in a fresh session." |
+| new | ws-run doesn't work a decide map: it points to ws-wayfind and stops | skill | ws-run: "A decide-tier workstream is a map, worked with ws-wayfind: say so and stop before claiming anything." |
+| new | Planning sends work whose destination isn't clear yet to ws-wayfind | skill | ws-plan: "Work whose destination isn't clear yet goes to ws-wayfind" |
