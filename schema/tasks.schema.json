@@ -378,6 +378,13 @@
                   "pass",
                   "fail"
                 ]
+              },
+              "base": {
+                "description": "The verdict on the base overlay: the linked tests failed there (or passed, for a case marked holds). Absent when [cases] tests is unset.",
+                "enum": [
+                  "pass",
+                  "fail"
+                ]
               }
             },
             "additionalProperties": false

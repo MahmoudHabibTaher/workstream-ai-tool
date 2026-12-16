@@ -17,6 +17,10 @@ evidence file, so the record keeps the links it ran, and the gate compares them.
 A linked test is judged by its exit code alone. First the [cases] command is asked for a test that
 can't exist: if it exits 0 for that, its exit code says nothing. This can't catch a skipped test,
 which exits 0 too.
+
+With `[cases] tests` set, a branch record also runs each linked test on the base overlay
+(`overlay.py`), where it must exit non-zero, or 0 for a case marked `holds`. A post-merge record
+never runs the base: on landed work the merge base is HEAD and nothing is laid on top.
 """
 
 from __future__ import annotations
@@ -33,7 +37,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from workstream import baseline, evidence, gitutil, registry, snapshot, tasks
+from workstream import baseline, evidence, gitutil, overlay, registry, snapshot, tasks
 from workstream.errors import WsError
 from workstream.fsutil import now_iso, write_json
 from workstream.project import Project
@@ -168,9 +172,11 @@ def case_links(text: str | None) -> dict[str, list[str]]:
 
 
 def run_cases(project: Project, task: dict, links: dict[str, list[str]], directory: Path,
-              record: str) -> list[dict]:
-    """[{id, tests: [{test, exit, log}], verdict, reason}] for each case of the task. Each
-    distinct test runs once, and only an id safe in a shell command runs at all."""
+              record: str) -> tuple[list[dict], dict | None]:
+    """([{id, tests: [{test, exit, log}], verdict, reason}] for each case of the task, the
+    overlay or None). Each distinct test runs once, and only an id safe in a shell command runs
+    at all. With `[cases] tests` set, a branch record also runs them on the base overlay, and
+    each case gets `base: {verdict, reason, tests}` (`run_base`)."""
     config = project.config
     ids = [case_id for _, case_id, _ in tasks.cases(task)]
     usable = list(dict.fromkeys(test for case_id in ids for test in links.get(case_id, [])
@@ -206,16 +212,91 @@ def run_cases(project: Project, task: dict, links: dict[str, list[str]], directo
                                 for test in wanted],
                       "verdict": baseline.FAIL if reasons else baseline.PASS,
                       "reason": "; ".join(reasons)})
-    return found
+    if config.case_tests and record == LATEST:
+        overlay_record = run_base(project, task, found, directory, record,
+                                  usable if not broken else [])
+        return found, overlay_record
+    return found, None
+
+
+def _base_verdict(test_runs: list[dict], held: bool) -> list[str]:
+    """Why these runs on the base don't give what the case asks: non-zero for a case the branch
+    makes true, zero for one that holds."""
+    reasons = []
+    for r in test_runs:
+        code = r["exit"]
+        if held and code != 0:
+            reasons.append(f"{r['test']} fails on the base ("
+                           + ("timed out" if code is None else f"exit {code}") + ")")
+        elif not held and code == 0:
+            reasons.append(f"{r['test']} passes on the base")
+    return reasons
+
+
+def run_base(project: Project, task: dict, cases: list[dict], directory: Path, record: str,
+             usable: list[str]) -> dict:
+    """Run each case's linked tests on the base overlay and add `base` to each case. Returns the
+    record's `overlay: {base, files, deleted}`. Only cases that passed on the branch run there;
+    the rest get a base verdict of fail, as their branch verdict already says why."""
+    config = project.config
+    held = tasks.held_cases(task)
+    base = overlay.base_of(project)
+    shared = ""
+    changes: list[tuple[str, str]] = []
+    if not base:
+        shared = f"no merge base with {config.integration}"
+    else:
+        try:
+            changes = overlay.changed_tests(project, base, config.case_tests)
+        except WsError as e:
+            shared = str(e)
+    laid = [path for path, kind in changes if kind != overlay.DELETED]
+    info = {"base": base, "files": laid,
+            "deleted": [path for path, kind in changes if kind == overlay.DELETED]}
+    empty = "no test file changed on the branch"
+
+    def wanted_here(case: dict) -> bool:
+        return (case["verdict"] == baseline.PASS and not shared
+                and (case["id"] in held or bool(laid)))
+
+    needed = list(dict.fromkeys(t["test"] for case in cases if wanted_here(case)
+                                for t in case["tests"] if t["test"] in usable))
+    ran: dict[str, dict] = {}
+    if needed:
+        try:
+            with overlay.base_checkout(project, base, changes) as checkout:
+                for test in needed:
+                    log_path = directory / _log_name(test, f"{record}-base", hashed=True)
+                    command = config.case_command.replace("{test}", shlex.quote(test))
+                    code, _ = run_command(command, checkout, log_path, config.verify_timeout)
+                    ran[test] = {"test": test, "exit": code, "log": str(log_path)}
+        except WsError as e:
+            shared = str(e)
+    for case in cases:
+        if case["verdict"] != baseline.PASS:
+            reasons = ["not run on the base: it fails on the branch"]
+        elif shared:
+            reasons = [shared]
+        elif case["id"] not in held and not laid:
+            reasons = [empty]
+        else:
+            reasons = _base_verdict([ran[t["test"]] for t in case["tests"]], case["id"] in held)
+        case["base"] = {"verdict": baseline.FAIL if reasons else baseline.PASS,
+                        "reason": "; ".join(reasons),
+                        "tests": [ran[t["test"]] for t in case["tests"] if t["test"] in ran]}
+    return info
 
 
 def _same_links(case: dict, links: dict[str, list[str]]) -> bool:
     return {t["test"] for t in case.get("tests", [])} == set(links.get(case.get("id"), []))
 
 
-def case_problems(run: dict, task: dict, links: dict[str, list[str]]) -> list[str]:
+def case_problems(run: dict, task: dict, links: dict[str, list[str]],
+                  base: bool = False) -> list[str]:
     """Why this record doesn't show a passing test for every case the task has now, with the
-    tests the evidence links now."""
+    tests the evidence links now. With base (a branch record under `[cases] tests`), each case
+    must also have passed on the base overlay. A post-merge record is never asked: on landed
+    work the merge base is HEAD and nothing is laid on top."""
     recorded = {case.get("id"): case for case in run.get("cases", [])}
     problems = []
     for _, case_id, _ in tasks.cases(task):
@@ -226,6 +307,10 @@ def case_problems(run: dict, task: dict, links: dict[str, list[str]]) -> list[st
             problems.append(f"{case_id}: its links changed since it ran")
         elif case.get("verdict") != baseline.PASS:
             problems.append(f"{case_id}: {case.get('reason') or 'failed'}")
+        elif base and not isinstance(case.get("base"), dict):
+            problems.append(f"{case_id}: not run on the base")
+        elif base and case["base"].get("verdict") != baseline.PASS:
+            problems.append(f"{case_id}: {case['base'].get('reason') or 'failed on the base'}")
     return problems
 
 
@@ -270,11 +355,13 @@ def verify_task(project: Project, ws: dict, task: dict, keys: list[str] | None =
         results.sort(key=lambda r: labels.index(r["key"]) if r["key"] in labels else len(labels))
     links = case_links(evidence.read_at(project, ws, task["id"], None)) if tasks.cases(task) else {}
     cases: list[dict] = []
+    laid: dict | None = None
     if tasks.cases(task) and not keys:
-        cases = run_cases(project, task, links, directory, record)
+        cases, laid = run_cases(project, task, links, directory, record)
     elif earlier and earlier.get("tree") == tree:
         kept = earlier.get("cases", [])
-        cases = kept if all(_same_links(case, links) for case in kept) else []
+        if all(_same_links(case, links) for case in kept):
+            cases, laid = kept, earlier.get("overlay")
     # The tree is read again: a command that rewrites sources must not vouch for what it changed.
     after = code_tree(project)
     run = {"workstream": ws["id"], "task": task["id"], "tree": tree, "at": now_iso(),
@@ -283,7 +370,10 @@ def verify_task(project: Project, ws: dict, task: dict, keys: list[str] | None =
     run["missingOutput"] = missing_output(task, labels, results)
     if tasks.cases(task):
         run["cases"] = cases
-    run["problems"] = run_problems(run, labels) + case_problems(run, task, links)
+        if laid is not None:
+            run["overlay"] = laid
+    base = bool(project.config.case_tests) and record == LATEST
+    run["problems"] = run_problems(run, labels) + case_problems(run, task, links, base)
     write_json(directory / f"{record}.json", run)
     return run
 
@@ -317,8 +407,10 @@ def run_problems(run: dict, labels: list[str]) -> list[str]:
     return problems
 
 
-def summary(run: dict, post_merge: str) -> dict:
-    """What a settled task keeps in its queue: the log and the command stay out."""
+def summary(run: dict, post_merge: str, branch: dict | None = None) -> dict:
+    """What a settled task keeps in its queue: the log and the command stay out. Each case's
+    base verdict comes from run, or from the branch record when run is a post-merge one, which
+    never runs the base."""
     results = []
     for r in run.get("results", []):
         entry = {"key": r["key"], "exit": r.get("exit"), "verdict": r.get("verdict")}
@@ -331,8 +423,15 @@ def summary(run: dict, post_merge: str) -> dict:
     kept = {"tree": run.get("tree", ""), "at": run.get("at", ""), "postMerge": post_merge,
             "results": results}
     if run.get("cases"):
-        kept["cases"] = [{"id": case["id"], "tests": [t["test"] for t in case["tests"]],
-                          "verdict": case["verdict"]} for case in run["cases"]]
+        on_branch = {case.get("id"): case for case in (branch or {}).get("cases", [])}
+        kept["cases"] = []
+        for case in run["cases"]:
+            entry = {"id": case["id"], "tests": [t["test"] for t in case["tests"]],
+                     "verdict": case["verdict"]}
+            based = case.get("base") or on_branch.get(case["id"], {}).get("base")
+            if isinstance(based, dict) and based.get("verdict") in (baseline.PASS, baseline.FAIL):
+                entry["base"] = based["verdict"]
+            kept["cases"].append(entry)
     return kept
 
 
@@ -353,6 +452,32 @@ def _case_lines(cases: list[dict], tail_lines: int) -> list[str]:
             lines.append(f"    full log: {test['log']}")
     if len(failed) > MAX_NEW_SHOWN:
         lines.append(f"    ...and {len(failed) - MAX_NEW_SHOWN} more")
+    return lines
+
+
+def _base_lines(run: dict, tail_lines: int) -> list[str]:
+    """The base run: one line when every case passed there, else each case that passed on the
+    branch but not on the base, with the tail of a test whose exit was the wrong one. Nothing
+    when the base didn't run."""
+    based = [case for case in run.get("cases", []) if isinstance(case.get("base"), dict)]
+    if not based:
+        return []
+    failed = [case for case in based if case["base"].get("verdict") != baseline.PASS]
+    word = "FAIL" if failed else "PASS"
+    where = run.get("overlay") or {}
+    files = where.get("files") or []
+    lines = [f"  {word} base {len(based) - len(failed)}/{len(based)}"
+             + (f"  on {where.get('base', '')[:12]}, laid on top: {', '.join(files[:5])}"
+                + (f" and {len(files) - 5} more" if len(files) > 5 else "") if files else "")]
+    shown = set()
+    for case in [c for c in failed if c.get("verdict") == baseline.PASS][:MAX_NEW_SHOWN]:
+        lines.append(f"    {case['id']}: {case['base'].get('reason', '')}"[:LINE_WIDTH])
+        for test in case["base"].get("tests", []):
+            if not test.get("log") or test["log"] in shown:
+                continue
+            shown.add(test["log"])
+            lines += [f"    | {line}" for line in tail(Path(test["log"]), tail_lines)]
+            lines.append(f"    full log: {test['log']}")
     return lines
 
 
@@ -380,6 +505,7 @@ def format_run(run: dict, tail_lines: int) -> list[str]:
             lines.append(f"    full log: {r['log']}")
     if "cases" in run:
         lines += _case_lines(run["cases"], tail_lines)
+        lines += _base_lines(run, tail_lines)
     lines += [f"  FAIL {_missing_text(miss)}" for miss in run.get("missingOutput", [])]
     if run.get("changedTree"):
         lines.append("  warning: the commands changed the code they checked")

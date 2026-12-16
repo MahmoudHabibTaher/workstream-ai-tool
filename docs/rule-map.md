@@ -41,6 +41,7 @@ Rules are restated in my own words. Neither harness's text is copied here.
 | both | Acceptance items are observable facts | protocol | task-schema: "Observable facts" |
 | new | Cases are planned: a situation and its outcome, behaviour and not internals | skill | ws-plan: "not internals" |
 | new | A task of a kind in `[cases]` states a case | code | tasks.missing_cases |
+| new | A case's linked test fails on the base with only the branch's test files laid on top, or passes there for a case that holds | code | verify.run_base |
 | subsonic | Tasks editing the same file are chained | code | tasks.validate_tasks |
 | subsonic | What a worktree can't do goes in a typed field, never in notes | skill | ws-plan: "never in `notes`" |
 | subsonic | Some requirements force foreground, and contradictions are refused | code | tasks._mode_conflict |
