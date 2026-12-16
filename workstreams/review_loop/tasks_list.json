@@ -262,13 +262,63 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-16T17:44:11Z",
       "baseCommit": "cbdf25b8d9d0eae0ec120739d2089fb7ef7ac519",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-16T17:58:27Z",
+      "commit": "93e5fd83a8969770580140f04929da8157d4c62a",
+      "verification": {
+        "tree": "05143b9df0dc8c3c7a988a547a4d47acf8a86916",
+        "at": "2026-12-16T17:57:22Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_review.WholeReviewTests.test_whole_lists_both_tasks_and_the_files_they_touched"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_review.WholeReviewTests.test_whole_lists_other_workstreams_commits_on_its_paths_as_foreign"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_review.WholeReviewTests.test_whole_file_adds_hunks_cut_at_a_whole_hunk"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_review.WholeReviewTests.test_whole_refuses_a_task_queue_show_or_checks",
+              "tests.test_review.WholeReviewTests.test_whole_with_no_landed_task_has_no_files"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_review.WholeReviewTests.test_task_review_and_queue_keep_their_shapes",
+              "tests.test_review.ReviewRepoTests.test_plain_review_is_unchanged_by_show"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

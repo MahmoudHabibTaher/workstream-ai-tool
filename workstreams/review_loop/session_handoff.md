@@ -1,7 +1,12 @@
 # Session handoff
 
-**State: new.** Created 2026-12-16 from `main` at `244bb22`. No task has started.
+**State:** 1/10 done on `main` at `93e5fd8`, as of 2026-12-16.
 
-**Next:** `ws claim --commit RL-01 RL-03` (phase 1).
+**Just landed:** RL-03 (`93e5fd83a8`)
 
-**Gotchas:** None.
+**Still in progress:** RL-01 (coordinator)
+
+**Next:** `ws claim --commit RL-04` (phase 1).
+
+**Gotchas:**
+- RL-03: - `ws review --whole` has no JSON schema under the repo's schemas like `review` has; one could be added if a UI is to read it (out of scope here: no UI surface).

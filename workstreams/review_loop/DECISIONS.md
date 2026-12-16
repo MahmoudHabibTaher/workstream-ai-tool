@@ -21,3 +21,19 @@ Owner's decisions (2026-12-16):
 Planner's calls, approved with the plan: the base is the merge base of the integration branch and HEAD; the base run applies only to the branch record, never post-merge; a project without [cases] tests is unchanged; settle refusals are logged in the runs dir (local, uncommitted) for the digest; the whole review is limited to paths this workstream's merges touched, listing other workstreams' commits on them as foreign; ws-retro has its own audit role.
 
 Approved by habib on 2026-12-16. **Closed.**
+
+## D002 (2026-12-16, RL-03): `range.to` is the integration tip's resolved hash, not the branch name
+
+`files` and `foreign` are computed against that one hash, so the JSON names the exact commit it describes; if the branch doesn't resolve, the branch name is kept. Rejected: printing the integration branch name, which moves between reads. **Closed.**
+
+## D003 (2026-12-16, RL-03): `foreign` entries are `{commit, subject}` with the full hash
+
+The subject is what tells a reviewer whose work it is; the touched paths are already in `files`. Rejected: listing each foreign commit's files (more git calls, and D-WHOLE doesn't ask for them). **Closed.**
+
+## D004 (2026-12-16, RL-03): paths reach git as `:(literal)<path>` pathspecs
+
+A path from a queue's diff could hold pathspec magic characters; literal keeps it a plain path. Rejected: bare paths. **Closed.**
+
+## D005 (2026-12-16, RL-03): a workstream with no `baseCommit` is refused with a message, not given empty output
+
+Without a base there is no range to read. Rejected: falling back to the merge base of the first task merge. **Closed.**

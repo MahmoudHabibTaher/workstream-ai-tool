@@ -5,3 +5,7 @@ Append-only log, newest entry on top: the date, the task, what changed, and a li
 Created 2026-12-16 from `main` at `244bb22`.
 
 ---
+
+## 2026-12-16: RL-03: Whole-workstream review range
+
+Merged as `93e5fd83a8`. Verified: test pass. [Evidence](evidence/RL-03.md).
