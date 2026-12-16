@@ -131,3 +131,9 @@ D-INSTALL allowed what documents standards here. CLAUDE.md holds a single line p
 ## D027 (2026-12-16, RL-09): Claude Code is installed without the edit hook, as before
 
 D-INSTALL names `ws adapt claude-code --hook`. That writes a PreToolUse hook into `.claude/settings.json`, which is outside this task's files and changes how every session in the repo behaves. Before this task, adapters.json had `"hook": false`. The install ran with `--no-hook`, so the hook stays off. Rejected: turning it on, which the owner should decide. **Open.**
+
+## D028 (2026-12-16, user): Claude Code stays installed without the edit hook
+
+Closes: D027.
+
+The owner keeps the edit hook off: it changes how every session in the repo behaves. Rejected: turning it on with --hook as D-INSTALL first said. **Closed.**
