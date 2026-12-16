@@ -338,7 +338,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/wf-02",
       "blockedBy": [
         "WF-01"
       ],
@@ -349,10 +349,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-16T14:38:37Z",
+      "baseCommit": "b8dab3e941935af3f6fdace778905ea2d1317655",
+      "claimedBy": "claude-run",
       "completedAt": null,
       "commit": null,
       "verification": null,
@@ -406,7 +406,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/wf-06",
       "blockedBy": [
         "WF-01"
       ],
@@ -417,10 +417,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-16T14:38:37Z",
+      "baseCommit": "b8dab3e941935af3f6fdace778905ea2d1317655",
+      "claimedBy": "claude-run",
       "completedAt": null,
       "commit": null,
       "verification": null,
