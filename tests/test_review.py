@@ -419,5 +419,127 @@ class ReviewRepoTests(WsTestCase):
         self.assertEqual(state(), before)
 
 
+class WholeReviewTests(WsTestCase):
+    """`ws review --whole`: two FL tasks landed --no-ff, with another workstream's work landed
+    between them, one merge on a file FL touched and one commit on a file it didn't."""
+
+    integration = "trunk"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("src/a.txt", numbered(60))
+        self.write("src/b.txt", "b\n")
+        self.write("src/c.txt", "c\n")
+        self.base = self.commit_all("base")
+        self.new_ws(WS_ID, "FL", "--base", self.base)
+        self.new_ws("empty", "EM", "--base", self.base)
+        self.commit_all("new workstreams")
+        self.m1 = self.land("task/one", "flow: merge FL-01",
+                            {"src/a.txt": numbered(60, {2}), "src/new.txt": "new\n"})
+        self.wf = self.land("task/wf", "wayfinding: merge WF-01",
+                            {"src/a.txt": numbered(60, {2, 30})})
+        self.write("src/c.txt", "c moved\n")
+        self.c_only = self.commit_all("wayfinding: c only")
+        self.m2 = self.land("task/two", "flow: merge FL-02",
+                            {"src/a.txt": numbered(60, {2, 30, 58}), "src/b.txt": "b two\n"})
+        self.write_queue([
+            task("FL-01", 10, status="done", branch="task/one", baseCommit=self.base,
+                 commit=self.m1),
+            task("FL-02", 20, status="done", branch="task/two", baseCommit=self.m1,
+                 commit=self.m2),
+            task("FL-03", 30, status="todo", branch="task/three"),
+        ], WS_ID)
+        self.write_queue([task("EM-01", 10, status="todo", branch="task/em")], "empty")
+        self.commit_all("flow: FL-02 done")
+
+    def write(self, rel: str, text: str) -> None:
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def land(self, branch: str, message: str, files: dict[str, str]) -> str:
+        """A branch with `files` written, merged --no-ff into trunk; the merge's full hash."""
+        self.git("switch", "-q", "-c", branch)
+        for rel, text in files.items():
+            self.write(rel, text)
+        self.commit_all(f"work on {branch}")
+        self.git("switch", "-q", "trunk")
+        self.git("merge", "-q", "--no-ff", "-m", message, branch)
+        return self.git("rev-parse", "HEAD").strip()
+
+    def whole(self, *argv: str, ws_id: str = WS_ID) -> dict:
+        return json.loads(self.ok("review", "--whole", "-w", ws_id, *argv))
+
+    def test_whole_lists_both_tasks_and_the_files_they_touched(self) -> None:
+        data = self.whole()
+        self.assertEqual(data["workstream"], WS_ID)
+        self.assertEqual(data["range"], {"from": self.base,
+                                         "to": self.git("rev-parse", "trunk").strip()})
+        self.assertEqual(data["tasks"], [{"id": "FL-01", "commit": self.m1},
+                                         {"id": "FL-02", "commit": self.m2}])
+        self.assertEqual(data["files"], [
+            {"path": "src/a.txt", "added": 3, "removed": 3},
+            {"path": "src/b.txt", "added": 1, "removed": 1},
+            {"path": "src/new.txt", "added": 1, "removed": 0},
+        ])
+        self.assertNotIn("hunks", data)
+        self.assertNotIn("error", data)
+
+    def test_whole_lists_other_workstreams_commits_on_its_paths_as_foreign(self) -> None:
+        data = self.whole()
+        self.assertEqual(data["foreign"], [{"commit": self.wf,
+                                            "subject": "wayfinding: merge WF-01"}])
+        self.assertNotIn(self.c_only, [f["commit"] for f in data["foreign"]])
+        self.assertNotIn("src/c.txt", [f["path"] for f in data["files"]])
+        # Its own merges and tracking commits are never foreign.
+        self.assertFalse(any(f["subject"].startswith(f"{WS_ID}:") for f in data["foreign"]))
+
+    def test_whole_file_adds_hunks_cut_at_a_whole_hunk(self) -> None:
+        whole = self.whole("--file", "src/a.txt")
+        self.assertEqual(whole["hunks"]["path"], "src/a.txt")
+        self.assertFalse(whole["hunks"]["truncated"])
+        full = whole["hunks"]["text"].splitlines()
+        starts = [i for i, line in enumerate(full) if line.startswith("@@")]
+        self.assertEqual(len(starts), 3, whole["hunks"]["text"])
+        cap = starts[2] - 1
+        cut = self.whole("--file", "src/a.txt", "--max-lines", str(cap))
+        self.assertTrue(cut["hunks"]["truncated"])
+        self.assertEqual(cut["hunks"]["text"].splitlines(), full[:starts[1]])
+        self.assertLessEqual(len(cut["hunks"]["text"].splitlines()), cap)
+
+    def test_whole_refuses_a_task_queue_show_or_checks(self) -> None:
+        for extra in (["FL-01"], ["--queue"], ["--show", "src/a.txt", "--side", "old"],
+                      ["--checks"]):
+            with self.subTest(extra=extra):
+                msg = self.fails("review", "--whole", "-w", WS_ID, *extra)
+                self.assertIn("--whole", msg)
+                self.assertIn("takes no task", msg)
+        self.assertIn("at least 1", self.fails("review", "--whole", "-w", WS_ID,
+                                               "--max-lines", "0"))
+
+    def test_whole_with_no_landed_task_has_no_files(self) -> None:
+        data = self.whole(ws_id="empty")
+        self.assertEqual((data["tasks"], data["files"], data["foreign"]), ([], [], []))
+
+    def test_task_review_and_queue_keep_their_shapes(self) -> None:
+        data = json.loads(self.ok("review", "-w", WS_ID, "FL-01"))
+        self.assertEqual(data, {
+            "task": "FL-01", "evidence": None,
+            "range": {"from": f"{self.m1}^1", "to": self.m1, "kind": "merge"},
+            "files": [{"path": "src/a.txt", "added": 1, "removed": 1},
+                      {"path": "src/new.txt", "added": 1, "removed": 0}],
+        })
+        schema = load_schema("review")
+        self.assertEqual(problems(data, schema, schema), [])
+        queue = json.loads(self.ok("review", "--queue"))
+        self.assertEqual(set(queue), {"tasks"})
+        self.assertEqual([e["task"] for e in queue["tasks"]], ["FL-01", "FL-02"])
+        for entry in queue["tasks"]:
+            self.assertEqual(set(entry), {"workstream", "task", "title", "status", "state",
+                                          "revision", "when", "files", "added", "removed",
+                                          "hasEvidence"})
+            self.assertEqual(entry["state"], "landed")
+
+
 if __name__ == "__main__":
     unittest.main()
