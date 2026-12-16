@@ -487,6 +487,42 @@ class FinishTests(WsTestCase):
             "2. `ws evidence new T1 -w alpha`, then fill in what it wrote: quote the proof for "
             "each item."])
 
+    def test_c8_a_standard_tasks_finish_still_starts_with_verify(self) -> None:
+        steps = self.steps(["works"])
+        self.assertTrue(steps[0].startswith("1. `ws verify T1 -w alpha`"), steps[0])
+
+
+class TicketFinishTests(WsTestCase):
+    """A decide-map ticket finishes on the decision it records, not on verify."""
+
+    def finish(self, kind: str, **fields) -> str:
+        self.new_ws("alpha", None, "--tier", "decide")
+        self.seed_ok([task("W1", 1, kind=kind, **fields)])
+        return self.ok("brief", "W1", "-w", "alpha").split("## When the work is done", 1)[1]
+
+    def test_c7_a_grilling_ticket_records_the_answer_and_asks_in_rounds(self) -> None:
+        finish = self.finish("grilling", requires=["user"])
+        self.assertNotIn("ws verify", finish)
+        steps = [line for line in finish.splitlines() if line[:1].isdigit()]
+        self.assertIn("`ws evidence new W1 -w alpha`", steps[0])
+        self.assertIn("record the answer as `### P1: <the answer>` under Proposed decisions",
+                      steps[0])
+        self.assertIn("ask the user in rounds", finish)
+        self.assertIn("never answer for them", finish)
+        self.assertIn("`ws evidence check W1 -w alpha`", finish)
+        self.assertIn("settle W1 -w alpha", finish)  # grilling needs the user: foreground
+
+    def test_each_ticket_kind_says_how_it_is_resolved(self) -> None:
+        for kind, words, extra in (("research", "read sources outside the repo", {}),
+                                   ("prototype", "build it under its files, with the user",
+                                    {"requires": ["user"]}),
+                                   ("task", "give the user a checklist", {})):
+            with self.subTest(kind=kind):
+                self.setUp()
+                finish = self.finish(kind, **extra)
+                self.assertIn(words, finish)
+                self.assertNotIn("ws verify", finish)
+
 
 class ChangedSinceThePlanTests(WsTestCase):
     def setUp(self) -> None:

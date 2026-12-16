@@ -57,8 +57,10 @@ def check_checkout(project: Project, rows: list[dict]) -> None:
         raise Refused("uncommitted changes:\n" + "\n".join(dirty[:10]))
 
 
-def find_landed(project: Project, task: dict, branch: str) -> str | None:
-    """The commit that already landed this task on the integration branch, or None."""
+def find_landed(project: Project, task: dict, branch: str, own_evidence: str = "") -> str | None:
+    """The commit that already landed this task on the integration branch, or None.
+    `own_evidence` is the task's evidence path: a decide-map ticket's branch may change only
+    that, which the code tree leaves out, so a change to it counts as work."""
     base = gitutil.rev_parse(project.root, task.get("baseCommit") or "HEAD^{commit}")
     span = f"{base}..HEAD" if task.get("baseCommit") and base else "HEAD"
     wanted = task["id"].replace(".", r"\.")
@@ -73,7 +75,10 @@ def find_landed(project: Project, task: dict, branch: str) -> str | None:
         return None
     # A branch nobody committed to is on the integration branch too, and landed nothing.
     if task.get("baseCommit") and verify.code_tree(project, tip) == verify.code_tree(project, base):
-        return None
+        changed = own_evidence and _git(project, "diff", "--quiet", base, tip, "--",
+                                        own_evidence).returncode == 1
+        if not changed:
+            return None
     walk = _git(project, "rev-list", "--first-parent", "--ancestry-path", f"{tip}..HEAD")
     commits = walk.stdout.split()
     return commits[-1] if commits else tip
@@ -189,7 +194,9 @@ def _settle_one(project: Project, ws: dict, task: dict, folders: list[str], *, c
             return {**outcome, "state": STOPPED,
                     "why": f"{commit} isn't on {config.integration}"}
     else:
-        landed = find_landed(project, task, branch)
+        own = (project.rel(evidence.path_for(project, ws, tid))
+               if ws.get("tier") == tasks.DECIDE_TIER else "")
+        landed = find_landed(project, task, branch, own)
     rev = landed or branch
     if not landed and not gitutil.branch_exists(project.root, branch):
         return {**outcome, "state": STOPPED, "why": f"no branch {branch}; `--commit <hash>` "
