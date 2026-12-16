@@ -55,7 +55,8 @@ Read on 2026-12-02, and none adopted. What was borrowed is stable case ids, and 
 ## Still unproven, or left as is
 
 - A skipped test exits 0, so it passes, and a test can be weaker than its case. `ws-review` is asked to look; nothing enforces it.
-- Red-before-green and mutation testing are out (D001). So is recording a person's confirmation of a `manual` item.
+- Mutation testing is out (D001). So is recording a person's confirmation of a `manual` item. Red-before-green was out too, until workstream `review_loop` (RL-02) added it: with `[cases] tests` set, `ws verify` also runs each linked test on the merge base of the integration branch and HEAD, with only the branch's test files laid on top, and it must fail there (or pass, for a case marked `holds`).
+- That base run judges exit codes too, so it can't tell red from missing. A non-held case fails when no test file changed, but a linked test from a file outside the `[cases] tests` globs isn't laid on top: on the base it is the base's version or absent, and absent fails like red.
 - Only tasks of a listed kind must state cases, and only where `[cases]` is set. Other items, `expect` and quotes work as before.
 - One case command per project. Parametrised ids with brackets aren't supported (D006).
 - A closed workstream's cases never run again (gap 8), and a plan still can't be amended (gap 5).

@@ -9,7 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-from tests.helpers import WsTestCase, task
+from tests.helpers import WsTestCase, open_project, task
 from tests.test_schema import load_schema, problems
 from tests.test_settle import SettleTestCase, case_evidence, case_item
 from workstream import gates, registry, tasks, verify
@@ -528,6 +528,16 @@ class CaseTests(VerifyTestCase):
         self.assertIn("cases  not run", self.fails("verify", "T1", "--key", "lint"))
         self.assertEqual(self.run_record()["problems"], ["test: not run", "C1: not run"])
 
+    def test_without_case_tests_only_the_probe_and_the_linked_tests_run(self) -> None:
+        self.arrange_cases("C1")
+        self.link("C1 -> m.a_ok")
+        out = self.ok("verify", "T1")
+        self.assertEqual(self.ran(), ["m.a_ok_ws_no_such_test", "m.a_ok"])
+        self.assertNotIn("base", out)
+        record = self.run_record()
+        self.assertNotIn("overlay", record)
+        self.assertNotIn("base", record["cases"][0])
+
     def test_a_task_without_cases_has_no_case_record(self) -> None:
         self.arrange(test="true")
         self.link("C1 -> m.a_bad")
@@ -564,3 +574,184 @@ class ExpectGateTests(SettleTestCase):
         self.assertEqual(code, 0, out + err)
         self.ok("settle", "T1")
         self.assertEqual(self.by_id("T1")["status"], "done")
+
+
+class BaseRunTests(SettleTestCase):
+    """`[cases] tests` set: each linked test also runs on the base with only the branch's test
+    files laid on top. A linked test is a shell script, so what it checks is the checkout it
+    runs in: `test -f feature.txt` passes where the branch's code is and fails on the base."""
+
+    RED = "test -f feature.txt\n"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.append_config('[cases]\ncommand = "sh {test}"\ntests = ["tests/**"]')
+        (self.root / "tests").mkdir()
+        (self.root / "tests" / "always.sh").write_text("true\n")
+        (self.root / "tests" / "red.sh").write_text(self.RED)
+        self.commit_all("cases")
+
+    def case_task(self, *ids: str, held: tuple[str, ...] = ()) -> dict:
+        cases = [{"id": i, "case": f"what {i} covers"} | ({"holds": True} if i in held else {})
+                 for i in ids]
+        return self.t("T1") | {"acceptance": [{"text": "works", "cases": cases}]}
+
+    def worked(self, files: dict[str, str], *links: str, held: tuple[str, ...] = (),
+               ids: tuple[str, ...] = ("C1",)) -> Path:
+        """Claim T1, write these files and the evidence, uncommitted."""
+        self.arrange(self.case_task(*ids, held=held))
+        where = self.claim("T1")[0]
+        self.write(where, files, *links)
+        return where
+
+    def write(self, where: Path, files: dict[str, str], *links: str) -> None:
+        for name, content in files.items():
+            (where / name).parent.mkdir(parents=True, exist_ok=True)
+            (where / name).write_text(content)
+        folder = where / "workstreams" / "alpha" / "evidence"
+        folder.mkdir(exist_ok=True)
+        (folder / "T1.md").write_text(case_evidence(*links))
+
+    def verify(self, where: Path, *argv: str) -> tuple[int, str]:
+        code, out, err = self.ws_at(where, "verify", "T1", "-w", "alpha", *argv)
+        return code, out + err
+
+    def record(self) -> dict:
+        return verify.load_run(self.project(), "alpha", "T1")
+
+    def commit(self, where: Path) -> None:
+        self.git_at(where, "add", "-A")
+        self.git_at(where, "commit", "-q", "-m", "work")
+
+    def test_a_new_test_that_fails_without_the_code_passes_the_base_run(self) -> None:
+        where = self.worked({"feature.txt": "x\n", "tests/t1.sh": self.RED}, "C1 -> tests/t1.sh")
+        code, out = self.verify(where)
+        self.assertEqual(code, 0, out)
+        self.assertIn("PASS base 1/1", out)
+        record = self.record()
+        fork = self.git_at(where, "merge-base", "main", "HEAD").strip()
+        self.assertEqual(record["overlay"], {"base": fork, "files": ["tests/t1.sh"], "deleted": []})
+        self.assertEqual(record["cases"][0]["base"]["verdict"], "pass")
+        self.assertEqual(record["cases"][0]["base"]["tests"][0]["exit"], 1)
+
+    def test_a_test_that_already_passes_on_the_base_fails_and_settle_refuses(self) -> None:
+        where = self.worked({"feature.txt": "x\n", "tests/t1.sh": "true\n"}, "C1 -> tests/t1.sh")
+        code, out = self.verify(where)
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL base 0/1", out)
+        self.assertIn("C1: tests/t1.sh passes on the base", out)
+        self.assertEqual(self.record()["problems"], ["C1: tests/t1.sh passes on the base"])
+        self.commit(where)
+        out = self.fails("settle", "T1", "--dry-run")
+        self.assertIn("C1: tests/t1.sh passes on the base", out)
+        code, out, err = self.ws_at(where, "evidence", "check", "T1", "-w", "alpha")
+        self.assertEqual(code, 1, out + err)
+        self.assertEqual(self.by_id("T1")["status"], "in-progress")
+
+    def test_no_test_file_changed_fails_every_case_that_does_not_hold(self) -> None:
+        where = self.worked({"feature.txt": "x\n"}, "C1 -> tests/red.sh", "C2 -> tests/red.sh",
+                            "C3 -> tests/always.sh", ids=("C1", "C2", "C3"), held=("C3",))
+        code, out = self.verify(where)
+        self.assertEqual(code, 1, out)
+        reason = "no test file changed on the branch"
+        self.assertEqual(self.record()["problems"], [f"C1: {reason}", f"C2: {reason}"])
+        self.assertEqual([c["base"]["verdict"] for c in self.record()["cases"]],
+                         ["fail", "fail", "pass"])
+        self.assertEqual(self.record()["overlay"]["files"], [])
+
+    def test_a_held_case_passes_on_both_sides(self) -> None:
+        where = self.worked({"feature.txt": "x\n"}, "C1 -> tests/always.sh", held=("C1",))
+        code, out = self.verify(where)
+        self.assertEqual(code, 0, out)
+        self.assertIn("PASS base 1/1", out)
+
+    def test_a_held_case_whose_test_fails_on_the_base_fails_naming_it(self) -> None:
+        where = self.worked({"feature.txt": "x\n", "tests/h.sh": self.RED}, "C1 -> tests/h.sh",
+                            held=("C1",))
+        code, out = self.verify(where)
+        self.assertEqual(code, 1, out)
+        self.assertIn("C1: tests/h.sh fails on the base (exit 1)", out)
+        self.assertEqual(self.record()["problems"], ["C1: tests/h.sh fails on the base (exit 1)"])
+
+    def test_the_base_is_the_merge_base_after_the_integration_branch_is_merged_in(self) -> None:
+        self.arrange(self.case_task("C1"))
+        where = self.claim("T1")[0]
+        claimed = self.by_id("T1")["baseCommit"]
+        (self.root / "more.txt").write_text("x\n")
+        self.commit_all("something else landed")
+        moved = self.git("rev-parse", "HEAD").strip()
+        self.git_at(where, "merge", "-q", "--no-edit", "main")
+        self.write(where, {"feature.txt": "x\n", "tests/t1.sh": self.RED}, "C1 -> tests/t1.sh")
+        code, out = self.verify(where)
+        self.assertEqual(code, 0, out)
+        base = self.record()["overlay"]["base"]
+        self.assertEqual(base, moved)
+        self.assertFalse(moved.startswith(claimed) or claimed.startswith(moved))
+
+    def test_settle_lands_on_the_branch_records_base_results(self) -> None:
+        where = self.worked({"feature.txt": "x\n", "tests/t1.sh": self.RED}, "C1 -> tests/t1.sh")
+        code, out = self.verify(where)
+        self.assertEqual(code, 0, out)
+        self.commit(where)
+        (self.root / "more.txt").write_text("x\n")
+        self.commit_all("something else landed")
+        self.ok("settle", "T1")
+        done = self.by_id("T1")
+        self.assertEqual(done["status"], "done")
+        self.assertEqual(done["verification"]["postMerge"], "ran")
+        self.assertEqual(done["verification"]["cases"],
+                         [{"id": "C1", "tests": ["tests/t1.sh"], "verdict": "pass", "base": "pass"}])
+        schema = load_schema("tasks")
+        self.assertEqual(problems(self.queue(), schema, schema), [])
+
+    def test_a_post_merge_record_never_runs_or_asks_for_the_base(self) -> None:
+        where = self.worked({"feature.txt": "x\n", "tests/t1.sh": self.RED}, "C1 -> tests/t1.sh")
+        self.assertEqual(self.verify(where)[0], 0)
+        project = open_project(where)
+        ws = next(w for w in registry.load(project)["workstreams"] if w["id"] == "alpha")
+        after = verify.verify_task(project, ws, self.case_task("C1"), record=verify.POST_MERGE)
+        self.assertEqual(after["problems"], [])
+        self.assertNotIn("overlay", after)
+        self.assertTrue(all("base" not in case for case in after.get("cases", [])))
+
+    def test_a_key_subset_keeps_the_base_results_on_an_unchanged_tree(self) -> None:
+        where = self.worked({"feature.txt": "x\n", "tests/t1.sh": self.RED}, "C1 -> tests/t1.sh")
+        self.assertEqual(self.verify(where)[0], 0)
+        first = self.record()
+        code, out = self.verify(where, "--key", "test")
+        self.assertEqual(code, 0, out)
+        self.assertIn("PASS base 1/1", out)
+        again = self.record()
+        self.assertEqual(again["overlay"], first["overlay"])
+        self.assertEqual(again["cases"][0]["base"], first["cases"][0]["base"])
+        self.write(where, {"tests/t1.sh": self.RED + "\n"}, "C1 -> tests/t1.sh")
+        code, out = self.verify(where, "--key", "test")
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("overlay", self.record())
+        self.assertEqual(self.record()["problems"], ["C1: not run"])
+
+    def test_setup_runs_in_the_base_checkout_and_leaves_no_worktree(self) -> None:
+        said = self.root.parent / "setup.txt"
+        self.append_config(f"setup = ['echo {{base}} > {said}; pwd >> {said}']")
+        self.commit_all("setup")
+        before = self.git("worktree", "list", "--porcelain").count("worktree ")
+        where = self.worked({"feature.txt": "x\n", "tests/t1.sh": self.RED}, "C1 -> tests/t1.sh")
+        code, out = self.verify(where)
+        self.assertEqual(code, 0, out)
+        expanded, cwd = said.read_text().split()
+        self.assertEqual(Path(expanded).resolve(), Path(cwd).resolve())
+        self.assertTrue(Path(expanded).name == "base" and Path(expanded).parent.name.startswith("ws-base-"))
+        self.assertFalse(Path(expanded).exists())
+        self.assertEqual(self.git("worktree", "list", "--porcelain").count("worktree "), before + 1)
+        self.assertNotIn("ws-base-", self.git("worktree", "list", "--porcelain"))
+
+    def test_a_failing_setup_fails_every_case_naming_the_command(self) -> None:
+        self.append_config("setup = ['exit 3']")
+        self.commit_all("setup")
+        where = self.worked({"feature.txt": "x\n", "tests/t1.sh": self.RED}, "C1 -> tests/t1.sh",
+                            "C2 -> tests/t1.sh", ids=("C1", "C2"))
+        code, out = self.verify(where)
+        self.assertEqual(code, 1, out)
+        reason = "[cases] setup failed: exit 3 (exit 3)"
+        self.assertEqual(self.record()["problems"], [f"C1: {reason}", f"C2: {reason}"])
+        self.assertNotIn("ws-base-", self.git("worktree", "list", "--porcelain"))
