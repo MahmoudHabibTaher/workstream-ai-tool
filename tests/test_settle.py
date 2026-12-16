@@ -372,6 +372,18 @@ class GateTests(SettleTestCase):
         self.finish(where, "T1", run_verify=False)
         self.assertIn("verify commands passed", self.refused("T1"))
 
+    def test_a_refusal_is_logged_in_the_runs_dir_and_nothing_is_committed(self) -> None:
+        from workstream import retro
+        self.arrange(self.t("T1"))
+        self.work(run_verify=False)
+        head = self.git("rev-parse", "HEAD")
+        self.refused("T1")
+        self.assertEqual(self.git("rev-parse", "HEAD"), head)
+        path = retro.refusals_path(self.project(), "alpha")
+        entries = [json.loads(line) for line in path.read_text().splitlines()]
+        self.assertEqual([(e["task"], e["why"]) for e in entries], [("T1", "gates failed")])
+        self.assertIn("verify commands passed", [g["name"] for g in entries[0]["gates"]])
+
     def test_no_evidence(self) -> None:
         self.arrange(self.t("T1"))
         where = self.claim("T1")[0]

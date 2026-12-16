@@ -21,7 +21,7 @@ import subprocess
 from pathlib import Path
 
 from workstream import act, audit, decisions, evidence, gates, gitutil, handoff, registry
-from workstream import snapshot
+from workstream import retro, snapshot
 from workstream import tasks, verify, worktree
 from workstream.errors import Refused
 from workstream.fsutil import today
@@ -343,6 +343,19 @@ def _over_budget(project: Project, ws: dict) -> list[str]:
             "is dealt with" for row in audit.project_rows(project, ws) if not row["ok"]]
 
 
+def _log_refusals(project: Project, ws: dict, outcomes: list[dict]) -> None:
+    """Each stopped outcome, with its reason and the gates that failed, to the runs dir: local to
+    this machine and never committed, so `ws retro` can list it. Losing the log costs nothing."""
+    entries = [{"task": o["id"], "date": today(), "why": o["why"],
+                "gates": [{"name": g["name"], "detail": g["detail"]}
+                          for g in gates.blockers(o["gates"])]}
+               for o in outcomes if o["state"] == STOPPED]
+    try:
+        retro.log_refusals(project, ws["id"], entries)
+    except OSError:
+        pass
+
+
 def settle(project: Project, ws_id: str, ids: list[str], *, commit: str | None = None,
            skip_post_verify: bool = False, keep: bool = False, dry_run: bool = False,
            note: str | None = None) -> dict:
@@ -365,6 +378,8 @@ def settle(project: Project, ws_id: str, ids: list[str], *, commit: str | None =
         outcomes.append(out)
         if out["state"] == STOPPED:
             break
+    if not dry_run:
+        _log_refusals(project, ws, outcomes)
     result = {"outcomes": outcomes, "decisions": [], "open": [], "to_apply": [], "warnings": []}
     settled = [o for o in outcomes if o["state"] in (MERGED, BLOCKED)]
     if dry_run or not settled:

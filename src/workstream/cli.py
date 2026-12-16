@@ -15,7 +15,7 @@ from pathlib import Path
 
 from workstream import act, adapt, adopt, audit, baseline, brief, decisions, doctor, epics, evidence, gates, graph
 from workstream import gitutil, handoff, hook, importer, launch, plan, protocol, registry, review, settle, snapshot, tasks, verify
-from workstream import usage, worktree
+from workstream import retro, usage, worktree
 from workstream import __version__
 from workstream.errors import Refused, WsError
 from workstream.fsutil import today
@@ -1133,6 +1133,16 @@ def cmd_settle(args: argparse.Namespace) -> int:
     return 1 if stopped else 0
 
 
+def cmd_retro(args: argparse.Namespace) -> int:
+    project, ws, _ = _tracking(args)
+    found = retro.digest(project, ws)
+    if args.json:
+        print(json.dumps(found, indent=2))
+    else:
+        print("\n".join(retro.format_digest(found)))
+    return 0
+
+
 def cmd_handoff(args: argparse.Namespace) -> int:
     project = _project(args)
     ws, _ = _queue(project, args)
@@ -1609,6 +1619,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--keep", action="store_true", help="leave the worktree and branch")
     p.add_argument("--dry-run", action="store_true", help="print the gates, change nothing")
     p.add_argument("--note", help="a line for the handoff")
+
+    p = command("retro", cmd_retro, "a workstream's digest for a retrospective, read only: "
+                                    "gotchas, blocked reasons, decisions tasks proposed, settle "
+                                    "refusals and briefs over budget, each with its task")
+    p.add_argument("--json", action="store_true")
 
     p = command("handoff", cmd_handoff, "rewrite session_handoff.md from the current state")
     p.add_argument("--note", help="a line for the next session")
