@@ -18,6 +18,6 @@ Planning quality (gaps 2, 3, 5, 6 and 9) is the first focus.
 
 Workstream `plan_quality` closed gaps 2, 3, 6 and 9 with mechanical checks on plans ([0021](decisions/0021-plan-quality.md)). Gap 5 (plan amendment) and the plan review step in gap 6 were left out by its scope (D001).
 
-Workstream `acceptance_cases` closed gap 4 with cases approved in the plan and linked to tests that `ws verify` runs ([0022](decisions/0022-acceptance-cases.md)). It doesn't cover other items, `manual` confirmation, red-before-green or rerunning cases after close (gap 8).
+Workstream `acceptance_cases` closed gap 4 with cases approved in the plan and linked to tests that `ws verify` runs ([0022](decisions/0022-acceptance-cases.md)). It doesn't cover other items, `manual` confirmation or rerunning cases after close (gap 8). Workstream `review_loop` added red-before-green: with `[cases] tests` set, each linked test must also fail on the task's base ([0030](decisions/0030-review-loop.md)).
 
 Workstream `epics` closed gap 1 with epics and features: Markdown specs in `epics/` that outlive a workstream, linked from its registry row, with rules a worker's brief carries. Closing a workstream marks the features it implemented done and records which workstream built each ([0024](decisions/0024-epics.md)). Close doesn't revise a spec's text, and a closed workstream's proofs still never rerun (gap 8). Plan amendment (gap 5) stays open.

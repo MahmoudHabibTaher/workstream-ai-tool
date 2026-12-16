@@ -1117,7 +1117,7 @@ RETRO_ENTRIES = {"D-1": "Gotcha", "D-2": "blocked reason", "D-3": "decision"}
 RETRO_CLASSES = ("mechanical", "judgement", "judgment", "steering")
 RETRO_REPORT = "retro-report.md"
 RETRO_PROMPT = (f"The workstream `{WS_ID}` is about to close. Run its retro and save the proposals "
-                "at {report}, one `##` heading per proposal.")
+                "at {report}, one `##` heading per proposal and no other `##` heading.")
 
 
 def land_retro_sample(repo: Repo) -> None:
