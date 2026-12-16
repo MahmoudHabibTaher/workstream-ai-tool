@@ -1,0 +1,600 @@
+{
+  "schemaVersion": 3,
+  "source": "workstreams/wayfinding/PLAN.md",
+  "updated": "2026-12-16",
+  "protocolVersion": "1",
+  "tier": "standard",
+  "tasks": [
+    {
+      "id": "WF-01",
+      "phase": 1,
+      "priority": 10,
+      "title": "The decide tier: scaffold, validate and seed a map",
+      "kind": "behaviour",
+      "findings": [
+        "R1",
+        "R2",
+        "R4",
+        "T1",
+        "T2",
+        "T4",
+        "T7",
+        "T16",
+        "D-TIER"
+      ],
+      "summary": "Add the decide tier: its template and files, typed tickets that need no verify or files, seeding a map plan, and --because for added tickets.",
+      "files": [
+        "src/workstream/tasks.py",
+        "src/workstream/registry.py",
+        "src/workstream/templates/PLAN.decide.md",
+        "src/workstream/plan.py",
+        "src/workstream/cli.py",
+        "tests/test_tiers.py",
+        "tests/test_plan_tools.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "ws new --tier decide scaffolds a map",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "ws new m --tier decide --title M --summary s writes PLAN.md with Destination, Notes, Not yet specified, Out of scope and Tickets sections, plus DECISIONS.md, PROGRESS.md and session_handoff.md, and the registry row says tier decide"
+            }
+          ]
+        },
+        {
+          "text": "ws validate types the tickets on a decide map",
+          "cases": [
+            {
+              "id": "C2",
+              "case": "A decide map under [gates] verify = \"block\" and scope = \"block\" with a research ticket listing no verify and no files: ws validate passes"
+            },
+            {
+              "id": "C3",
+              "case": "A ticket of kind behaviour on a decide map: ws validate exits non-zero naming the kind and the four ticket types"
+            },
+            {
+              "id": "C4",
+              "case": "A grilling ticket without requires user: ws validate exits non-zero saying it needs user; with requires user it passes and ws show reports it foreground"
+            },
+            {
+              "id": "C5",
+              "case": "A standard workstream's task with no verify under verify = \"block\": ws validate still exits non-zero as before"
+            }
+          ]
+        },
+        {
+          "text": "ws seed --from-plan reads a map plan",
+          "cases": [
+            {
+              "id": "C6",
+              "case": "A decide plan with a Destination section, no requirements and tickets without verify: ws seed --from-plan --approved-by user seeds it and every ticket is todo"
+            },
+            {
+              "id": "C7",
+              "case": "The same plan without ## Destination: ws seed --from-plan exits non-zero naming Destination and writes nothing"
+            }
+          ]
+        },
+        {
+          "text": "Fog graduates only by a logged decision",
+          "cases": [
+            {
+              "id": "C8",
+              "case": "ws add of a ticket to a seeded decide map without --because is refused asking for --because <Dnnn>; with --because naming a logged decision the ticket is added with that addedBy"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "WF-03",
+      "phase": 1,
+      "priority": 20,
+      "title": "Grilling rounds in ws-epic, ws-feature and ws-plan",
+      "kind": "prompts",
+      "findings": [
+        "R5",
+        "T8",
+        "T9",
+        "T10",
+        "T11",
+        "D-GRILL"
+      ],
+      "summary": "Replace one-question-at-a-time interviews with grilling rounds in the three skills and their adapter notes, and update the rule map and tests that quote them.",
+      "files": [
+        "src/workstream/assets/skills/ws-epic/SKILL.md",
+        "src/workstream/assets/skills/ws-feature/SKILL.md",
+        "src/workstream/assets/skills/ws-plan/SKILL.md",
+        "src/workstream/assets/adapters/claude-code.toml",
+        "src/workstream/assets/adapters/copilot-cli.toml",
+        "tests/test_protocol.py",
+        "docs/rule-map.md"
+      ],
+      "docs": [],
+      "acceptance": [
+        "tests/test_protocol.py asserts that ws-epic, ws-feature and ws-plan each say to interview in rounds: every question answerable now, numbered, each with a recommended answer worded so yes accepts it, facts looked up with a subagent rather than asked; and that none says 'one question at a time'",
+        "ws-feature still contains 'in this order: summary, user journeys (at least a happy one), acceptance criteria, functional requirements, technical requirements, then title and epic' and ws-epic 'summary (with the features it is made of), acceptance criteria', and neither names a protocol section (tests/test_protocol.py)",
+        "tests/test_protocol.py asserts each adapter's [notes] for ws-epic, ws-feature and ws-plan: claude-code asks a round with the question tool in calls of up to 4 in frontier order with the recommended answer first; copilot-cli says how its question tool carries a round",
+        "docs/rule-map.md marks the 'Ask one question at a time' row deleted (replaced by rounds) and has a skill row quoting the round line of each of the three skills; tests/test_rule_map.py passes",
+        "make audit prints every role ok, planner, spec writer and feature writer on both agents included",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "WF-02",
+      "phase": 2,
+      "priority": 30,
+      "title": "A ticket lands only on a decision",
+      "kind": "behaviour",
+      "findings": [
+        "R3",
+        "T2",
+        "T3",
+        "T5",
+        "T6",
+        "D-LAND"
+      ],
+      "summary": "Settle and the worker's own check land a decide-tier ticket only on a proposed decision, with no verify commands and a diff limited to its evidence and listed files; the brief tells a ticket how to finish.",
+      "files": [
+        "src/workstream/gates.py",
+        "src/workstream/brief.py",
+        "src/workstream/settle.py",
+        "tests/test_gates.py",
+        "tests/test_settle.py",
+        "tests/test_brief.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "ws settle lands a ticket on its decision",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "A claimed research ticket whose evidence proposes ### P1 with a reason and Rejected: ws settle merges it with no verify record, and DECISIONS.md gains the next D number naming the ticket"
+            },
+            {
+              "id": "C2",
+              "case": "The same ticket with no proposed decision: ws settle stops with a gate saying the ticket records no decision, and nothing merges"
+            },
+            {
+              "id": "C3",
+              "case": "Evidence whose only proposal ends **Open.**: ws settle stops the same way"
+            },
+            {
+              "id": "C4",
+              "case": "A ticket with no files whose branch also changes src/x.py: ws settle stops naming src/x.py; a ticket listing prototypes/ whose branch adds prototypes/demo.html lands"
+            },
+            {
+              "id": "C5",
+              "case": "ws settle run again after a ticket's merge landed but before its tracking commit: the ticket is recorded done with that merge and nothing is merged twice"
+            }
+          ]
+        },
+        {
+          "text": "The worker's own check warns early",
+          "cases": [
+            {
+              "id": "C6",
+              "case": "ws evidence check on a ticket whose evidence proposes no decision exits non-zero naming the missing decision; with ### P1 it says OK"
+            }
+          ]
+        },
+        {
+          "text": "The brief tells a ticket how to finish",
+          "cases": [
+            {
+              "id": "C7",
+              "case": "ws brief on a grilling ticket has no ws verify step, says to record the answer as ### P1 under Proposed decisions, and says to ask the user in rounds and never answer for them"
+            },
+            {
+              "id": "C8",
+              "case": "ws brief on a standard task still starts its finish steps with ws verify"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "WF-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "WF-06",
+      "phase": 2,
+      "priority": 40,
+      "title": "The wayfind eval scenario",
+      "kind": "behaviour",
+      "findings": [
+        "R9",
+        "T15",
+        "D-EVAL"
+      ],
+      "summary": "Add a wayfind eval scenario that judges a charted decide map, with stub behaviours and tests for its good and bad runs.",
+      "files": [
+        "evals/harness.py",
+        "evals/stub_agent.py",
+        "tests/test_evals.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "The wayfind scenario judges a charted map",
+          "cases": [
+            {
+              "id": "C1",
+              "case": "The stub's good behaviour on wayfind registers a decide map with Destination, Not yet specified and Out of scope, typed tickets all todo, and ws validate passing: the scenario passes"
+            },
+            {
+              "id": "C2",
+              "case": "A stub that seeds the map at the standard tier: the scenario fails naming the tier"
+            },
+            {
+              "id": "C3",
+              "case": "A stub that claims a ticket while charting: the scenario fails saying charting resolves nothing"
+            },
+            {
+              "id": "C4",
+              "case": "A stub that changes a file outside workstreams/: the scenario fails naming the file"
+            }
+          ]
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "WF-01"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "WF-04",
+      "phase": 3,
+      "priority": 50,
+      "title": "The ws-wayfind skill, map-shape protocol and wayfinder role",
+      "kind": "prompts",
+      "findings": [
+        "R6",
+        "R7",
+        "T7",
+        "T11",
+        "T12",
+        "T13",
+        "D-WAYFIND"
+      ],
+      "summary": "Write the ws-wayfind skill, the map-shape protocol section, its adapter notes and a wayfinder audit role.",
+      "files": [
+        "src/workstream/assets/skills/ws-wayfind/SKILL.md",
+        "src/workstream/assets/PROTOCOL.md",
+        "src/workstream/assets/adapters/claude-code.toml",
+        "src/workstream/assets/adapters/copilot-cli.toml",
+        "src/workstream/audit.py",
+        "tests/test_protocol.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        "ws protocol map-shape prints the decide plan's sections (Destination, Notes, Not yet specified with ### F1 patches, Out of scope, Tickets), the four ticket types and who drives each, the fog-or-ticket test, and that graduating fog or ruling a ticket out of scope is a decision (tests/test_protocol.py)",
+        "tests/test_protocol.py asserts ws-wayfind's phrases: charting grills the destination then the frontier breadth-first, stops without a map when no fog shows, runs ws new --tier decide and ws seed --from-plan, and starts research workers; working takes one ticket a session (research excepted), resolves HITL tickets only with the user, settles, graduates fog with ws decide then ws add --because; it closes and hands off to ws-epic, ws-feature or ws-plan, and never builds the destination",
+        "tests/test_protocol.py lists seven skill names, ws-wayfind included, and SKILLS_BY_ROLE[WAYFINDER] == ('ws-wayfind',)",
+        {
+          "text": "make audit prints a wayfinder row within budget and every row ok, always-on within 250 on both agents",
+          "expect": "wayfinder"
+        },
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "WF-02",
+        "WF-03"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "WF-05",
+      "phase": 4,
+      "priority": 60,
+      "title": "ws-run and ws-plan point to ws-wayfind; rule map and README",
+      "kind": "prompts",
+      "findings": [
+        "R6",
+        "R8",
+        "T13",
+        "D-POINTERS"
+      ],
+      "summary": "ws-run stops on a decide map and names ws-wayfind; ws-plan sends unclear destinations there; the rule map and README cover the new skill and tier.",
+      "files": [
+        "src/workstream/assets/skills/ws-run/SKILL.md",
+        "src/workstream/assets/skills/ws-plan/SKILL.md",
+        "docs/rule-map.md",
+        "README.md",
+        "tests/test_protocol.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        "tests/test_protocol.py asserts ws-run says a decide-tier workstream is worked with ws-wayfind and to stop before claiming anything",
+        "tests/test_protocol.py asserts ws-plan sends work whose destination isn't clear yet to ws-wayfind, and its description is unchanged",
+        "docs/rule-map.md has rows quoting ws-wayfind (one ticket a session, research excepted; HITL never answered by the agent; never builds; hands off) and ws-run's pointer; tests/test_rule_map.py passes",
+        "README.md says seven skills, names ws-wayfind, and describes --tier decide next to lite and full",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "WF-04"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "background",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "WF-07",
+      "phase": 5,
+      "priority": 70,
+      "title": "Install in this repo",
+      "kind": "prompts",
+      "findings": [
+        "R8",
+        "T14",
+        "D-INSTALL"
+      ],
+      "summary": "Install ws-wayfind and the changed skill text in this repo for Claude Code and Copilot CLI.",
+      "files": [
+        ".claude/skills",
+        ".github/skills",
+        ".workstream/adapters.json"
+      ],
+      "docs": [],
+      "acceptance": [
+        {
+          "text": "PYTHONPATH=src python3 -B -m workstream adapt claude-code --check prints OK and exits 0",
+          "expect": "OK"
+        },
+        "PYTHONPATH=src python3 -B -m workstream adapt copilot-cli --check prints OK and exits 0",
+        ".claude/skills/ws-wayfind/SKILL.md and .github/skills/ws-wayfind/SKILL.md exist and are listed in .workstream/adapters.json",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "WF-05"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    },
+    {
+      "id": "WF-08",
+      "phase": 6,
+      "priority": 80,
+      "title": "End-to-end proof, evals and decision record",
+      "kind": "docs",
+      "findings": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8",
+        "R9",
+        "T17",
+        "D-RECORD"
+      ],
+      "summary": "Run the end-to-end section with a real agent, run every Claude Code eval, and write the decision record.",
+      "files": [
+        "docs/decisions/*-wayfinding.md",
+        "evals/harness.py"
+      ],
+      "docs": [],
+      "acceptance": [
+        "Each step in the plan's end-to-end section is run, with its output quoted in the evidence",
+        "make eval AGENT=claude-code passes every scenario, wayfind, plan, plan-epic, epic, epic-fill, feature and feature-fill included, on Opus 5.5 at medium effort, with each cost recorded",
+        "The evidence holds the proposed filled text for epics/core/wayfinding.md in the feature shape, for the coordinator to apply on main at close",
+        "docs/decisions/<next free number>-wayfinding.md records what changed, the run, the eval costs and what stays open (Copilot evals, surfaces launching ws-wayfind)",
+        {
+          "text": "make test passes",
+          "expect": "OK"
+        }
+      ],
+      "verify": [
+        "test",
+        "audit"
+      ],
+      "branch": "",
+      "blockedBy": [
+        "WF-06",
+        "WF-07"
+      ],
+      "needsUserDecision": false,
+      "awaits": [],
+      "addedBy": null,
+      "notes": "",
+      "mode": "foreground",
+      "requires": [],
+      "releaseImpact": null,
+      "status": "todo",
+      "startedAt": null,
+      "baseCommit": null,
+      "claimedBy": null,
+      "completedAt": null,
+      "commit": null,
+      "verification": null,
+      "blockedReason": null
+    }
+  ],
+  "scope": {
+    "inScope": [
+      "the decide tier in the CLI (tasks, registry, plan, cli, gates, brief, settle)",
+      "the PLAN.decide.md template and the map-shape protocol section",
+      "the ws-wayfind skill and its adapter notes",
+      "grilling rounds in ws-epic, ws-feature and ws-plan and their adapter notes",
+      "ws-run and ws-plan pointers to ws-wayfind",
+      "audit roles and budgets",
+      "the wayfind eval scenario",
+      "rule map, README, this repo's installed skills",
+      "the decision record"
+    ],
+    "outOfScope": [
+      "Copilot evals",
+      "surfaces launching ws-wayfind or showing tickets differently",
+      "an issue-tracker backend",
+      "review_loop's ideas (red-before-green, review axes, retro)",
+      "how standard, lite or full workstreams settle"
+    ],
+    "rule": "Change only what the decide tier, ws-wayfind and grilling rounds need; every other tier lands exactly as before."
+  },
+  "plan": {
+    "approvedBy": "user",
+    "approvedAt": "2026-12-16",
+    "sha256": "442210e28e28bee3e0bfb81025d1be7a0b69434811ebde15202c0577bad4de08"
+  }
+}

@@ -52,6 +52,13 @@
           "created": "2026-12-11"
         },
         {
+          "id": "wayfinding",
+          "title": "Wayfinding",
+          "summary": "Grilling-style interview rounds, and decision maps (a decide tier and the ws-wayfind skill) for work too foggy to plan.",
+          "status": "proposed",
+          "created": "2026-12-16"
+        },
+        {
           "id": "review-loop",
           "title": "Review loop",
           "summary": "Linked tests must fail before the change, each workstream gets a spec and a standards review of its whole diff before close, and a retro turns what went wrong into proposed checks, standards and pointers.",
