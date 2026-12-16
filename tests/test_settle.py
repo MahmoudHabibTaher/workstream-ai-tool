@@ -41,7 +41,7 @@ class SettleTestCase(WsTestCase):
     def finish(self, where: Path, task_id: str, *, files: dict | None = None,
                evidence: str | None = None, run_verify: bool = True) -> None:
         """What a worker does: code, verify, evidence, commit."""
-        for name, content in (files or {f"{task_id}.txt": "x\n"}).items():
+        for name, content in (files if files is not None else {f"{task_id}.txt": "x\n"}).items():
             path = where / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content)
@@ -1373,3 +1373,121 @@ class ReviewAfterClaimTests(SettleTestCase):
         self.assertIn("T1.txt", paths)
         self.assertNotIn("workstreams/workstreams.json", paths)
         self.assertNotIn("workstreams/alpha/tasks_list.json", paths)
+
+
+DECIDED = "### P1: use the cache\nIt is faster. Rejected: no cache."
+
+
+class TicketSettleTests(SettleTestCase):
+    """A decide-map ticket lands on its recorded decision, under the gates this repo blocks."""
+    refused = GateTests.refused
+
+    def setUp(self) -> None:
+        WsTestCase.setUp(self)
+        self.new_ws("alpha", None, "--tier", "decide")
+        self.set_commands(test="true")
+        self.append_config('[gates]\nscope = "block"\nverify = "block"\n')
+        self.commit_all("config")
+
+    def ticket(self, task_id: str = "W1", **fields) -> None:
+        self.arrange(task(task_id, 10, kind="research", **fields))
+
+    def land(self, proposals: str = DECIDED, files: dict | None = None,
+             task_id: str = "W1") -> Path:
+        where = self.claim(task_id)[0]
+        self.finish(where, task_id, files=files if files is not None else {}, run_verify=False,
+                    evidence=evidence_text(task_id, 0, proposals=proposals))
+        return where
+
+    def test_c1_a_ticket_with_a_decision_lands_and_is_numbered(self) -> None:
+        self.ticket()
+        self.land()
+        before = self.git("rev-parse", "HEAD").strip()
+        out = self.ok("settle", "W1", "-w", "alpha")
+        done = self.by_id("W1")
+        self.assertEqual(done["status"], "done", out)
+        self.assertNotEqual(done["commit"], before)
+        self.assertIsNone(verify.load_run(self.project(), "alpha", "W1"))
+        self.assertNotIn("ran", json.dumps(done.get("verification") or {}))
+        log = (self.ws_dir / "alpha" / "DECISIONS.md").read_text()
+        self.assertRegex(log, r"## D001 \(\d{4}-\d\d-\d\d, W1\): use the cache")
+
+    def test_c2_a_ticket_with_no_decision_is_stopped(self) -> None:
+        self.ticket()
+        self.land(proposals="None.")
+        head = self.git("rev-parse", "HEAD").strip()
+        out = self.refused("W1", "-w", "alpha")
+        self.assertIn("FAIL the ticket records a decision: the ticket records no decision", out)
+        self.assertEqual(self.git("rev-parse", "HEAD").strip(), head)
+
+    def test_c3_a_ticket_with_only_an_open_decision_is_stopped(self) -> None:
+        self.ticket()
+        self.land(proposals="### P1: which cache\nWho decides? **Open.**")
+        head = self.git("rev-parse", "HEAD").strip()
+        out = self.refused("W1", "-w", "alpha")
+        self.assertIn("FAIL the ticket records a decision: the ticket records no decision", out)
+        self.assertEqual(self.git("rev-parse", "HEAD").strip(), head)
+
+    def test_c4_a_ticket_with_no_files_may_change_only_its_evidence(self) -> None:
+        self.ticket()
+        self.land(files={"src/x.py": "x = 1\n"})
+        out = self.refused("W1", "-w", "alpha")
+        self.assertIn("FAIL the diff stays within the task's files: "
+                      "files outside the ticket's list: src/x.py", out)
+        self.assertFalse((self.root / "src" / "x.py").exists())
+
+    def test_c4_a_ticket_listing_a_folder_lands_a_file_in_it(self) -> None:
+        self.ticket(files=["prototypes/"])
+        self.land(files={"prototypes/demo.html": "<p>demo</p>\n"})
+        self.ok("settle", "W1", "-w", "alpha")
+        self.assertEqual(self.by_id("W1")["status"], "done")
+        self.assertTrue((self.root / "prototypes" / "demo.html").exists())
+
+    def test_c4_docs_do_not_widen_a_tickets_scope(self) -> None:
+        (self.root / "guide.md").write_text("g\n")
+        self.commit_all("guide")
+        self.ticket(docs=["guide.md"])
+        self.land(files={"guide.md": "changed\n"})
+        self.assertIn("files outside the ticket's list: guide.md",
+                      self.refused("W1", "-w", "alpha"))
+
+    def test_c5_a_rerun_after_a_crash_records_the_merge_once(self) -> None:
+        self.ticket()
+        self.land()
+        with mock.patch.object(settle, "_record", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self.ws("settle", "W1", "-w", "alpha")
+        self.assertEqual(self.by_id("W1")["status"], "in-progress")
+        merge = self.git("rev-parse", "HEAD").strip()
+        self.ok("settle", "W1", "-w", "alpha")
+        done = self.by_id("W1")
+        self.assertEqual((done["status"], done["commit"]), ("done", merge))
+        self.assertEqual(self.git("rev-parse", "HEAD^").strip(), merge)
+        merges = self.git("log", "--merges", "--format=%H", "--grep=W1").split()
+        self.assertEqual(merges, [merge])
+
+    def test_c5_a_rerun_finds_an_evidence_only_merge_without_its_trailer(self) -> None:
+        """A merge made by hand carries no Ws-Task trailer, and its branch changed only the
+        evidence, which the code tree leaves out."""
+        self.ticket()
+        self.land()
+        self.git("merge", "-q", "--no-ff", "-m", "by hand", "task/w1")
+        merge = self.git("rev-parse", "HEAD").strip()
+        self.ok("settle", "W1", "-w", "alpha")
+        done = self.by_id("W1")
+        self.assertEqual((done["status"], done["commit"]), ("done", merge))
+        self.assertEqual(self.git("rev-parse", "HEAD^").strip(), merge)
+
+    def test_c6_evidence_check_names_a_missing_decision(self) -> None:
+        self.ticket()
+        where = self.land(proposals="None.")
+        code, out, err = self.ws_at(where, "evidence", "check", "W1", "-w", "alpha")
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("FAIL the ticket records a decision: the ticket records no decision", out)
+
+    def test_c6_evidence_check_with_a_decision_says_ok(self) -> None:
+        self.ticket()
+        where = self.land()
+        code, out, err = self.ws_at(where, "evidence", "check", "W1", "-w", "alpha")
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(out.strip().splitlines()[-1], "OK")

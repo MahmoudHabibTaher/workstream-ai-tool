@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.helpers import task as a_task
+from tests.helpers import evidence_text, task as a_task
 from tests.test_settle import SettleTestCase, case_evidence, case_item
 from workstream import evidence, gates, registry, snapshot, tasks, verify
 from workstream.project import open_project
@@ -267,3 +267,35 @@ class EpicsTrackingTests(SettleTestCase):
                          [])
         self.append_config('[epics]\ndir = "specs/epics/"\n')
         self.assertEqual(gates.epics_rel(self.project()), "specs/epics")
+
+
+class TicketGateTests(SettleTestCase):
+    """The pieces a decide-map ticket lands on, without a repository to land in."""
+
+    EV = "workstreams/m/evidence/W1.md"
+
+    def test_empty_files_on_a_ticket_means_evidence_only(self) -> None:
+        self.assertEqual(gates.out_of_scope([self.EV, "src/x.py"], [], [], self.EV,
+                                            evidence_only=True), ["src/x.py"])
+        self.assertEqual(gates.out_of_scope([self.EV, "src/x.py"], [], [], self.EV), [])
+
+    def test_docs_never_widen_a_tickets_files(self) -> None:
+        self.assertEqual(gates.out_of_scope(["guide.md", "p/a.html"], ["p/"], ["guide.md"],
+                                            self.EV, evidence_only=True), ["guide.md"])
+
+    def test_a_decision_needs_a_proposal_that_is_not_open(self) -> None:
+        def ok(proposals: str) -> bool:
+            return gates.decision_gate(evidence_text("W1", 0, proposals=proposals))["ok"]
+        self.assertTrue(ok("### P1: a call\nWhy. Rejected: b."))
+        self.assertFalse(ok("None."))
+        self.assertFalse(ok("### P1: a call\nWho decides? **Open.**"))
+        self.assertTrue(ok("### P1: a\nOpen one. **Open.**\n\n### P2: b\nWhy. Rejected: c."))
+        self.assertFalse(gates.decision_gate(None)["ok"])
+
+    def test_verify_never_applies_to_a_ticket_even_under_the_block(self) -> None:
+        self.append_config('[gates]\nverify = "block"\n')
+        project = open_project(self.root)
+        found = gates.verification_gates(project, {"id": "m", "tier": "decide"},
+                                         a_task("W1", 1, kind="research"), set(), None)
+        self.assertEqual([(g["ok"], g["detail"]) for g in found],
+                         [(True, "a ticket has no verify commands")])

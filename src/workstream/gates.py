@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from fnmatch import fnmatch
 
-from workstream import epics, evidence, gitutil, tasks, verify
+from workstream import decisions, epics, evidence, gitutil, tasks, verify
 from workstream.config import Config
 from workstream.project import Project
 
@@ -70,11 +70,20 @@ def epics_rel(project: Project) -> str:
     return project.rel(epics.folder(project))
 
 
+def is_ticket(ws: dict) -> bool:
+    """A task on a decide map: resolved by a recorded decision, not by verify commands."""
+    return ws.get("tier") == tasks.DECIDE_TIER
+
+
 def out_of_scope(paths: list[str], files: list[str], docs: list[str],
-                 own_evidence: str) -> list[str]:
+                 own_evidence: str, *, evidence_only: bool = False) -> list[str]:
     """Changed paths the task never named. Entries may be a path, a folder or a glob. Empty
-    `files` means no check, whatever `docs` lists: docs alone don't describe the expected diff."""
-    if not files:
+    `files` means no check, whatever `docs` lists: docs alone don't describe the expected diff.
+    With `evidence_only` (a ticket), `docs` never widen it and empty `files` means only the
+    evidence may change."""
+    if evidence_only:
+        docs = []
+    elif not files:
         return []
     def named(path: str) -> bool:
         return any(path == f or path.startswith(f.rstrip("/") + "/") or fnmatch(path, f)
@@ -82,9 +91,14 @@ def out_of_scope(paths: list[str], files: list[str], docs: list[str],
     return [p for p in paths if p != own_evidence and not named(p)]
 
 
-def _scope_gate(task: dict, extra: list[str], config: Config, note: str = "") -> dict:
+def _scope_gate(task: dict, extra: list[str], config: Config, note: str = "",
+                ticket: bool = False) -> dict:
     """Warns by default. Under `[gates] scope = "block"` it stops the landing, and a task with
-    no `files` fails it, since `out_of_scope` can't check a list that isn't there."""
+    no `files` fails it, since `out_of_scope` can't check a list that isn't there. A ticket's
+    scope always blocks, and its empty `files` is a list: evidence only."""
+    if ticket:
+        detail = f"files outside the ticket's list: {', '.join(extra[:8])}" if extra else ""
+        return gate("the diff stays within the task's files", not extra, _noted(detail, note))
     block = config.scope_gate == "block"
     if block and not task.get("files"):
         return gate("the diff stays within the task's files", False,
@@ -98,8 +112,12 @@ def _noted(detail: str, note: str) -> str:
     return f"{detail} ({note})" if detail and note else detail or note
 
 
-def _kind_gate(task: dict, config: Config) -> dict:
-    """Validation adequacy once more, at the point it matters: `verify` can change after seed."""
+def _kind_gate(task: dict, config: Config, ticket: bool = False) -> dict:
+    """Validation adequacy once more, at the point it matters: `verify` can change after seed.
+    A ticket's kind is a ticket type, resolved by a decision, so adequacy doesn't apply."""
+    if ticket:
+        return gate("the task verifies with what its kind requires", True,
+                    "a ticket has no verify commands", blocking=False)
     needed = [k for k in config.adequacy.get(task.get("kind") or "", []) if k in config.commands]
     missing = [k for k in needed if k not in task.get("verify", [])]
     return gate("the task verifies with what its kind requires", not missing,
@@ -109,7 +127,10 @@ def _kind_gate(task: dict, config: Config) -> dict:
 def verification_gates(project: Project, ws: dict, task: dict, trees: set[str],
                        text: str | None) -> list[dict]:
     """A record exists, every key passed, it was taken on code this revision holds, and every
-    case passed with the tests this evidence text links."""
+    case passed with the tests this evidence text links. A ticket has none to run."""
+    if is_ticket(ws):
+        return [gate("verify commands passed", True, "a ticket has no verify commands",
+                     blocking=False)]
     labels = [label for label, _ in tasks.verify_commands(task, project.config)]
     if not labels:
         if project.config.verify_gate == "block":
@@ -131,6 +152,21 @@ def verification_gates(project: Project, ws: dict, task: dict, trees: set[str],
     return out
 
 
+def decision_gate(text: str | None) -> dict:
+    """A ticket lands only on a decision: at least one proposal not left open. A blocked
+    ticket reports its reason instead, so it needs none."""
+    parsed = evidence.parse(text) if text else None
+    if parsed and parsed["status"] == evidence.BLOCKED:
+        return gate("the ticket records a decision", True, "blocked", blocking=False)
+    proposals = parsed["proposals"] if parsed else []
+    closed = [p for p in proposals if not decisions.is_open(p["body"])]
+    detail = "" if closed else (
+        "the ticket records no decision: only open ones (ending **Open.**)" if proposals else
+        "the ticket records no decision: write the answer as `### P1: ...` under "
+        "Proposed decisions")
+    return gate("the ticket records a decision", bool(closed), detail)
+
+
 def settle_gates(project: Project, ws: dict, task: dict, rev: str, *, text: str | None,
                  merged: bool, folders: list[str]) -> list[dict]:
     """The gates for landing this done task from rev. `merged` means rev is already on the
@@ -145,7 +181,10 @@ def settle_gates(project: Project, ws: dict, task: dict, rev: str, *, text: str 
     evidence_problems = evidence.problems(text, task)
     out.append(gate("the evidence is complete", not evidence_problems,
                     "; ".join(evidence_problems)))
-    out.append(_kind_gate(task, config))
+    ticket = is_ticket(ws)
+    if ticket:
+        out.append(decision_gate(text))
+    out.append(_kind_gate(task, config, ticket))
     trees = {verify.code_tree(project, rev)}
     if merged:
         # It landed already, so what was verified may be the branch, or this checkout since.
@@ -167,8 +206,9 @@ def settle_gates(project: Project, ws: dict, task: dict, rev: str, *, text: str 
                               epics_rel(project))
     out.append(gate("the branch leaves tracking files alone", not bad,
                     _noted(", ".join(bad[:8]), note)))
-    extra = out_of_scope(paths, task.get("files", []), task.get("docs", []), own)
-    out.append(_scope_gate(task, extra, config, note))
+    extra = out_of_scope(paths, task.get("files", []), task.get("docs", []), own,
+                         evidence_only=ticket)
+    out.append(_scope_gate(task, extra, config, note, ticket))
     return out
 
 
@@ -184,6 +224,9 @@ def ready_gates(project: Project, ws: dict, task: dict, folders: list[str]) -> l
     text = evidence.read_at(project, ws, task["id"], None)
     problems = evidence.problems(text, task)
     out = [gate("the evidence is complete", not problems, "; ".join(problems))]
+    ticket = is_ticket(ws)
+    if ticket:
+        out.append(decision_gate(text))
     tree = verify.code_tree(project)
     out += verification_gates(project, ws, task, {tree} - {""}, text)
     dirty = gitutil.run(project.root, "status", "--porcelain").stdout.splitlines()
@@ -192,6 +235,7 @@ def ready_gates(project: Project, ws: dict, task: dict, folders: list[str]) -> l
     bad = tracking_violations(paths, project.rel(project.registry_path), folders, own,
                               epics_rel(project))
     out.append(gate("tracking files are untouched", not bad, ", ".join(sorted(set(bad))[:8])))
-    extra = out_of_scope(sorted(set(paths)), task.get("files", []), task.get("docs", []), own)
-    out.append(_scope_gate(task, extra, project.config))
+    extra = out_of_scope(sorted(set(paths)), task.get("files", []), task.get("docs", []), own,
+                         evidence_only=ticket)
+    out.append(_scope_gate(task, extra, project.config, ticket=ticket))
     return out

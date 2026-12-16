@@ -204,8 +204,49 @@ def _decisions_branch_lacks(project: Project, ws: dict, branch: str) -> list[dic
     return [e for e in decisions.parse(path.read_text()) if e["id"] not in theirs]
 
 
+# How each ticket kind on a decide map reaches its answer, one line each.
+TICKET_WORK = {
+    "research": "This is a research ticket: read sources outside the repo and quote them in "
+                "your evidence.",
+    "prototype": "This is a prototype ticket: build it under its files, with the user.",
+    "grilling": "This is a grilling ticket: ask the user in rounds, a few questions at a time, "
+                "and never answer for them.",
+    "task": "This is a task ticket: do the work, or give the user a checklist to do it.",
+}
+
+
+def _ticket_finish_lines(project: Project, ws: dict, task: dict,
+                         existing_evidence: str | None) -> list[str]:
+    """A ticket on a decide map has no verify commands: it lands on the decision it records."""
+    tid = f"{task['id']} -w {ws['id']}"
+    start = (f"Update the existing evidence, `{existing_evidence}`, rather than starting a new "
+             "file: set its Status again, and" if existing_evidence else
+             f"`ws evidence new {tid}`, then fill in what it wrote, and")
+    kind = TICKET_WORK.get(task.get("kind") or "")
+    lines = ["## When the work is done", ""]
+    if kind:
+        lines += [kind, ""]
+    lines += [
+        f"1. {start} record the answer as `### P1: <the answer>` under Proposed decisions, with "
+        "the reason and `Rejected: <the alternative>`. The ticket lands only on a decision that "
+        "doesn't end **Open.**",
+        f"2. `ws commit {tid} -m \"<the answer>\"` commits the evidence, and any of the ticket's "
+        "files, on your branch.",
+        f"3. `ws evidence check {tid}` must say OK.",
+    ]
+    if task["mode"] == "foreground":
+        checkout = shlex.quote(str(worktree.integration_checkout(project)))
+        return lines + [f"4. This ticket runs in the foreground, so you land it too: "
+                        f"`ws --root {checkout} settle {tid}`. That removes your worktree, so "
+                        "leave it first if your shell is there."]
+    return lines + ["4. Report: done or blocked, the branch, and the proposed decision. "
+                    "Nothing more."]
+
+
 def _finish_lines(project: Project, ws: dict, task: dict,
                   existing_evidence: str | None = None) -> list[str]:
+    if ws.get("tier") == tasks.DECIDE_TIER:
+        return _ticket_finish_lines(project, ws, task, existing_evidence)
     tid = f"{task['id']} -w {ws['id']}"
     verify_step = (
         f"`ws verify {tid}` runs the checks above and records the result. Use it rather than "
