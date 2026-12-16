@@ -349,13 +349,85 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-16T14:38:37Z",
       "baseCommit": "b8dab3e941935af3f6fdace778905ea2d1317655",
       "claimedBy": "claude-run",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-16T14:54:20Z",
+      "commit": "cbfb0828793090155f9c68453fc12f3885cd1dd5",
+      "verification": {
+        "tree": "c14f53976a0670a5c5bd337fb33f6b4b03563cdd",
+        "at": "2026-12-16T14:53:37Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_settle.TicketSettleTests.test_c1_a_ticket_with_a_decision_lands_and_is_numbered"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_settle.TicketSettleTests.test_c2_a_ticket_with_no_decision_is_stopped"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_settle.TicketSettleTests.test_c3_a_ticket_with_only_an_open_decision_is_stopped"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_settle.TicketSettleTests.test_c4_a_ticket_with_no_files_may_change_only_its_evidence",
+              "tests.test_settle.TicketSettleTests.test_c4_a_ticket_listing_a_folder_lands_a_file_in_it"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_settle.TicketSettleTests.test_c5_a_rerun_after_a_crash_records_the_merge_once",
+              "tests.test_settle.TicketSettleTests.test_c5_a_rerun_finds_an_evidence_only_merge_without_its_trailer"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C6",
+            "tests": [
+              "tests.test_settle.TicketSettleTests.test_c6_evidence_check_names_a_missing_decision",
+              "tests.test_settle.TicketSettleTests.test_c6_evidence_check_with_a_decision_says_ok"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C7",
+            "tests": [
+              "tests.test_brief.TicketFinishTests.test_c7_a_grilling_ticket_records_the_answer_and_asks_in_rounds"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C8",
+            "tests": [
+              "tests.test_brief.FinishTests.test_c8_a_standard_tasks_finish_still_starts_with_verify"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

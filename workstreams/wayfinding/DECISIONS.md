@@ -58,3 +58,18 @@ When `user` isn't in `[requires] values`, the error says to add it there; when i
 ## D009 (2026-12-16, WF-01): the task's files grow by schema/tasks.schema.json and schema/registry.schema.json
 
 `tests.test_schema.SchemaAgainstCodeTests.test_enums_match_the_code` requires the tasks schema's tier enum to equal `tasks.TIERS`, so adding `decide` fails `make test` unless the schema lists it; the registry schema's tier enum gets `decide` too so a decide row validates. Settled by D005, which adds both to WF-01's files. Rejected: leaving the schemas stale (make test fails) or skipping the schema test. **Closed.**
+
+## D010 (2026-12-16, WF-02): On a decide map, a ticket's scope gate always blocks, and `docs` never widen it
+
+R3 says a ticket's diff may touch only its evidence and its `files`, so the scope gate blocks for
+a ticket whatever `[gates] scope` says, and `docs` (read, not written) aren't allowed paths for
+it, with or without `files`. Every other tier keeps the old rule (docs widen a non-empty list).
+Rejected: following `[gates] scope` for tickets, which would only warn on C4 in a project without
+the block; letting docs widen a non-empty `files` but not an empty one, which is inconsistent. **Closed.**
+
+## D011 (2026-12-16, WF-02): The adequacy gate passes for a ticket, and a blocked ticket needs no decision
+
+`_kind_gate` passes on a decide map ("a ticket has no verify commands"), so a project mapping a
+ticket kind such as `task` in `[adequacy]` doesn't demand verify on tickets (the WF-01 gotcha).
+The decision gate passes when the evidence says blocked, so a blocked ticket still reports its
+reason through `ws evidence check`. Rejected: leaving `_kind_gate` alone, which keeps that trap. **Closed.**
