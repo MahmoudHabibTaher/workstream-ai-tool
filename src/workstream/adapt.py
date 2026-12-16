@@ -405,6 +405,17 @@ def adapt(project: Project, name: str, *, force: bool = False, hook: bool | None
     return {"wrote": wrote, "same": same}
 
 
+def kept_hook_line(project: Project, name: str) -> str | None:
+    """What a run without --hook or --no-hook kept, so a past --hook doesn't stay on unnoticed.
+    None for an agent with no hook."""
+    if "hook" not in load(name).raw:
+        return None
+    on = load_manifest(project)["adapters"].get(name, {}).get("hook", False)
+    if on:
+        return f"hook: stays on, kept from {MANIFEST_REL} (--no-hook turns it off)"
+    return f"hook: stays off, kept from {MANIFEST_REL} (--hook turns it on)"
+
+
 def hook_is_on(project: Project) -> bool:
     return any(a.get("hook") for a in load_manifest(project)["adapters"].values())
 

@@ -149,6 +149,9 @@ def cmd_adapt(args: argparse.Namespace) -> int:
         print(f"wrote {rel}")
     print(f"{args.agent}: {len(result['wrote'])} written, {len(result['same'])} unchanged"
           + ("; commit them" if result["wrote"] else ""))
+    kept = adapt.kept_hook_line(project, args.agent) if args.hook is None else None
+    if kept:
+        print(kept)
     return 0
 
 
