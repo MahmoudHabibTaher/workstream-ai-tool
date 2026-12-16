@@ -6,6 +6,10 @@ Created 2026-12-16 from `main` at `244bb22`.
 
 ---
 
+## 2026-12-16: RL-06: Standards axis and whole review in ws-review
+
+Merged as `f7b7d8631f`. Verified: test pass, audit pass. [Evidence](evidence/RL-06.md).
+
 ## 2026-12-16: RL-05: Protocol, ws-plan and ws-review text for the base run
 
 Merged as `75495c70b8`. Verified: test pass, audit pass. [Evidence](evidence/RL-05.md).

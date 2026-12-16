@@ -79,3 +79,15 @@ Rejected: running every linked test on the base regardless, which costs a run an
 
 `{main}` expands to `worktree.integration_checkout`, the checkout on the integration branch, as `{main}` in `[worktree] setup` names the main checkout; `{base}` is the base checkout, which is also the setup's working directory. A setup failure or timeout fails every case that would have run on the base, naming the expanded command (C9).
 Rejected: `{main}` as the checkout verify runs in, which is the task's worktree, not main. **Closed.**
+
+## D015 (2026-12-16, RL-06): the standards section names "the agent instruction files (AGENTS.md and the like)" instead of CLAUDE.md
+
+R5 lists CLAUDE.md as a source to discover. But tests/test_no_project_literals.py forbids naming an agent anywhere in src/workstream/ (RULE2), and it failed on "CLAUDE.md". The generic phrase still points a reviewer at CLAUDE.md. Rejected: an exception in the literals test for this one line. **Closed.**
+
+## D016 (2026-12-16, RL-06): ws-review's description is "Review a workstream task or whole workstream, for spec or standards; changes nothing."
+
+The wording D-STANDARDS suggested has ": " in it, which tests/test_adapt.py rejects as invalid plain-YAML frontmatter. Rejected: quoting the frontmatter value, which no other skill does. **Closed.**
+
+## D017 (2026-12-16, RL-06): audit.py gets only a comment
+
+`role_text` already counts every section a skill names, so the reviewer stays `("ws-review",)` and picks up `standards` with no code change. Rejected: a code change that doesn't change behaviour. **Closed.**
