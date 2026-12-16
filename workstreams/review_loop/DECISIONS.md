@@ -59,3 +59,23 @@ Only blocking failed gates are kept. The date tells repeated refusals apart. Rej
 ## D010 (2026-12-16, RL-04): a Gotchas section counts as empty when it is blank or reads "None" (any case, with or without the full stop)
 
 Evidence is read from the integration checkout, or from the task's branch when the checkout has none (a task still blocked). Rejected: matching only the exact template text "None.". **Closed.**
+
+## D011 (2026-12-16, RL-02): a deleted test file doesn't make the overlay non-empty
+
+The overlay counts as empty when no test file is laid on top (added or modified); a branch that only deletes test files fails every non-held case with "no test file changed on the branch". The record keeps deletions apart, as `overlay: {base, files, deleted}`, so `files` is exactly what was laid on top. A deletion can't make a linked test fail for the right reason, which is what the emptiness check guards.
+Rejected: counting a deletion as a change, which would let a deletion-only branch pass vacuously red tests. **Closed.**
+
+## D012 (2026-12-16, RL-02): whether a record asks for the base is read from the record, and a post-merge record carries the branch's base verdicts
+
+`case_problems` asks each case for a passing base run when the record has `overlay`, which only a branch record under `[cases] tests` gets, so the settle gate (`gates.verification_gates`) refuses a red-less case without changing. A post-merge record never runs the base; it carries `branchBase: {case id: verdict}` copied from the branch record, and `verify.summary` keeps each case's `base` from its own run or from that, so a task settled after a post-merge run still keeps `base: pass` (C8). The `[cases] tests` key sits in the tracked config, so turning it off changes the code tree and needs a fresh verify.
+Rejected: a `base` flag passed in by `gates.py` and the branch record passed to `summary` by `settle.py`, both outside this task's files (the scope gate refused them); copying full base results into the post-merge record, which would claim a run it never did. **Closed.**
+
+## D013 (2026-12-16, RL-02): only a case that passed on the branch runs on the base
+
+A case that fails on the branch gets a base verdict of fail ("not run on the base: it fails on the branch") and `case_problems` reports only its branch reason, so one case gives one problem. Its tests don't run on the base.
+Rejected: running every linked test on the base regardless, which costs a run and adds a second reason to an already failing case. **Closed.**
+
+## D014 (2026-12-16, RL-02): `{main}` in `[cases] setup` is the integration checkout
+
+`{main}` expands to `worktree.integration_checkout`, the checkout on the integration branch, as `{main}` in `[worktree] setup` names the main checkout; `{base}` is the base checkout, which is also the setup's working directory. A setup failure or timeout fails every case that would have run on the base, naming the expanded command (C9).
+Rejected: `{main}` as the checkout verify runs in, which is the task's worktree, not main. **Closed.**
