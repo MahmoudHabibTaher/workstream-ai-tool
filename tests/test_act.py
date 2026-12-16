@@ -133,6 +133,17 @@ class ActionTests(ActTestCase):
 
 
 class RefusalTests(ActTestCase):
+    def test_c1_a_claim_after_an_uncommitted_ws_new_says_to_commit_the_registry(self) -> None:
+        self.ok("new", "later", "--title", "L", "--summary", "s", "--tier", "lite")
+        self.assertIn(REGISTRY_REL, self.git("status", "--porcelain"))
+        head = self.head()
+        err = self.fails("claim", "--commit", "FL-02", "-w", WS_ID, "--by", "me")
+        self.assertIn("dirty tracking path", err)
+        self.assertIn(REGISTRY_REL, err)
+        self.assertIn("commit it first", err)
+        self.assertIn("ws new", err)
+        self.assertEqual(self.head(), head)
+
     def assert_refused(self, action: str, *extra: str, why: str) -> None:
         before, head = self.tree_bytes(), self.head()
         status = self.git("status", "--porcelain")

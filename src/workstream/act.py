@@ -84,6 +84,16 @@ def check_arguments(action: str, task: str | None, notes: str | None,
         raise Refused(f"--notes applies only to pause and resume, not {action}")
 
 
+def dirty_refusal(dirty: list[str]) -> Refused:
+    """The refusal for dirty tracking paths, naming them and the fix: a ws command that
+    leaves its writes uncommitted (`ws new`, or any write without `--commit`) needs them
+    committed before the next action runs."""
+    return Refused(f"dirty tracking path (an orchestrator may be mid-step): "
+                   f"{', '.join(dirty)}; commit {'it' if len(dirty) == 1 else 'them'} "
+                   f"first (for example after `ws new`), or finish the step that wrote "
+                   f"{'it' if len(dirty) == 1 else 'them'}")
+
+
 def check_branch(project: Project, facts: dict) -> None:
     """Git readable, and the checkout on the integration branch."""
     if "error" in facts:
@@ -105,8 +115,7 @@ def check_checkout(project: Project, facts: dict, action: str, ws_id: str,
              if (owner := snapshot.tracking_owner(p, registry_rel, folders)) is not None
              and (action == "sync" or owner in ("", ws_id))]
     if dirty:
-        raise Refused(f"dirty tracking path (an orchestrator may be mid-step): "
-                      f"{', '.join(dirty)}")
+        raise dirty_refusal(dirty)
 
 
 def check_revisions(registry_raw: bytes, tasks_raw: bytes | None, expect_registry: str,
@@ -286,8 +295,7 @@ def check_epic_checkout(project: Project, facts: dict) -> None:
              if (q := p.rstrip("/")) == registry_rel or q == epics_rel
              or q.startswith(epics_rel + "/")]
     if dirty:
-        raise Refused(f"dirty tracking path (an orchestrator may be mid-step): "
-                      f"{', '.join(dirty)}")
+        raise dirty_refusal(dirty)
 
 
 def check_epic_revisions(registry_raw: bytes, epics_raw: bytes | None,
