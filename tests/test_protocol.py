@@ -197,7 +197,7 @@ class AuditTests(unittest.TestCase):
     def test_the_feature_skill_writes_one_feature_in_the_owners_order(self) -> None:
         text = protocol.skill_text("ws-feature")
         self.assert_spec_skill("ws-feature", (
-            "Create or fill one feature", "one question at a time",
+            "Create or fill one feature",
             "in this order: summary, user journeys (at least a happy one), acceptance criteria, "
             "functional requirements, technical requirements, then title and epic",
             "propose them from the answers",
@@ -210,10 +210,34 @@ class AuditTests(unittest.TestCase):
                         text.index("ws epic status <ref> planned"))
         self.assertLess(text.index("ws epic status <ref> planned"), text.index("ws validate"))
 
-    def test_each_adapter_notes_how_the_feature_skill_asks(self) -> None:
-        for name in ("claude-code", "copilot-cli"):
-            self.assertIn("Ask with the question tool, one at a time.",
-                          adapt.skill_text(adapt.load(name), "ws-feature"), name)
+    ROUND_LINE = ("Interview in rounds: a round asks every question answerable now (none hangs on "
+                  "one still open), numbered and in that order, each with your recommended answer "
+                  "worded so yes accepts it, and is acted on only once answered. Look facts up "
+                  "with a subagent rather than asking.")
+
+    def test_the_interviewing_skills_ask_in_rounds(self) -> None:
+        for name in ("ws-epic", "ws-feature", "ws-plan"):
+            text = protocol.skill_text(name)
+            self.assertIn(self.ROUND_LINE, text, name)
+            self.assertNotIn("one question at a time", text, name)
+            # The round follows the owner's order, in the same step.
+            step = next(line for line in text.splitlines() if self.ROUND_LINE in line)
+            self.assertLess(step.index("in this order:"), step.index(self.ROUND_LINE), name)
+
+    def test_each_adapter_notes_how_its_question_tool_carries_a_round(self) -> None:
+        notes = {
+            "claude-code": "Ask a round with the question tool in calls of up to 4 questions, "
+                           "in frontier order, the recommended answer as the first option.",
+            "copilot-cli": "Ask a round with the question tool, which takes one question a call: "
+                           "one call per question, in frontier order, the recommended answer as "
+                           "the first choice.",
+        }
+        for name, note in notes.items():
+            adapter = adapt.load(name)
+            for skill in ("ws-epic", "ws-feature", "ws-plan"):
+                text = adapt.skill_text(adapter, skill)
+                self.assertIn(note, text, (name, skill))
+                self.assertNotIn("one at a time", text, (name, skill))
 
     def test_plan_sends_an_epic_spec_to_ws_epic_and_a_feature_spec_to_ws_feature(self) -> None:
         text = protocol.skill_text("ws-plan")
