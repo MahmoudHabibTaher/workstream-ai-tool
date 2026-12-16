@@ -110,6 +110,34 @@ Required: `id` (`<PREFIX>-01`), `phase`, `priority` (10, 20, 30; the real order)
 
 `ws add` and `ws seed <json>` make the same checks as seeding a plan, and a new task must be todo. On an approved standard or full queue each needs `--because <Dnnn>`, a decision already logged. `ws add` can't set cases or `expect`; `ws seed <json>` can. `ws update` sets a status only to todo, blocked or deferred: `ws claim` starts a task and `ws settle` lands one.
 
+## standards
+
+The standards axis of a review, run apart from the spec axis.
+
+Sources: the paths in `[review] standards`. With none, find them: the agent instruction files (AGENTS.md and the like), CONTRIBUTING.md, CODING_STANDARDS.md, and docs on standards. Name what you used, or that you found none.
+
+Two rules bind every finding:
+
+1. A documented standard overrides the baseline below. Where the repo asks for what a smell warns against, the repo wins.
+2. Each smell is a judgement call, not a violation: report it only where it costs something in this diff. Skip what tooling enforces (formatters, linters, type checkers): it isn't yours to report.
+
+The baseline, adapted from Martin Fowler's *Refactoring* (2nd ed.), each as what it is -> how to fix it:
+
+- **Mysterious Name:** a name that doesn't say what the thing does -> rename it; if no good name comes, rethink the design.
+- **Duplicated Code:** the same logic in more than one place -> extract it to one function and call that.
+- **Feature Envy:** a function that uses another module's data more than its own -> move it to where the data lives.
+- **Data Clumps:** the same values passed around together -> make them one object.
+- **Primitive Obsession:** strings and numbers standing in for domain ideas -> give the idea its own type.
+- **Repeated Switches:** the same switch on a type in several places -> one dispatch, by polymorphism or a table.
+- **Shotgun Surgery:** one change means edits in many places -> gather what changes together into one module.
+- **Divergent Change:** one module changed for unrelated reasons -> split it, one reason each.
+- **Speculative Generality:** hooks, parameters or abstractions nothing uses yet -> remove them.
+- **Message Chains:** `a.b().c().d()` reaching through objects -> hide the walk behind one call.
+- **Middle Man:** a class that only delegates -> call the real object directly.
+- **Refused Bequest:** a subclass that ignores or undoes what it inherits -> use delegation instead of inheritance.
+
+Report, under a standards heading of its own: hard violations first, each citing its source and the rule it breaks, with `file:line`; then smells, each labelled "possible <smell>" and quoting the hunk. Don't merge or rerank them with the spec findings.
+
 ## stop
 
 Stop, say exactly what fired and what is left, and ask. Never guess past one. Files hold all the state, so running again resumes.

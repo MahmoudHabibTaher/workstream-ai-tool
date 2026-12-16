@@ -28,7 +28,43 @@ class ProtocolTests(unittest.TestCase):
 
     def test_sections(self) -> None:
         self.assertEqual(set(protocol.sections()),
-                         {"worker", "files", "plan-shape", "map-shape", "task-schema", "stop"})
+                         {"worker", "files", "plan-shape", "map-shape", "task-schema",
+                          "standards", "stop"})
+
+    def test_standards_gives_sources_binding_rules_the_baseline_and_the_report(self) -> None:
+        text = protocol.section("standards")
+        for words in ("`[review] standards`", "agent instruction files", "CONTRIBUTING.md",
+                      "CODING_STANDARDS.md", "Name what you used",
+                      "A documented standard overrides the baseline",
+                      "Each smell is a judgement call", "Skip what tooling enforces",
+                      "adapted from Martin Fowler's *Refactoring*",
+                      "each citing its source and the rule it breaks",
+                      'labelled "possible <smell>" and quoting the hunk',
+                      "Don't merge or rerank them with the spec findings"):
+            self.assertIn(words, text)
+        smells = ["Mysterious Name", "Duplicated Code", "Feature Envy", "Data Clumps",
+                  "Primitive Obsession", "Repeated Switches", "Shotgun Surgery",
+                  "Divergent Change", "Speculative Generality", "Message Chains", "Middle Man",
+                  "Refused Bequest"]
+        lines = re.findall(r"^- \*\*([^*]+):\*\* (.+)$", text, re.M)
+        self.assertEqual([name for name, _ in lines], smells)
+        for name, body in lines:
+            what, arrow, fix = body.partition(" -> ")
+            self.assertTrue(what and arrow and fix, name)
+
+    def test_review_covers_a_whole_workstream_and_a_separate_standards_axis(self) -> None:
+        text = protocol.skill_text("ws-review")
+        for words in ("`ws review --whole -w <id>`",
+                      "Judge it against PLAN.md's requirements and its end-to-end section",
+                      "what is missing or partial, what is there unasked-for, and what is "
+                      "implemented wrongly",
+                      "A separate reviewer, never the spec reviewer",
+                      "`ws protocol standards`",
+                      "reported each under its own heading and never reranked together",
+                      "don't pad it with style notes"):
+            self.assertIn(words, text)
+        self.assertIn("standards", protocol.referenced_sections(text))
+        self.assertIn("1. `ws show <task> -w <id>`", text)
 
     def test_map_shape_gives_the_decide_plan_the_ticket_types_and_the_fog_test(self) -> None:
         text = protocol.section("map-shape")

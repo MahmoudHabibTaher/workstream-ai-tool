@@ -121,6 +121,18 @@ Rules are restated in my own words. Neither harness's text is copied here.
 | new | A linked test is judged against its approved case in review, as only its exit code was checked | skill | ws-review: "read each linked test against its approved case" |
 | new | A worker's linked test must fail on the base unless its case holds | protocol | worker: "each linked test must also fail on the base with only the branch's test files laid on top, unless its case holds" |
 | new | Review knows the base run shows a test fails without the change, not that it matches its case | skill | ws-review: "the base run shows a test fails without the change, but not that it matches its case" |
+| new | A task review isn't padded with style notes | skill | ws-review: "don't pad it with style notes" |
+| new | A whole workstream is reviewed on its integrated range | skill | ws-review: "`ws review --whole -w <id>`" |
+| new | The whole review judges against the plan's requirements and end-to-end section: missing or partial, unasked-for, wrong | skill | ws-review: "Judge it against PLAN.md's requirements and its end-to-end section" |
+| new | Standards are a separate reviewer with their own protocol section | skill | ws-review: "A separate reviewer, never the spec reviewer, runs it on the same range with `ws protocol standards`" |
+| new | Spec and standards findings are never merged or reranked | skill | ws-review: "reported each under its own heading and never reranked together" |
+| new | Standards sources come from config, else are discovered and named | protocol | standards: "Name what you used, or that you found none" |
+| new | A documented standard overrides the smell baseline | protocol | standards: "A documented standard overrides the baseline below" |
+| new | Each smell is a judgement call, reported only where it costs something | protocol | standards: "Each smell is a judgement call, not a violation" |
+| new | What tooling enforces isn't reported | protocol | standards: "Skip what tooling enforces" |
+| new | The twelve-smell baseline, each with what it is and how to fix it, with attribution | protocol | standards: "adapted from Martin Fowler's *Refactoring* (2nd ed.)" |
+| new | A standards violation cites its source and the rule it breaks | protocol | standards: "each citing its source and the rule it breaks" |
+| new | A standards smell is labelled possible and quotes the hunk | protocol | standards: "and quoting the hunk" |
 | both | Findings already in the baseline aren't the task's to fix or grow | protocol | worker: "don't fix them, and don't add to them" |
 | subsonic | Decisions are proposed, never numbered, by workers | protocol | worker: "Never invent a `D` number" |
 | both | Don't reopen a settled decision without new evidence | protocol | worker: "Don't reopen a recorded decision" |
