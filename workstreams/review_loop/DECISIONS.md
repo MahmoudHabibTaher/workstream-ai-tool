@@ -137,3 +137,7 @@ D-INSTALL names `ws adapt claude-code --hook`. That writes a PreToolUse hook int
 Closes: D027.
 
 The owner keeps the edit hook off: it changes how every session in the repo behaves. Rejected: turning it on with --hook as D-INSTALL first said. **Closed.**
+
+## D029 (2026-12-16, RL-10): the retro eval prompt asks for no `##` heading but the proposals
+
+In the first run the agent's report added `## Excluded: D-3 / D002 (not borne out by the evidence)` and `## Before ws close` beside its proposals, and the check (D023) reads every `##` heading as a proposal that needs a class. Its proposals were classed, so the prompt was ambiguous, not the skill wrong. The prompt now says "one `##` heading per proposal and no other `##` heading". Rejected: loosening the check to skip headings it can't class, which would let an unclassed proposal pass. **Closed.**

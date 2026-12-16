@@ -1,13 +1,14 @@
 # Session handoff
 
-**State:** 9/10 done on `main` at `7c104ca`, as of 2026-12-16.
+**State:** 10/10 done on `main` at `5c7a2e0`, as of 2026-12-16.
 
-**Just landed:** RL-09 (`7c104cac27`)
+**Just landed:** RL-10 (`5c7a2e0a34`)
 
-**Open decisions:**
-- D027: Claude Code is installed without the edit hook, as before (waiting: RL-10)
+**Text to apply:**
+- RL-10: epics/core/review-loop.md (evidence/RL-10.md)
 
-**Next:** `ws claim --commit RL-10` (phase 3).
+**Next:** The queue is finished; `ws close` closes the workstream.
 
 **Gotchas:**
-- RL-09: - `ws adapt claude-code` with neither flag keeps the last hook setting from adapters.json, so a single `--hook` run sticks until `--no-hook` is given.
+- RL-10: - The end-to-end retro check needed a real `ws settle` refusal, not `--dry-run`, because a dry run records none (D-RETRO-CLI as settled by RL-04).
+- `ws new` on a second workstream leaves the registry uncommitted, so a following `ws claim` refuses with "dirty tracking path" until it is committed.
