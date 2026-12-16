@@ -26,10 +26,13 @@ class NearBudgetTests(WsTestCase):
         self.assertTrue(self.line(out, "squeezed").endswith("  near"), out)
         self.assertNotIn("over budget", err)
 
-    def test_c2_just_under_ninety_percent_is_ok_and_over_still_fails(self) -> None:
-        code, out, err = self.audit_with(row("roomy", 224), row("burst", 251))
+    def test_c2_ninety_percent_boundary_ok_near_and_over(self) -> None:
+        code, out, err = self.audit_with(
+            row("roomy", 224), row("squeezed", 225), row("burst", 251))
         self.assertEqual(code, 1, out + err)
         self.assertTrue(self.line(out, "roomy").endswith("  ok"), out)
+        self.assertTrue(self.line(out, "squeezed").endswith("  near"), out)
         self.assertTrue(self.line(out, "burst").endswith("  OVER"), out)
         self.assertIn("over budget: burst", err)
         self.assertNotIn("roomy", err)
+        self.assertNotIn("squeezed", err)
