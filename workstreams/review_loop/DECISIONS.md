@@ -141,3 +141,7 @@ The owner keeps the edit hook off: it changes how every session in the repo beha
 ## D029 (2026-12-16, RL-10): the retro eval prompt asks for no `##` heading but the proposals
 
 In the first run the agent's report added `## Excluded: D-3 / D002 (not borne out by the evidence)` and `## Before ws close` beside its proposals, and the check (D023) reads every `##` heading as a proposal that needs a class. Its proposals were classed, so the prompt was ambiguous, not the skill wrong. The prompt now says "one `##` heading per proposal and no other `##` heading". Rejected: loosening the check to skip headings it can't class, which would let an unclassed proposal pass. **Closed.**
+
+## D030 (2026-12-16, user): Four retro checks become fix tasks RL-11 to RL-14
+
+Retro of review_loop: the owner approved all four mechanical proposals (budget headroom from RL-06/RL-07, missing JSON schemas from RL-03/RL-04, the dirty-registry claim refusal from RL-10, the silently kept hook setting from RL-09) as fix tasks before close. Rejected: none; whole-review findings were all left as is. **Closed.**
