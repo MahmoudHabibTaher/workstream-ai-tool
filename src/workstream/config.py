@@ -36,6 +36,10 @@ Example:
     [cases]                        # the linked test of each acceptance case
     command = "make test TESTS={test}"   # runs one test; judged by its exit code alone
     kinds = ["behaviour"]          # the task kinds that must state cases
+    tests = []                     # globs of test files; set, ws verify also runs cases on the base
+    setup = []                     # run in the base checkout before its cases (default none)
+    [review]                       # what the standards review reads
+    standards = []                 # paths of the repo's documented standards
     [gates]                        # warn lets settle land with a warning; block stops it
     scope = "warn"                 # warn | block: the diff stays within the task's files
     verify = "warn"                # warn | block: the task has verify commands
@@ -69,8 +73,10 @@ DEFAULT_REQUIRES = ("live-server", "browser", "device", "external-network", "use
 # Any of these in `requires` means the task can't run as a background worker.
 DEFAULT_FOREGROUND = ("live-server", "browser", "device", "user")
 SECTIONS = {"schema", "paths", "branches", "commands", "adequacy", "requires", "worktree",
-            "verify", "parallel", "release", "baseline", "cases", "gates", "epics"}
+            "verify", "parallel", "release", "baseline", "cases", "gates", "epics", "review"}
 GATES_KEYS = {"scope", "verify"}
+CASES_KEYS = {"command", "kinds", "tests", "setup"}
+REVIEW_KEYS = {"standards"}
 EPICS_KEYS = {"dir", "required"}
 BASELINE_KEYS = {"parser", "pattern", "report"}
 
@@ -96,6 +102,9 @@ class Config:
     baseline_parsers: dict[str, dict] = field(default_factory=dict)
     case_command: str = ""
     case_kinds: tuple[str, ...] = ()
+    case_tests: tuple[str, ...] = ()
+    case_setup: tuple[str, ...] = ()
+    review_standards: tuple[str, ...] = ()
     scope_gate: str = "warn"
     verify_gate: str = "warn"
     epics_dir: str = "epics"
@@ -215,12 +224,26 @@ def parse_config(raw: dict) -> Config:
     baseline = {key: _baseline_entry(key, entry)
                 for key, entry in _section(raw, "baseline").items()}
     cases = _section(raw, "cases")
+    stray_cases = sorted(set(cases) - CASES_KEYS)
+    if stray_cases:
+        raise WsError(f"{CONFIG_REL}: cases: unknown key(s): {', '.join(stray_cases)}")
     case_command = _str(cases, "cases", "command", "")
     if case_command and "{test}" not in case_command:
         raise WsError(f"{CONFIG_REL}: cases.command must contain {{test}}, got {case_command!r}")
     case_kinds = _str_list(cases, "cases", "kinds", ())
     if case_kinds and not case_command:
         raise WsError(f"{CONFIG_REL}: cases.kinds needs cases.command, which runs their tests")
+    case_tests = _str_list(cases, "cases", "tests", ())
+    if case_tests and not case_command:
+        raise WsError(f"{CONFIG_REL}: cases.tests needs cases.command, which runs their tests")
+    case_setup = _str_list(cases, "cases", "setup", ())
+    if case_setup and not case_command:
+        raise WsError(f"{CONFIG_REL}: cases.setup needs cases.command, which runs their tests")
+    review = _section(raw, "review")
+    stray_review = sorted(set(review) - REVIEW_KEYS)
+    if stray_review:
+        raise WsError(f"{CONFIG_REL}: review: unknown key(s): {', '.join(stray_review)}")
+    review_standards = _str_list(review, "review", "standards", ())
     worktree = _section(raw, "worktree")
     verify = _section(raw, "verify")
     gates = _section(raw, "gates")
@@ -258,6 +281,9 @@ def parse_config(raw: dict) -> Config:
         baseline_parsers=baseline,
         case_command=case_command,
         case_kinds=case_kinds,
+        case_tests=case_tests,
+        case_setup=case_setup,
+        review_standards=review_standards,
         scope_gate=_choice(_str(gates, "gates", "scope", "warn"), "gates.scope", GATE_VALUES),
         verify_gate=_choice(_str(gates, "gates", "verify", "warn"), "gates.verify",
                             GATE_VALUES),
@@ -323,10 +349,18 @@ def render_default(integration: str, production: str | None = None, *,
         "# Task kind -> the command keys it must verify with, enforced by `ws validate`:",
         "[adequacy]", *adequacy_lines, *worktree_lines, *baseline_lines, "",
         "# The command that runs one test linked to an acceptance case, and the task kinds that",
-        "# must state cases:",
+        "# must state cases. With tests (globs of the test files), `ws verify` also runs each",
+        "# case's test on the task's base with only the branch's test files on top, where it",
+        "# must fail (or pass, for a case marked holds); setup runs in that base checkout first:",
         "# [cases]",
         '#   command = "make test TESTS={test}"',
-        '#   kinds = ["behaviour"]', "",
+        '#   kinds = ["behaviour"]',
+        '#   tests = ["tests/**"]',
+        '#   setup = []', "",
+        "# The documented standards the whole-workstream review reads. With none, the reviewer",
+        "# finds them itself and names what it used:",
+        "# [review]",
+        '#   standards = ["docs/standards.md"]', "",
         "# Whether settle and `ws ready` stop (block) or only warn (warn, the default) when a",
         "# task's diff leaves its files, or a task has no verify commands. Under block,",
         "# `ws validate` also needs every open task to list its files and verify commands:",

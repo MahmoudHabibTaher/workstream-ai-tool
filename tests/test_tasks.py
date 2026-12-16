@@ -510,6 +510,17 @@ class CorrectCaseTests(WsTestCase):
         self.assertIn("X-01: nothing changed",
                       self.correct("C2", "new", "--because", "D002", "--commit"))
 
+    def test_c7_a_corrected_held_case_keeps_holds(self) -> None:
+        queue = self.queue()
+        row = next(t for t in queue["tasks"] if t["id"] == "X-01")
+        row["acceptance"][1]["cases"][0]["holds"] = True
+        self.queue_path.write_text(json.dumps(queue, indent=2) + "\n")
+        self.ok("update", "X-01", "--case", "C1", "new text", "--because", "D001", "-w", "alpha")
+        found = self.by_id("X-01")["acceptance"][1]["cases"][0]
+        self.assertEqual(found, {"id": "C1", "case": "new text (changed by D001)", "holds": True})
+        self.assertIn("- C1 (holds): new text (changed by D001)",
+                      self.ok("show", "-w", "alpha", "X-01"))
+
     def test_item_adds_a_case_with_a_new_id(self) -> None:
         self.correct("C3", "huge input, exits 4", "--item", "2", "--because", "D001")
         self.assertEqual(self.cases()[2], (2, "C3", "huge input, exits 4 (changed by D001)"))
@@ -1353,6 +1364,41 @@ class CasesTests(WsTestCase):
                       "  2. plain\n", self.ok("show", "-w", "alpha", "X-01"))
         self.assertIn("acceptance:\n  1. plain\n  2. seen (manual)\n",
                       self.ok("show", "-w", "alpha", "X-02"))
+
+    HELD = [{"id": "C1", "case": "a legacy row, still validates", "holds": True},
+            {"id": "C2", "case": "bad input, exits 2", "holds": False}]
+
+    def test_c5_a_held_case_seeds_and_validates(self) -> None:
+        self.seed_ok([task("X-01", 10, verify=["test"], acceptance=[self.item(*self.HELD)])])
+        self.ok("validate")
+        self.assertEqual(tasks.held_cases(self.by_id("X-01")), {"C1"})
+
+    def test_c5_holds_must_be_a_boolean_naming_the_case(self) -> None:
+        for value in ("yes", 1, None):
+            with self.subTest(value=value):
+                found = self.errors(self.item({"id": "C1", "case": "x", "holds": value}))
+                self.assertEqual(len(found), 1, found)
+                self.assertIn(f"acceptance 1: case C1 holds must be true or false, got {value!r}",
+                              found[0])
+        code, _, err = self.seed([task("X-01", 10, verify=["test"], acceptance=[
+            self.item({"id": "C1", "case": "x", "holds": "yes"})])])
+        self.assertEqual(code, 1)
+        self.assertIn("case C1 holds must be true or false, got 'yes'", err)
+
+    def test_held_cases_reads_only_a_true_mark(self) -> None:
+        self.assertEqual(tasks.held_cases({"acceptance": ["plain", self.item(*self.HELD),
+                                                          self.item({"id": "C3", "case": "x",
+                                                                     "holds": "yes"})]}),
+                         {"C1"})
+        self.assertEqual(tasks.held_cases({}), set())
+        self.assertEqual(tasks.item_cases(self.item(*self.HELD)),
+                         [("C1", "a legacy row, still validates"), ("C2", "bad input, exits 2")])
+
+    def test_c6_show_prints_the_holds_mark(self) -> None:
+        self.seed_ok([task("X-01", 10, verify=["test"], acceptance=[self.item(*self.HELD)])])
+        self.assertIn("  1. handles input (cases C1, C2)\n"
+                      "     - C1 (holds): a legacy row, still validates\n"
+                      "     - C2: bad input, exits 2\n", self.ok("show", "-w", "alpha", "X-01"))
 
 
 class ComputeWaveTests(unittest.TestCase):

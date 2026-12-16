@@ -6,7 +6,7 @@ import tomllib
 import unittest
 
 from tests.helpers import WsTestCase
-from workstream.config import Config, parse_config, render_default
+from workstream.config import Config, load_config, parse_config, render_default
 from workstream.errors import WsError
 
 
@@ -134,6 +134,63 @@ class ParseTests(unittest.TestCase):
         raw = tomllib.loads(example.replace("# ", "").replace("#", ""))
         self.assertIn("{test}", parse_config(raw).case_command)
         self.assertEqual(parse_config(raw).case_kinds, ("behaviour",))
+        self.assertEqual((parse_config(raw).case_tests, parse_config(raw).case_setup),
+                         (("tests/**",), ()))
+
+    def test_the_default_files_review_example_is_commented_and_valid(self) -> None:
+        text = render_default("trunk")
+        self.assertNotIn("\n[review]", text)
+        self.assertEqual(parse_config(tomllib.loads(text)).review_standards, ())
+        example = text[text.index("# [review]"):].split("\n\n", 1)[0]
+        config = parse_config(tomllib.loads(example.replace("# ", "").replace("#", "")))
+        self.assertEqual(config.review_standards, ("docs/standards.md",))
+
+    def test_the_new_keys_default_to_off(self) -> None:
+        config = parse_config({"cases": {"command": "run {test}"}})
+        self.assertEqual((config.case_tests, config.case_setup, config.review_standards),
+                         ((), (), ()))
+
+    def test_c1_cases_tests_and_setup_load(self) -> None:
+        config = parse_config(tomllib.loads(
+            '[cases]\ncommand = "run {test}"\ntests = ["tests/*.py"]\nsetup = ["true"]\n'))
+        self.assertEqual(config.case_tests, ("tests/*.py",))
+        self.assertEqual(config.case_setup, ("true",))
+
+    def test_c2_a_typo_under_cases_fails_naming_the_key(self) -> None:
+        with self.assertRaises(WsError) as caught:
+            parse_config(tomllib.loads('[cases]\ncommand = "run {test}"\ntest = ["tests/*.py"]\n'))
+        self.assertIn("cases: unknown key(s): test", str(caught.exception))
+
+    def test_c3_tests_or_setup_without_a_command_fails(self) -> None:
+        for raw, message in (({"cases": {"tests": ["tests/*.py"]}},
+                              "cases.tests needs cases.command"),
+                             ({"cases": {"setup": ["true"]}}, "cases.setup needs cases.command")):
+            with self.subTest(raw=raw):
+                with self.assertRaises(WsError) as caught:
+                    parse_config(raw)
+                self.assertIn(message, str(caught.exception))
+        for raw, message in (({"cases": {"command": "run {test}", "tests": "tests/*.py"}},
+                              "cases.tests must be a list of strings"),
+                             ({"cases": {"command": "run {test}", "setup": [1]}},
+                              "cases.setup must be a list of strings")):
+            with self.subTest(raw=raw):
+                with self.assertRaises(WsError) as caught:
+                    parse_config(raw)
+                self.assertIn(message, str(caught.exception))
+
+    def test_c4_review_standards_load_and_a_stray_review_key_fails(self) -> None:
+        config = parse_config(tomllib.loads('[review]\nstandards = ["CLAUDE.md"]\n'))
+        self.assertEqual(config.review_standards, ("CLAUDE.md",))
+        with self.assertRaises(WsError) as caught:
+            parse_config(tomllib.loads("[review]\nsources = []\n"))
+        self.assertIn("review: unknown key(s): sources", str(caught.exception))
+        for raw, message in (({"review": {"standards": "CLAUDE.md"}},
+                              "review.standards must be a list of strings"),
+                             ({"review": "CLAUDE.md"}, "[review] must be a table")):
+            with self.subTest(raw=raw):
+                with self.assertRaises(WsError) as caught:
+                    parse_config(raw)
+                self.assertIn(message, str(caught.exception))
 
 
 class FileTests(WsTestCase):
@@ -159,6 +216,21 @@ class FileTests(WsTestCase):
             with self.subTest(argv=argv):
                 out = self.fails(*argv)
                 self.assertIn(".workstream/config.toml: epics: unknown key(s): requird", out)
+
+    def test_c1_the_projects_config_reports_case_tests_and_setup(self) -> None:
+        self.append_config('\n[cases]\ncommand = "run {test}"\ntests = ["tests/*.py"]\n'
+                           'setup = ["true"]\n')
+        config = load_config(self.root / ".workstream/config.toml")
+        self.assertEqual((config.case_tests, config.case_setup), (("tests/*.py",), ("true",)))
+        self.ok("list")
+
+    def test_c2_a_cases_typo_fails_every_command(self) -> None:
+        self.new_ws()
+        self.append_config('\n[cases]\ncommand = "run {test}"\ntest = ["tests/*.py"]\n')
+        for argv in (["list"], ["validate"], ["status"]):
+            with self.subTest(argv=argv):
+                self.assertIn(".workstream/config.toml: cases: unknown key(s): test",
+                              self.fails(*argv))
 
 
 if __name__ == "__main__":

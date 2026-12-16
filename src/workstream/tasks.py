@@ -262,10 +262,22 @@ def acceptance_text(item: object) -> str:
 def acceptance_lines(task: dict) -> list[str]:
     """The numbered acceptance items, each with its cases on the lines under it."""
     lines = []
+    held = held_cases(task)
     for n, item in enumerate(task.get("acceptance", []), 1):
         lines.append(f"{n}. {acceptance_text(item)}")
-        lines += [f"   - {case_id}: {text}" for case_id, text in item_cases(item)]
+        lines += [f"   - {case_id}{' (holds)' if case_id in held else ''}: {text}"
+                  for case_id, text in item_cases(item)]
     return lines
+
+
+def held_cases(task: dict) -> set[str]:
+    """The ids of the task's cases marked `holds`: behaviour that must stay unchanged, so the
+    case's test passes on the base as well as on the branch."""
+    items = task.get("acceptance", [])
+    return {c["id"] for item in (items if isinstance(items, list) else [])
+            if isinstance(item, dict) and isinstance(item.get("cases"), list)
+            for c in item["cases"]
+            if isinstance(c, dict) and isinstance(c.get("id"), str) and c.get("holds") is True}
 
 
 def item_cases(item: object) -> list[tuple[str, str]]:
@@ -375,6 +387,9 @@ def _case_errors(task: dict, label: str) -> list[str]:
                 seen.add(case_id)
             if not isinstance(text, str) or not text.strip():
                 errors.append(f"{where}: case {case_id} must say its situation and outcome")
+            if "holds" in case and not isinstance(case["holds"], bool):
+                errors.append(f"{where}: case {case_id} holds must be true or false, "
+                              f"got {case['holds']!r}")
     return errors
 
 
