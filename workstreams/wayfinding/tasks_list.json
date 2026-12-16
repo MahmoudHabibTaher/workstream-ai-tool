@@ -786,7 +786,8 @@
         "src/workstream/assets/skills/ws-wayfind/SKILL.md",
         ".claude/skills",
         ".github/skills",
-        ".workstream/adapters.json"
+        ".workstream/adapters.json",
+        "tests/test_protocol.py"
       ],
       "docs": [],
       "acceptance": [
