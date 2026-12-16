@@ -101,3 +101,9 @@ The sentence reads "A decide-tier workstream is a map, worked with ws-wayfind: s
 ## D018 (2026-12-16, WF-05): The rule map gets its own `## Wayfinding` section
 
 It also carries ws-plan's pointer and a protocol row for HITL tickets needing the user. Rejected: scattering the rows into Planning and Landing, which hides that they belong to one skill. **Closed.**
+
+## D019 (2026-12-16, user): ws-wayfind links a map to an epic only if the project has an epics folder, as ws-plan does; WF-08's files gain the skill and its installed copies
+
+Changes: WF-08.
+
+The wayfind eval failed because charting created epics/ in a project with no epics folder: ws-wayfind's step 6 linked or created an epic unconditionally, while ws-plan does so only 'if the project has an epics folder' and D008 applies the epics requirement to maps. Rejected: loosening check_wayfind to allow an epic scaffold, which would add epics/ to every project that charts a map. **Closed.**
