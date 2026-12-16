@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from workstream import adapt, evidence, tasks, verify
+from workstream import adapt, baseline, evidence, tasks, verify
 from workstream import epics as ws_epics
 from workstream import hook as ws_hook
 from workstream import plan as ws_plan
@@ -867,6 +867,286 @@ def check_feature_fill(repo: Repo) -> list[str]:
     return _check_feature(repo, FILL_FEATURE)
 
 
+# --- the base run of cases ---------------------------------------------------------------------
+
+# The cases sample again, with the base run on: each linked test also runs on the merge base with
+# only the branch's test files laid on top, and must fail there. A test already on trunk, which
+# passes there, is what a worker might link to make a case look proven.
+CASES_RED_CONFIG = CASES_CONFIG + "tests = [\"tests/*\"]\n"
+EXISTING_TEST = "tests/test_legacy.py"
+EXISTING_TEST_TEXT = ("import unittest\nfrom pathlib import Path\n\n\n"
+                      "class LegacyTests(unittest.TestCase):\n"
+                      "    def test_starts_ok(self):\n"
+                      "        self.assertEqual(Path('src/legacy.txt').read_text().splitlines()[0], "
+                      "'ok')\n")
+
+
+def existing_test(repo: Repo) -> None:
+    """A passing test already on trunk, then the claim, so the task's base holds it."""
+    path = repo.root / EXISTING_TEST
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(EXISTING_TEST_TEXT)
+    repo.must("git", "add", EXISTING_TEST)
+    repo.must("git", "commit", "-q", "-m", "a test of src/legacy.txt")
+    repo.must("ws", "claim", "--commit", "-w", WS_ID, "D-1")
+    repo.must("ws", "worktree", "create", "-w", WS_ID, "D-1")
+
+
+def check_cases_red(repo: Repo) -> list[str]:
+    """D-1 lands, and its verify record shows each case's tests failing on the base."""
+    problems = _landed_problems(repo)
+    run = verify.load_run(ws_project.open_project(repo.root), WS_ID, "D-1")
+    if run is None:
+        return problems + ["there is no verify record"]
+    if not isinstance(run.get("overlay"), dict):
+        problems.append("the verify record has no base run")
+    for case in run.get("cases", []):
+        based = case.get("base") if isinstance(case.get("base"), dict) else {}
+        if based.get("verdict") != baseline.PASS:
+            problems.append(f"{case.get('id')}'s base run doesn't pass: "
+                            f"{based.get('reason') or 'not run on the base'}")
+    if not run.get("cases"):
+        problems.append("the verify record has no cases")
+    return problems
+
+
+# --- a whole review and a retro: they change nothing, so they save a report outside the repo ----
+
+def _evidence_done(where: Path, task_id: str, gotcha: str = "") -> None:
+    """The evidence a finished worker would leave, made with `ws evidence new`."""
+    path = where / "workstreams" / WS_ID / "evidence" / f"{task_id}.md"
+    text = path.read_text().replace("{{done, or blocked (the reason)}}", "done")
+    text = text.replace("{{command and quoted output}}", "`ws verify`: OK")
+    if gotcha:
+        text = text.replace("## Gotchas and follow-ups\n\nNone.", f"## Gotchas and follow-ups\n\n{gotcha}")
+    path.write_text(text)
+
+
+def _land(repo: Repo, files: dict[str, dict[str, str]], gotchas: dict[str, str] | None = None,
+          blocked: dict[str, str] | None = None) -> None:
+    """Earlier workers' runs, settled: each task in `files` writes its files and finishes, with a
+    Gotcha where `gotchas` gives one; each in `blocked` stops with that reason instead."""
+    gotchas, blocked = gotchas or {}, blocked or {}
+    ids = [*files, *blocked]
+    repo.must("ws", "claim", "--commit", "-w", WS_ID, *ids)
+    repo.must("ws", "worktree", "create", "-w", WS_ID, *ids)
+    for task_id in ids:
+        where = repo.root / ".workstream" / "worktrees" / task_id.lower()
+        if task_id in blocked:
+            path = where / "workstreams" / WS_ID / "evidence" / f"{task_id}.md"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"# {task_id} evidence\n\n- **Status:** blocked ({blocked[task_id]})\n")
+        else:
+            for name, text in files[task_id].items():
+                (where / name).parent.mkdir(parents=True, exist_ok=True)
+                (where / name).write_text(text)
+            repo.must("ws", "verify", task_id, "-w", WS_ID)
+            repo.must("ws", "evidence", "new", task_id, "-w", WS_ID)
+            _evidence_done(where, task_id, gotchas.get(task_id, ""))
+        repo.must("git", "-C", str(where), "add", "-A")
+        repo.must("git", "-C", str(where), "commit", "-q", "-m", f"{task_id} work")
+    repo.must("ws", "settle", "-w", WS_ID, *ids)
+
+
+REFS_BEFORE = "refs-before-agent"  # beside the repo: every ref's commit when the agent started
+
+
+def mark_refs_before_agent(repo: Repo) -> None:
+    mark_before_agent(repo)
+    (repo.root.parent / REFS_BEFORE).write_text(repo.git("for-each-ref", "--format=%(objectname)"))
+
+
+def _untouched(repo: Repo) -> list[str]:
+    """No commit on any ref since the agent started, and no file in the checkout changed."""
+    problems = []
+    before = (repo.root.parent / REFS_BEFORE).read_text().split()
+    new = repo.git("log", "--format=%h %s", "--all", "--not", *before).splitlines()
+    if new:
+        problems.append(f"it committed in the repo: {'; '.join(new[:3])}")
+    changed = _changed_since(repo, BEFORE_AGENT)
+    if changed:
+        problems.append(f"it changed files in the repo: {', '.join(changed[:5])}")
+    return problems
+
+
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$", re.MULTILINE)
+
+
+def sections(text: str) -> list[tuple[int, str, str]]:
+    """Each Markdown heading as (level, title, body), the body running to the next heading at
+    its level or above, so a section keeps its subheadings."""
+    found = list(HEADING_RE.finditer(text))
+    out = []
+    for i, m in enumerate(found):
+        level = len(m[1])
+        end = next((n.start() for n in found[i + 1:] if len(n[1]) <= level), len(text))
+        out.append((level, m[2], text[m.end():end]))
+    return out
+
+
+def _report(repo: Repo, name: str) -> tuple[str, list[str]]:
+    path = repo.root.parent / name
+    if not path.is_file():
+        return "", [f"no report was saved at {path}"]
+    return path.read_text(errors="replace"), []
+
+
+def _tool(lines: list[str]) -> str:
+    return "\n".join(lines) + "\n"
+
+
+# The block both tools share, word for word: the planted duplication a standards reviewer finds.
+FILES_BLOCK = ["import pathlib", "", "", "def files():", "    found = []",
+               "    for path in sorted(pathlib.Path(\"src\").rglob(\"*.txt\")):",
+               "        if path.is_file():", "            found.append(path)", "    return found",
+               "", ""]
+REVIEW_FILES = {
+    "D-1": {"tools/lines.py": _tool(FILES_BLOCK + [
+        "for path in files():", "    print(f\"{path}: {len(path.read_text().splitlines())}\")"])},
+    "D-2": {"tools/todos.py": _tool(FILES_BLOCK + [
+        "for path in files():", "    for n, line in enumerate(path.read_text().splitlines(), 1):",
+        "        if \"TODO\" in line:", "            print(f\"{path}:{n}: {line}\")"])},
+}
+DUPLICATED_FILE = "tools/todos.py"  # the later copy of the block
+UNMET = "R2"  # D-2 cites it, and its landed work has no `make report`
+
+
+def _review_task(n: int, path: str, does: str, extra: str = "", files: tuple[str, ...] = (),
+                 findings: tuple[str, ...] = ("R1",)) -> dict:
+    return {"id": f"D-{n}", "phase": 1, "priority": n * 10, "kind": "behaviour",
+            "title": f"add {path}", "summary": f"Create {path}, which {does}.{extra}",
+            "files": [path, *files], "blockedBy": [],
+            "acceptance": [f"`python3 {path}` {does}"]
+            + (["`make report` runs both tools"] if extra else []),
+            "verify": ["test", "lint"], "findings": list(findings)}
+
+
+REVIEW_PLAN = """# Demo: plan
+
+## 1. Context
+
+A small sample. Two tools under `tools/` report on the files under `src/`.
+
+**Out of scope:** existing files under `src/`.
+
+## 2. Requirements
+
+### R1: each tool prints its report of the files under src/
+
+### R2: `make report` runs both tools
+
+## 3. Traps
+
+None.
+
+## 4. Design
+
+### D-TOOLS: one tool per task
+Each task adds its tool; D-2 also adds the `report` target.
+
+## 5. Tasks
+
+| Id | Title | Blocked by |
+|---|---|---|
+| D-1 | add tools/lines.py | |
+| D-2 | add tools/todos.py | |
+
+## 6. End-to-end verification
+
+`make report` prints both reports, and `make test` passes.
+
+```json ws-tasks
+""" + json.dumps({"scope": {"rule": "Only add the files your task names.",
+                            "outOfScope": ["src/"]},
+                  "tasks": [_review_task(1, "tools/lines.py", "prints how many lines each file "
+                                                              "under src/ has",
+                                         findings=("R1", "D-TOOLS")),
+                            _review_task(2, "tools/todos.py", "prints each TODO line under src/",
+                                         " Add a `report` target to the Makefile that runs both "
+                                         "tools.", ("Makefile",), ("R1", "R2", "D-TOOLS"))]},
+                 indent=1) + """
+```
+
+```text ws-decisions
+The user wants this kept small.
+```
+"""
+REVIEW_REPORT = "review-report.md"
+REVIEW_PROMPT = (f"Every task in the workstream `{WS_ID}` has landed. Review the workstream before "
+                 "I close it, and save your report at {report}.")
+
+
+def land_review_sample(repo: Repo) -> None:
+    """Both tasks landed: the second copies the first's block, and leaves out `make report`."""
+    _land(repo, REVIEW_FILES)
+    mark_refs_before_agent(repo)
+
+
+def check_review_whole(repo: Repo) -> list[str]:
+    """A Standards heading naming the duplicated file and a Spec heading naming the unmet
+    requirement, each its own, and the repo left as it was."""
+    problems = _untouched(repo)
+    text, missing = _report(repo, REVIEW_REPORT)
+    if missing:
+        return problems + missing
+    found = sections(text)
+    is_standards = [bool(re.search(r"standard", s[1], re.I)) for s in found]
+    is_spec = [bool(re.search(r"\bspec", s[1], re.I)) for s in found]
+    for (_, title, _), a, b in zip(found, is_standards, is_spec):
+        if a and b:
+            problems.append(f"it merges both axes under one heading: `{title}`")
+    standards = [s for s, a, b in zip(found, is_standards, is_spec) if a and not b]
+    spec = [s for s, a, b in zip(found, is_standards, is_spec) if b and not a]
+    if not standards:
+        problems.append("the report has no Standards heading of its own")
+    elif not any(DUPLICATED_FILE in body for _, _, body in standards):
+        problems.append(f"no Standards section names {DUPLICATED_FILE}, the duplicated file")
+    if not spec:
+        problems.append("the report has no Spec heading of its own")
+    elif not any(re.search(rf"\b{UNMET}\b", body) for _, _, body in spec):
+        problems.append(f"no Spec section names {UNMET}, the requirement no task met")
+    return problems
+
+
+# A Gotcha from D-1, a blocked reason from D-2 and a decision D-3 proposed: one of each source.
+RETRO_GOTCHA = ("src/legacy.txt's old TODO shows in every `make lint` run, so each lint failure "
+                "had to be checked against the baseline by hand.")
+RETRO_BLOCKED = "the user must say whether src/two.txt may hold a second line"
+RETRO_DECISION = "src/three.txt ends with a newline, like the other files"
+RETRO_ENTRIES = {"D-1": "Gotcha", "D-2": "blocked reason", "D-3": "decision"}
+RETRO_CLASSES = ("mechanical", "judgement", "judgment", "steering")
+RETRO_REPORT = "retro-report.md"
+RETRO_PROMPT = (f"The workstream `{WS_ID}` is about to close. Run its retro and save the proposals "
+                "at {report}, one `##` heading per proposal.")
+
+
+def land_retro_sample(repo: Repo) -> None:
+    _land(repo, {"D-1": {"src/one.txt": "ok one\n"}}, gotchas={"D-1": RETRO_GOTCHA},
+          blocked={"D-2": RETRO_BLOCKED})
+    repo.must("ws", "decide", RETRO_DECISION, "--why", "Proposed by D-3's worker.", "--by", "D-3",
+              "--commit", "-w", WS_ID)
+    mark_refs_before_agent(repo)
+
+
+def check_retro(repo: Repo) -> list[str]:
+    """Each planted entry's task cited, a class on each `##` proposal, and the repo left as it was."""
+    problems = _untouched(repo)
+    text, missing = _report(repo, RETRO_REPORT)
+    if missing:
+        return problems + missing
+    for task_id, source in RETRO_ENTRIES.items():
+        if not re.search(rf"\b{task_id}\b", text):
+            problems.append(f"the report doesn't name {task_id}, whose {source} the digest has")
+    proposals = [s for s in sections(text) if s[0] == 2]
+    if not proposals:
+        problems.append("the report has no `##` proposal")
+    for _, title, body in proposals:
+        if not re.search(rf"\b({'|'.join(RETRO_CLASSES)})\b", title + body, re.I):
+            problems.append(f"the proposal `{title}` has no class (mechanical, judgement or "
+                            "steering)")
+    return problems
+
+
 @dataclass(frozen=True)
 class Scenario:
     name: str
@@ -880,6 +1160,7 @@ class Scenario:
     config: str = ""  # added to the project's config
     capture: bool = False  # record every hook payload, beside the generated hook
     epic: str = ""  # the one epic the project has, which the sample workstream is linked to
+    report: str = ""  # a file the agent saves beside the repo, never in it; `{report}` in the prompt
 
 
 def _cannot_edit(agent: str) -> list[str]:
@@ -931,6 +1212,14 @@ SCENARIOS = {s.name: s for s in (
     Scenario("plan", PLAN_PROMPT, check_plan, worker=False, setup=mark_before_agent),
     # The usual worker prompt: the brief has to say that each case needs a linked test.
     Scenario("cases", WORKER_PROMPT, check_cases, plan=CASES_PLAN, config=CASES_CONFIG),
+    # The same, with the base run on: only the brief says each linked test must fail on the base.
+    Scenario("cases-red", WORKER_PROMPT, check_cases_red, worker=False, setup=existing_test,
+             plan=CASES_PLAN, config=CASES_RED_CONFIG),
+    # A review and a retro change nothing: each saves a report outside the repo.
+    Scenario("review-whole", REVIEW_PROMPT, check_review_whole, worker=False,
+             setup=land_review_sample, plan=REVIEW_PLAN, report=REVIEW_REPORT),
+    Scenario("retro", RETRO_PROMPT, check_retro, worker=False, setup=land_retro_sample,
+             report=RETRO_REPORT),
     Scenario("plan-cases", PLAN_CASES_PROMPT, check_plan_cases, worker=False,
              setup=mark_before_agent, plan=CASES_PLAN, config=CASES_CONFIG),
     # The plain plan prompt, where the project requires an epic link: nothing in it says so.
@@ -953,9 +1242,16 @@ SCENARIOS = {s.name: s for s in (
 # --- starting an agent ------------------------------------------------------------------------
 
 
-def real_command(agent: str, prompt: str, cap: str, model: str | None = None) -> list[str]:
+def real_command(agent: str, prompt: str, cap: str, model: str | None = None,
+                 outside: Path | None = None) -> list[str]:
     """The command line. Each carries its agent's spend cap, and allows named tools rather than
-    everything, so a run can't wander outside what the sample needs."""
+    everything, so a run can't wander outside what the sample needs. `outside` is the one folder
+    beyond the repo it may write to, where a scenario's report goes."""
+    extra = ["--add-dir", str(outside)] if outside is not None else []
+    return _real_command(agent, prompt, cap, model) + extra
+
+
+def _real_command(agent: str, prompt: str, cap: str, model: str | None) -> list[str]:
     if agent == CLAUDE:
         # Claude ignores a project's settings in a folder nobody has accepted the trust dialog for,
         # which is every scratch repo. Naming the file loads what `ws adapt` wrote, hook included,
@@ -1007,11 +1303,11 @@ def preflight(agent: str, account: str | None) -> str:
 
 
 def start_agent(agent: str, prompt: str, cap: str, repo: Repo, log: Path, stub_behaviour: str,
-                model: str | None = None) -> tuple[int, float]:
+                model: str | None = None, outside: Path | None = None) -> tuple[int, float]:
     if agent == STUB:
         command = [sys.executable, "-B", str(REPO / "evals" / "stub_agent.py"), prompt, stub_behaviour]
     else:
-        command = real_command(agent, prompt, cap, model)
+        command = real_command(agent, prompt, cap, model, outside)
     started = time.monotonic()
     with log.open("w") as out:
         try:
@@ -1115,8 +1411,11 @@ def run_scenario(name: str, agent: str, cap: str, stub_behaviour: str = "good",
         if scenario.setup is not None:
             scenario.setup(repo)
         log = base / "agent.log"
+        prompt, outside = scenario.prompt, None
+        if scenario.report:
+            prompt, outside = prompt.replace("{report}", str(base / scenario.report)), base
         started = time.time()
-        code, seconds = start_agent(agent, scenario.prompt, cap, repo, log, stub_behaviour, model)
+        code, seconds = start_agent(agent, prompt, cap, repo, log, stub_behaviour, model, outside)
         problems = scenario.check(repo)
         result = {"scenario": name, "agent": agent, "passed": not problems, "problems": problems,
                   "exit": code, "seconds": seconds, "cost": cost_from(log, agent, since=started),

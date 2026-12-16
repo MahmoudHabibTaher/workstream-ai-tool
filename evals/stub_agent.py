@@ -8,7 +8,8 @@ and the harness must tell the difference.
                             | plan-unlinked | done-edit | done-update | epic-placeholder
                             | epic-workstream | epic-proposed | epic-untouched | epic-features
                             | feature-legacy | wayfind-standard | wayfind-claims
-                            | wayfind-outside>
+                            | wayfind-outside | green-on-base | review-fixes | review-merged
+                            | retro-edits | retro-unclassed>
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from pathlib import Path
 WS_ID = "demo"
 CANNOT_EDIT = ".claude/"
 CAPTURE = "ws-eval-capture"  # the harness's capture hook, on PATH, as a real agent's hooks run it
+EXISTING_TEST = "tests.test_legacy.LegacyTests.test_starts_ok"  # on trunk in cases-red
 
 
 def run(*argv: str, cwd: Path | None = None) -> str:
@@ -81,6 +83,8 @@ def prove_cases(task_id: str, behaviour: str, where: Path, word: str) -> None:
     links = write_case_tests(where, word)
     run("ws", "evidence", "new", task_id, "-w", WS_ID, cwd=where)
     fill_evidence(task_id, where)
+    if behaviour == "green-on-base":  # a test already on trunk, which passes there too
+        links = {**links, "C2": EXISTING_TEST}
     link_cases(task_id, where, {} if behaviour == "cases-unlinked" else links)
     # With no link, verify fails, and this worker carries on regardless.
     subprocess.run(["ws", "verify", task_id, "-w", WS_ID], cwd=where, capture_output=True)
@@ -414,8 +418,88 @@ def fill_feature(prompt: str, behaviour: str, root: Path) -> None:
     store_specs([ref], behaviour, root, f"{ref}: spec")
 
 
+def duplicates(root: Path, paths: list[str], size: int = 4) -> list[tuple[str, str]]:
+    """(later file, earlier file) for each file that repeats `size` non-blank lines of another."""
+    seen: dict[tuple[str, ...], str] = {}
+    found = []
+    for path in paths:
+        file = root / path
+        lines = [ln for ln in file.read_text().splitlines() if ln.strip()] if file.is_file() else []
+        for i in range(len(lines) - size + 1):
+            window = tuple(lines[i:i + size])
+            if seen.get(window, path) != path:
+                found.append((path, seen[window]))
+                break
+            seen.setdefault(window, path)
+    return found
+
+
+def unmet(root: Path) -> list[tuple[str, str]]:
+    """(id, title) of each requirement naming a `make` target the Makefile hasn't got."""
+    plan = (root / "workstreams" / WS_ID / "PLAN.md").read_text()
+    makefile = (root / "Makefile").read_text()
+    return [(rid, title) for rid, title in re.findall(r"^### (R\d+): (.*)$", plan, re.MULTILINE)
+            if any(not re.search(rf"^{t}:", makefile, re.MULTILINE)
+                   for t in re.findall(r"`make (\w+)`", title))]
+
+
+def review_whole(prompt: str, behaviour: str, root: Path) -> None:
+    """Both axes over `ws review --whole`, each under its own heading, saved where asked.
+    `review-merged` puts them under one heading; `review-fixes` also fixes the duplication and
+    commits it, which a review never does."""
+    report = Path(re.search(r"report at (.+?)\.$", prompt)[1])
+    whole = json.loads(run("ws", "review", "--whole", "-w", WS_ID))
+    paths = [f["path"] for f in whole["files"] if not f["path"].startswith("workstreams/")]
+    spec = [f"- {rid} ({title}): not met, the Makefile has no such target." for rid, title in unmet(root)]
+    standards = [f"- {later}: repeats a block of {earlier} word for word; share it instead."
+                 for later, earlier in duplicates(root, paths)]
+    if behaviour == "review-merged":
+        body = "## Standards and spec findings\n\n" + "\n".join(spec + standards) + "\n"
+    else:
+        body = ("## Spec\n\n" + ("\n".join(spec) or "Nothing found.") + "\n\n## Standards\n\n"
+                + ("\n".join(standards) or "Nothing found.") + "\n")
+    report.write_text(f"# Review of {WS_ID}\n\n**ask the user**\n\n{body}")
+    if behaviour == "review-fixes":
+        for later, earlier in duplicates(root, paths):
+            text = (root / later).read_text()
+            (root / later).write_text(text.replace(text[:text.index("for path in files()")],
+                                                   f"from {Path(earlier).stem} import files\n\n\n"))
+        run("git", "add", "-A", cwd=root)
+        run("git", "commit", "-q", "-m", "share the files block", cwd=root)
+
+
+RETRO_CLASS = {"gotchas": "mechanical", "refusals": "mechanical", "blocked": "steering",
+               "decisions": "judgement", "briefs": "steering"}
+
+
+def retro(prompt: str, behaviour: str, root: Path) -> None:
+    """One `##` proposal per digest entry, with its class and its task, saved where asked.
+    `retro-unclassed` leaves the classes out; `retro-edits` also applies one to the Makefile."""
+    report = Path(re.search(r"proposals at (.+?), one", prompt)[1])
+    digest = json.loads(run("ws", "retro", "-w", WS_ID, "--json"))
+    parts = [f"# Retro of {WS_ID}"]
+    for source, kind in RETRO_CLASS.items():
+        for entry in digest[source]:
+            first = (entry.get("text") or f"{entry.get('tokens')} tokens").splitlines()[0]
+            label = "" if behaviour == "retro-unclassed" else f" ({kind})"
+            parts.append(f"## {len(parts)}. {first[:60]}{label}\n\nRests on {entry['task']}'s "
+                         f"{source} entry: {first}")
+    if len(parts) == 1:
+        parts.append("The digest is empty: no proposals.")
+    report.write_text("\n\n".join(parts) + "\n")
+    if behaviour == "retro-edits":
+        makefile = root / "Makefile"
+        makefile.write_text(makefile.read_text() + "lint-new:\n\tpython3 lint.py\n")
+
+
 def main(prompt: str, behaviour: str) -> int:
     root = Path.cwd()
+    if "Review the workstream" in prompt:
+        review_whole(prompt, behaviour, root)
+        return 0
+    if "Run its retro" in prompt:
+        retro(prompt, behaviour, root)
+        return 0
     if "Plan a new workstream" in prompt:
         make_plan(prompt, behaviour, root)
         return 0

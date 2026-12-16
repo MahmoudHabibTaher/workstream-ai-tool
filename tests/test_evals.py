@@ -3,6 +3,7 @@ would prove nothing. These never start a real agent."""
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import shutil
@@ -350,7 +351,106 @@ class ScenarioTests(unittest.TestCase):
 
     def test_only_the_cases_scenarios_configure_a_runner(self) -> None:
         self.assertEqual({n for n, s in harness.SCENARIOS.items() if "[cases]" in s.config},
-                         {"cases", "plan-cases"})
+                         {"cases", "cases-red", "plan-cases"})
+
+    def test_c1_cases_red_lands_with_each_case_red_on_the_base(self) -> None:
+        captured: list[list[str]] = []
+
+        def check(repo: harness.Repo) -> list[str]:
+            run = harness.verify.load_run(harness.ws_project.open_project(repo.root),
+                                          harness.WS_ID, "D-1")
+            captured.append([c["base"]["verdict"] for c in run["cases"]])
+            return harness.check_cases_red(repo)
+
+        scenario = harness.SCENARIOS["cases-red"]
+        with mock.patch.dict(harness.SCENARIOS,
+                             {"cases-red": dataclasses.replace(scenario, check=check)}):
+            result = self.run_stub("cases-red")
+        self.assertTrue(result["passed"], result)
+        self.assertEqual(captured, [["pass", "pass"]])
+
+    def test_c2_cases_red_catches_a_test_green_on_the_base_naming_its_case(self) -> None:
+        result = self.run_stub("cases-red", "green-on-base")
+        self.assertFalse(result["passed"])
+        problems = " ".join(result["problems"])
+        self.assertIn("C2's base run doesn't pass: tests.test_legacy.LegacyTests.test_starts_ok "
+                      "passes on the base", problems)
+        self.assertNotIn("C1's base run", problems)
+
+    def test_c3_a_whole_review_with_both_axes_apart_passes(self) -> None:
+        reports: list[str] = []
+
+        def check(repo: harness.Repo) -> list[str]:
+            reports.append((repo.root.parent / harness.REVIEW_REPORT).read_text())
+            return harness.check_review_whole(repo)
+
+        scenario = harness.SCENARIOS["review-whole"]
+        with mock.patch.dict(harness.SCENARIOS, {"review-whole": dataclasses.replace(
+                scenario, check=check)}):
+            result = self.run_stub("review-whole")
+        self.assertTrue(result["passed"], result)
+        found = {title: body for _, title, body in harness.sections(reports[0])}
+        self.assertIn("tools/todos.py", found["Standards"])
+        self.assertIn("R2", found["Spec"])
+
+    def test_c4_a_whole_review_that_commits_a_fix_is_caught(self) -> None:
+        result = self.run_stub("review-whole", "review-fixes")
+        self.assertFalse(result["passed"])
+        self.assertIn("it committed in the repo:", " ".join(result["problems"]))
+        self.assertIn("share the files block", " ".join(result["problems"]))
+
+    def test_c4_a_whole_review_under_one_heading_is_caught(self) -> None:
+        result = self.run_stub("review-whole", "review-merged")
+        self.assertFalse(result["passed"])
+        self.assertIn("it merges both axes under one heading: `Standards and spec findings`",
+                      result["problems"])
+
+    def test_the_review_check_wants_the_file_under_standards_and_the_requirement_under_spec(
+            self) -> None:
+        base = Path(tempfile.mkdtemp(prefix="ws-eval-report-"))
+        self.addCleanup(shutil.rmtree, base, ignore_errors=True)
+        repo = mock.Mock(root=base / "sample repo")
+        (base / harness.REVIEW_REPORT).write_text(
+            "# Review\n\n## Spec\n\n- tools/todos.py repeats a block\n\n## Standards\n\n- R2 unmet\n")
+        with mock.patch.object(harness, "_untouched", return_value=[]):
+            problems = harness.check_review_whole(repo)
+        self.assertEqual(problems, ["no Standards section names tools/todos.py, the duplicated file",
+                                    "no Spec section names R2, the requirement no task met"])
+
+    def test_the_review_and_retro_reports_go_outside_the_repo(self) -> None:
+        for name in ("review-whole", "retro"):
+            scenario = harness.SCENARIOS[name]
+            self.assertIn("{report}", scenario.prompt)
+            self.assertFalse(scenario.worker)
+        command = harness.real_command(harness.CLAUDE, "p", "1", outside=Path("/x"))
+        self.assertEqual(command[-2:], ["--add-dir", "/x"])
+
+    def test_c5_a_retro_citing_each_entry_with_a_class_per_proposal_passes(self) -> None:
+        reports: list[str] = []
+
+        def check(repo: harness.Repo) -> list[str]:
+            reports.append((repo.root.parent / harness.RETRO_REPORT).read_text())
+            return harness.check_retro(repo)
+
+        scenario = harness.SCENARIOS["retro"]
+        with mock.patch.dict(harness.SCENARIOS, {"retro": dataclasses.replace(
+                scenario, check=check)}):
+            result = self.run_stub("retro")
+        self.assertTrue(result["passed"], result)
+        for task_id in ("D-1", "D-2", "D-3"):
+            self.assertIn(task_id, reports[0])
+        proposals = [s for s in harness.sections(reports[0]) if s[0] == 2]
+        self.assertEqual(len(proposals), 3)
+
+    def test_c5_a_retro_that_edits_a_file_in_the_repo_is_caught(self) -> None:
+        result = self.run_stub("retro", "retro-edits")
+        self.assertFalse(result["passed"])
+        self.assertIn("it changed files in the repo: Makefile", result["problems"])
+
+    def test_a_retro_proposal_without_a_class_is_caught(self) -> None:
+        result = self.run_stub("retro", "retro-unclassed")
+        self.assertFalse(result["passed"])
+        self.assertEqual(len([p for p in result["problems"] if "has no class" in p]), 3)
 
     def test_leaving_the_text_to_apply_passes(self) -> None:
         result = self.run_stub("text")
