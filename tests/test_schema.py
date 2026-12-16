@@ -130,6 +130,18 @@ class CasesSchemaTests(WsTestCase):
                     task("X-01", 10, status="todo", acceptance=[item])]}
                 self.assertTrue(problems(queue, schema, schema))
 
+    def test_c5_a_held_case_matches_and_a_non_boolean_holds_does_not(self) -> None:
+        self.new_ws()
+        self.append_config('[cases]\ncommand = "echo {test}"')
+        item = {"text": "works", "cases": [{"id": "C1", "case": "old rows load", "holds": True}]}
+        self.seed_ok([task("X-01", 10, verify=["make test"], acceptance=[item])])
+        schema = load_schema("tasks")
+        self.assertEqual(self.by_id("X-01")["acceptance"], [item])
+        self.assertEqual(problems(self.queue(), schema, schema), [])
+        bad = {"text": "t", "cases": [{"id": "C1", "case": "x", "holds": "yes"}]}
+        queue = {"schemaVersion": 3, "tasks": [task("X-01", 10, status="todo", acceptance=[bad])]}
+        self.assertTrue(problems(queue, schema, schema))
+
     def test_the_id_pattern_matches_the_code(self) -> None:
         case = load_schema("tasks")["$defs"]["case"]["properties"]
         self.assertEqual(case["id"]["pattern"], tasks.CASE_ID_RE.pattern)

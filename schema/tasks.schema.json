@@ -287,6 +287,10 @@
         "case": {
           "type": "string",
           "minLength": 1
+        },
+        "holds": {
+          "description": "Behaviour that must stay unchanged: the case's test passes on the task's base as well as on the branch. Set with the plan; workers can't change it.",
+          "type": "boolean"
         }
       },
       "additionalProperties": false
