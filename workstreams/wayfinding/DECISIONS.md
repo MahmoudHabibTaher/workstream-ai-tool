@@ -93,3 +93,11 @@ The shared ROUND_LINE ends its numbering with "numbered and in that order", whic
 ## D016 (2026-12-16, WF-04): Charting doesn't record a baseline
 
 ws-plan's create step runs `ws baseline record`; ws-wayfind's doesn't, since a ticket has no verify commands for a baseline to compare against. Rejected: keeping it for symmetry, which costs a full build run for nothing. **Closed.**
+
+## D017 (2026-12-16, WF-05): ws-run's pointer calls a decide-tier workstream "a map"
+
+The sentence reads "A decide-tier workstream is a map, worked with ws-wayfind: say so and stop before claiming anything." It uses the same word ws-wayfind and map-shape use, so the coordinator recognizes what it is told about. It sits in the once-first step, before any `ws wave` or `ws claim`. Rejected: a separate paragraph after the loop, which a coordinator reads only after it has already started claiming. **Closed.**
+
+## D018 (2026-12-16, WF-05): The rule map gets its own `## Wayfinding` section
+
+It also carries ws-plan's pointer and a protocol row for HITL tickets needing the user. Rejected: scattering the rows into Planning and Landing, which hides that they belong to one skill. **Closed.**
