@@ -24,7 +24,8 @@ Rules are restated in my own words. Neither harness's text is copied here.
 | kotlin | Read the registry, since only it shows closed workstreams | skill | ws-plan: "`ws list --all`" |
 | subsonic | Decisions of related past workstreams stay binding | skill | ws-plan: "they stay binding" |
 | both | Ask the user only what the code can't answer | skill | ws-plan: "only what the code can't answer" |
-| kotlin | Ask one question at a time | skill | ws-plan: "one question at a time" |
+| kotlin | Ask one question at a time | deleted | Replaced by rounds: the whole frontier at once, each with a recommended answer |
+| new | The planner interviews in rounds, each question with a recommended answer | skill | ws-plan: "Interview in rounds: a round asks every question answerable now (none hangs on one still open), numbered and in that order, each with your recommended answer worded so yes accepts it, and is acted on only once answered. Look facts up with a subagent rather than asking." |
 | subsonic | Find traps in real code, with file and line, before designing | skill | ws-plan: "This is the plan's main value" |
 | subsonic | Note existing tests that new ones should resemble | skill | ws-plan: "existing tests new ones should resemble" |
 | subsonic | Check files near a size limit | project | A project's own check: a `verify` key |
@@ -223,6 +224,8 @@ Rules are restated in my own words. Neither harness's text is copied here.
 | new | The epic skill never plans or creates a workstream | skill | ws-epic: "Never run ws new or create a workstream" |
 | new | The feature skill creates or fills one feature | skill | ws-feature: "Create or fill one feature: a new one, or a proposed spec that still has placeholders." |
 | new | The feature skill interviews in the owner's order | skill | ws-feature: "in this order: summary, user journeys (at least a happy one), acceptance criteria, functional requirements, technical requirements, then title and epic" |
+| new | The epic skill interviews in rounds, each question with a recommended answer | skill | ws-epic: "Interview in rounds: a round asks every question answerable now (none hangs on one still open), numbered and in that order, each with your recommended answer worded so yes accepts it, and is acted on only once answered. Look facts up with a subagent rather than asking." |
+| new | The feature skill interviews in rounds, each question with a recommended answer | skill | ws-feature: "Interview in rounds: a round asks every question answerable now (none hangs on one still open), numbered and in that order, each with your recommended answer worded so yes accepts it, and is acted on only once answered. Look facts up with a subagent rather than asking." |
 | new | The feature skill writes the index only through the CLI | skill | ws-feature: "never edit `epics.json` by hand: only the CLI writes the index" |
 | new | A feature spec is stored planned only once the user approves its text | skill | ws-feature: "Only after the user approves it, run `ws epic status <ref> planned`" |
 | new | The feature skill never plans or creates a workstream | skill | ws-feature: "Never run ws new or create a workstream" |
