@@ -358,6 +358,10 @@ class OutputTests(WsTestCase):
         self.assertIn("alpha", self.ok("list", "--all"))
         self.assertIn("alpha", self.ok("list", "--status", "done"))
 
+    def test_list_and_status_show_the_tier(self) -> None:
+        self.assertIn("standard tier", self.ok("status", "-w", "alpha").splitlines()[0])
+        self.assertIn("standard", self.ok("list").split())
+
     def test_seeded_commands_never_appear_as_an_empty_verify(self) -> None:
         self.write_queue([task("X-01", 10, status="done", commit="abc", verify=["gone"])])
         self.assertIn("gone: (not in [commands])", self.ok("show", "-w", "alpha", "X-01"))

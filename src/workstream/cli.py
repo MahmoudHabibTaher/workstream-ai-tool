@@ -217,8 +217,8 @@ def cmd_list(args: argparse.Namespace) -> int:
     width = max(len(w["id"]) for w in rows)
     for w in rows:
         p = w.get("progress") or {}
-        print(f"{w['id']:<{width}}  {w['status']:<9}  {p.get('done', 0):>3}/{p.get('total', 0):<3}"
-              f"  {w['title']}")
+        print(f"{w['id']:<{width}}  {w['status']:<9}  {w.get('tier', 'standard'):<8}"
+              f"  {p.get('done', 0):>3}/{p.get('total', 0):<3}  {w['title']}")
     return 0
 
 
@@ -802,7 +802,7 @@ def _print_release(project: Project, rows: list[dict]) -> None:
 def cmd_status(args: argparse.Namespace) -> int:
     project = _project(args)
     ws, path = _queue(project, args)
-    print(f"{ws['id']}  {ws['status']}  {ws['title']}")
+    print(f"{ws['id']}  {ws['status']}  {ws.get('tier', 'standard')} tier  {ws['title']}")
     if not path.exists():
         p = ws.get("progress") or {}
         print(f"{p.get('done', 0)}/{p.get('total', 0)} done; the queue was pruned at close")

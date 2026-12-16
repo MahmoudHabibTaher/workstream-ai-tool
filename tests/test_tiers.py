@@ -63,6 +63,24 @@ class LiteTests(TierCase):
         self.assertNotIn("release:", self.ok("status", "-w", "w"))
 
 
+class TierViewTests(TierCase):
+    """A coordinator tells a decide map from a buildable plan by `ws list` and `ws status`."""
+
+    def test_list_shows_each_workstreams_tier(self) -> None:
+        self.releasing()
+        for tier in ("lite", "standard", "full", "decide"):
+            self.ok("new", tier, "--title", f"T {tier}", "--summary", "s", "--tier", tier)
+        rows = {line.split()[0]: line.split()[2] for line in self.ok("list").splitlines()}
+        for tier in ("lite", "standard", "full", "decide"):
+            self.assertEqual(rows[tier], tier)
+
+    def test_status_names_the_tier(self) -> None:
+        for tier in ("lite", "decide"):
+            self.ok("new", tier, "--title", "T", "--summary", "s", "--tier", tier)
+            first = self.ok("status", "-w", tier).splitlines()[0]
+            self.assertEqual(first, f"{tier}  planned  {tier} tier  T")
+
+
 BLOCKING_GATES = '[gates]\nscope = "block"\nverify = "block"\n'
 
 
