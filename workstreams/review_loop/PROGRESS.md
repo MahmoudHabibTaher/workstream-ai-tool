@@ -6,6 +6,10 @@ Created 2026-12-16 from `main` at `244bb22`.
 
 ---
 
+## 2026-12-16: RL-09: Install and turn it on in this repo
+
+Merged as `7c104cac27`. Verified: test pass, audit pass. [Evidence](evidence/RL-09.md).
+
 ## 2026-12-16: RL-08: Eval scenarios
 
 Merged as `34cbaeeea1`. Verified: test pass. [Evidence](evidence/RL-08.md).

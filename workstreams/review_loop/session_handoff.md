@@ -1,11 +1,13 @@
 # Session handoff
 
-**State:** 8/10 done on `main` at `34cbaee`, as of 2026-12-16.
+**State:** 9/10 done on `main` at `7c104ca`, as of 2026-12-16.
 
-**Just landed:** RL-08 (`34cbaeeea1`)
+**Just landed:** RL-09 (`7c104cac27`)
 
-**Next:** `ws claim --commit RL-09` (phase 3).
+**Open decisions:**
+- D027: Claude Code is installed without the edit hook, as before (waiting: RL-10)
+
+**Next:** `ws claim --commit RL-10` (phase 3).
 
 **Gotchas:**
-- RL-08: - The cases-red scenario sets `worker=False` and its setup claims D-1 itself, after committing a passing test on trunk, so the test is on the task's base (the usual worker setup claims before any setup runs).
-- R10 (a real `make eval AGENT=claude-code` with the three new scenarios, costs recorded) is not run here: a worker doesn't spend on real agents.
+- RL-09: - `ws adapt claude-code` with neither flag keeps the last hook setting from adapters.json, so a single `--hook` run sticks until `--no-hook` is given.

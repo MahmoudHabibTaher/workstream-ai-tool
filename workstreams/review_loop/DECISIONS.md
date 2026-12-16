@@ -123,3 +123,11 @@ The report goes in the scratch folder beside the repo (`Scenario.report`, `{repo
 ## D025 (2026-12-16, RL-08): "no new commit" compares every ref, not just HEAD
 
 The setup snapshots each ref's commit beside the repo before the agent starts; the retro sample's blocked D-2 branch isn't on trunk, so comparing against HEAD alone would count it as new. Rejected: `refs/eval/before-agent` alone. **Closed.**
+
+## D026 (2026-12-16, RL-09): [review] standards names epics/core/EPIC.md and docs/rule-map.md, not CLAUDE.md
+
+D-INSTALL allowed what documents standards here. CLAUDE.md holds a single line pointing to `ws list` and the skills, with no standards in it. The epic's RULE1–RULE3 are the repo's rules, and docs/rule-map.md says where each rule lives. Rejected: CLAUDE.md, which would give the reviewer nothing to check against. **Closed.**
+
+## D027 (2026-12-16, RL-09): Claude Code is installed without the edit hook, as before
+
+D-INSTALL names `ws adapt claude-code --hook`. That writes a PreToolUse hook into `.claude/settings.json`, which is outside this task's files and changes how every session in the repo behaves. Before this task, adapters.json had `"hook": false`. The install ran with `--no-hook`, so the hook stays off. Rejected: turning it on, which the owner should decide. **Open.**
