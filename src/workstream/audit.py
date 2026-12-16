@@ -225,7 +225,15 @@ def project_rows(project: Project, ws: dict) -> list[dict]:
     return rows
 
 
+def row_status(row: dict) -> str:
+    """OVER past the budget; near at 90% of it or more, still within it; ok below that.
+    Only OVER fails the audit: near shows the squeeze before a plan adds to it."""
+    if not row["ok"]:
+        return "OVER"
+    return "near" if row["tokens"] * 10 >= row["budget"] * 9 else "ok"
+
+
 def format_rows(rows: list[dict]) -> list[str]:
     width = max(len(r["role"]) for r in rows)
-    return [f"{r['role']:<{width}}  {r['tokens']:>6}  of {r['budget']:>5}  "
-            f"{'ok' if r['ok'] else 'OVER'}" for r in rows]
+    return [f"{r['role']:<{width}}  {r['tokens']:>6}  of {r['budget']:>5}  {row_status(r)}"
+            for r in rows]
