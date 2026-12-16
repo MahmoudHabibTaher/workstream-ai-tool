@@ -128,6 +128,23 @@ class ProtocolTests(unittest.TestCase):
         self.assertIn("Don't change or drop a case: propose that instead", worker)
         self.assertIn("that states no case", protocol.section("plan-shape"))
 
+    def test_the_worker_and_the_schema_describe_the_base_run(self) -> None:
+        schema = next(line for line in protocol.section("task-schema").splitlines()
+                      if line.startswith("| `cases` |"))
+        worker = next(line for line in protocol.section("worker").splitlines()
+                      if line.startswith("- A task with cases:"))
+        self.assertIn("each linked test must also fail on the base with only the branch's test "
+                      "files laid on top, unless its case holds", worker)
+        for words in ('`"holds": true`', "`[cases] tests`", "the base run",
+                      "it must fail there, or pass for a case that holds"):
+            self.assertIn(words, schema)
+
+    def test_plan_and_review_say_their_part_about_the_base_run(self) -> None:
+        self.assertIn("Mark a case `\"holds\": true` only for behaviour that must stay as it is",
+                      protocol.skill_text("ws-plan"))
+        self.assertIn("the base run shows a test fails without the change, but not that it "
+                      "matches its case", protocol.skill_text("ws-review"))
+
     def test_each_skill_says_its_part_about_cases(self) -> None:
         for name, words in (
                 ("ws-plan", "2 to 5 cases an item, each a situation and its expected outcome"),
