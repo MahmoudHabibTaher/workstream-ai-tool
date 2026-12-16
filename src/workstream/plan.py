@@ -124,6 +124,14 @@ def section_ids(text: str, pattern: str) -> list[str]:
     return found
 
 
+DESTINATION = "Destination"
+
+
+def has_destination(body: str) -> bool:
+    """Whether a plan has a `## Destination` section, which a decide map needs."""
+    return any(s.level == 2 and s.title.strip() == DESTINATION for s in sections(body))
+
+
 def coverage_problems(body: str, new_tasks: list[dict], tier: str) -> tuple[list[str], list[str]]:
     """(errors, warnings) for the plan's sections no new task cites in findings. On a tier
     in tasks.REQUIREMENT_TIERS a plan without requirements, or with one uncited, is an error;
@@ -366,15 +374,20 @@ def seed_from_plan(project: Project, ws: dict, text: str, approved_by: str | Non
     body, new_tasks, user_decisions, scope, questions = parse_plan(text)
     if PLACEHOLDER in body:
         raise WsError("the plan still has a {{...}} placeholder")
+    tier = ws.get("tier", "standard")
+    if tier == tasks.DECIDE_TIER and not has_destination(body):
+        raise WsError(f"a decide plan needs a `## {DESTINATION}` section: where the map leads")
     queue_path = project.tasks_path(ws)
     existing = tasks.load(queue_path, project.config)["tasks"]
     added = [tasks.normalize_task(t, project.config) for t in new_tasks]
     candidate = existing + added
-    errors, warnings = tasks.validate_tasks(candidate, project.root, project.config)
+    # A decide map's tickets are validated as tickets; every other tier as before, as standard.
+    errors, warnings = tasks.validate_tasks(
+        candidate, project.root, project.config,
+        tier if tier == tasks.DECIDE_TIER else "standard")
     prefix = ws.get("taskPrefix")
     errors += [f"{t['id']}: lacks the prefix {prefix!r}" for t in new_tasks
                if prefix and not str(t.get("id", "")).startswith(prefix)]
-    tier = ws.get("tier", "standard")
     if tier in tasks.REQUIREMENT_TIERS:
         errors += [tasks.missing_cases_message(t, str(t.get("id", "?"))) for t in added
                    if tasks.missing_cases(t, project.config)]
@@ -412,8 +425,8 @@ def seed_from_plan(project: Project, ws: dict, text: str, approved_by: str | Non
     _fill(folder / handoff.FILE_NAME, {"NEXT": " ".join(handoff.next_lines(rows)),
                                        "GOTCHAS": "None."})
     # Plans name files their tasks will create, so that warning would fire on nearly every line.
-    # Missing cases are refused above, and validate_tasks isn't told the tier here: a lite plan is
-    # exempt.
+    # Missing cases are refused above, and validate_tasks is told no tier here but decide: a lite
+    # plan is exempt.
     warnings = [w for w in warnings
                 if not w.endswith((tasks.MISSING_FILES_SUFFIX, tasks.MISSING_CASES_SUFFIX))]
     cited = citation_warning(body, rows)

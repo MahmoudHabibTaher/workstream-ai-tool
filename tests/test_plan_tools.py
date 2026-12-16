@@ -472,6 +472,93 @@ What it is.
 """
 
 
+MAP = """# Map: map
+
+## Destination
+
+A spec for the thing, handed to ws-plan.
+
+## Notes
+
+Known so far.
+
+## Not yet specified
+
+### F1: how it is stored
+
+## Out of scope
+
+Building it.
+
+## Tickets
+
+```json ws-tasks
+[{"id": "M-01", "phase": 1, "priority": 10, "title": "look", "kind": "research"},
+ {"id": "M-02", "phase": 1, "priority": 20, "title": "ask", "kind": "grilling",
+  "requires": ["user"]}]
+```
+
+```text ws-decisions
+The user wants a map first.
+```
+"""
+
+
+class DecideSeedFromPlanTests(WsTestCase):
+    """A decide map's plan: no requirements, tickets without verify, and a Destination."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.append_config('[gates]\nscope = "block"\nverify = "block"\n')
+        self.ok("new", "m", "--title", "M", "--summary", "s", "--prefix", "M", "--tier",
+                "decide")
+        self.folder = self.ws_dir / "m"
+        self.plan_file = self.root.parent / "map.md"
+        self.plan_file.write_text(MAP)
+
+    def test_c6_seeds_a_map_with_no_requirements_or_verify(self) -> None:
+        self.ok("seed", "--from-plan", str(self.plan_file), "--approved-by", "user", "-w", "m")
+        rows = self.queue("m")["tasks"]
+        self.assertEqual([t["id"] for t in rows], ["M-01", "M-02"])
+        self.assertEqual({t["status"] for t in rows}, {"todo"})
+        self.assertEqual(self.by_id("M-02", "m")["mode"], "foreground")
+        self.ok("validate", "-w", "m")
+
+    def test_c7_a_map_without_a_destination_is_refused_and_nothing_written(self) -> None:
+        self.plan_file.write_text(MAP.replace("## Destination", "## Where"))
+        before = {p.name: p.read_text() for p in self.folder.iterdir()}
+        code, out, err = self.ws("seed", "--from-plan", str(self.plan_file),
+                                 "--approved-by", "user", "-w", "m")
+        self.assertNotEqual(code, 0)
+        self.assertIn("Destination", out + err)
+        self.assertEqual({p.name: p.read_text() for p in self.folder.iterdir()}, before)
+        self.assertEqual(self.queue("m")["tasks"], [])
+
+    def test_a_destination_must_be_its_own_section(self) -> None:
+        self.assertTrue(plan.has_destination(MAP))
+        self.assertFalse(plan.has_destination("# x\n\n### Destination\n"))
+        self.assertFalse(plan.has_destination("```md\n## Destination\n```\n"))
+
+    def test_c8_fog_graduates_only_by_a_logged_decision(self) -> None:
+        self.ok("seed", "--from-plan", str(self.plan_file), "--approved-by", "user", "-w", "m")
+        argv = ("add", "-w", "m", "--id", "M-03", "--phase", "1", "--priority", "30",
+                "--title", "store", "--kind", "research", "--findings", "F1")
+        out = self.fails(*argv)
+        self.assertIn("--because <Dnnn>", out)
+        self.assertNotIn("M-03", json.dumps(self.queue("m")))
+        self.assertIn("no decision D099", self.fails(*argv, "--because", "D099"))
+        self.ok(*argv, "--because", "D001")
+        self.assertEqual(self.by_id("M-03", "m")["addedBy"], "D001")
+
+    def test_a_standard_plan_still_needs_requirements_and_no_destination(self) -> None:
+        self.ok("new", "s", "--title", "S", "--summary", "s")
+        self.plan_file.write_text(MAP)
+        out = self.fails("seed", "--from-plan", str(self.plan_file), "--approved-by", "user",
+                         "-w", "s")
+        self.assertIn("states no requirements", out)
+        self.assertNotIn("Destination", out)
+
+
 class SpecRefTests(WsTestCase):
     """`E/f#Rn` refs in a plan, checked against the specs and the workstream's links."""
 
