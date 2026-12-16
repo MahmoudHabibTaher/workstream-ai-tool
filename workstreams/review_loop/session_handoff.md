@@ -1,14 +1,16 @@
 # Session handoff
 
-**State:** 10/10 done on `main` at `5c7a2e0`, as of 2026-12-16.
+**State:** 11/14 done on `main` at `14cb877`, as of 2026-12-16.
 
-**Just landed:** RL-10 (`5c7a2e0a34`)
+**Just landed:** RL-12 (`14cb8774cf`)
+
+**Still in progress:** RL-11 (coordinator), RL-13 (coordinator)
 
 **Text to apply:**
 - RL-10: epics/core/review-loop.md (evidence/RL-10.md)
 
-**Next:** The queue is finished; `ws close` closes the workstream.
+**Next:** `ws claim --commit RL-14` (phase 4).
 
 **Gotchas:**
-- RL-10: - The end-to-end retro check needed a real `ws settle` refusal, not `--dry-run`, because a dry run records none (D-RETRO-CLI as settled by RL-04).
-- `ws new` on a second workstream leaves the registry uncommitted, so a following `ws claim` refuses with "dirty tracking path" until it is committed.
+- RL-12: - test_settle imports `load_schema` and `problems` from test_schema, so test_schema can't import SettleTestCase (a circular import); the sample workstream's few worker steps are written out in JsonOutputsValidateTests.
+- `audit context` and `audit usage` print different row shapes under one --json; audit.schema.json takes either per item (oneOf).

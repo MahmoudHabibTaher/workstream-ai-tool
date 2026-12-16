@@ -6,6 +6,10 @@ Created 2026-12-16 from `main` at `244bb22`.
 
 ---
 
+## 2026-12-16: RL-12: A schema for every JSON output
+
+Merged as `14cb8774cf`. Verified: test pass. [Evidence](evidence/RL-12.md).
+
 ## 2026-12-16: RL-10: End-to-end proof, evals and the decision record
 
 Merged as `5c7a2e0a34`. Verified: test pass, audit pass. [Evidence](evidence/RL-10.md).

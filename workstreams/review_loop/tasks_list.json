@@ -1235,13 +1235,43 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-16T21:21:13Z",
       "baseCommit": "e7c1ab9ee2ea22b4f92263d1936b749b370830b9",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-16T21:40:08Z",
+      "commit": "14cb8774cf7ac7d8991ccb39204eddd47af2ae06",
+      "verification": {
+        "tree": "32f44da0f5834e4a4b93e08447ab0d437fdd4499",
+        "at": "2026-12-16T21:37:57Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_schema.JsonOutputsValidateTests.test_c1_review_whole_validates",
+              "tests.test_schema.JsonOutputsValidateTests.test_c1_retro_json_validates"
+            ],
+            "verdict": "pass",
+            "base": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_schema.EveryJsonOutputHasASchemaTests.test_c2_every_command_taking_json_has_a_schema"
+            ],
+            "verdict": "pass",
+            "base": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {

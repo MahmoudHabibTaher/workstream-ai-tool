@@ -151,3 +151,7 @@ Retro of review_loop: the owner approved all four mechanical proposals (budget h
 Changes: RL-11.
 
 C2 as seeded described behaviour the base already has, so no test of it could fail on the base (RL-11 blocked). The owner chose to reword it as the boundary, whose 225 part is new. Rejected: marking it holds by hand in tasks_list.json, and dropping RL-11. **Closed.**
+
+## D032 (2026-12-16, RL-12): schema file names follow the subcommand's words joined by `-`
+
+`launch check --json` -> `schema/launch-check.schema.json`, so the test derives the expected name from the parser and needs no list to keep current. `show` and `next` refer to `tasks.schema.json#/$defs/task` rather than copying it; the test's checker now resolves a ref into another file in schema/, and knows `number` (verify's `seconds` is a float). Rejected: a hand-kept map from command to schema, which a new command could skip. **Closed.**
