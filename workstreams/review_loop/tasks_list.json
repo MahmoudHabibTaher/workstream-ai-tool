@@ -1363,7 +1363,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/rl-14",
       "blockedBy": [],
       "needsUserDecision": false,
       "awaits": [],
@@ -1372,10 +1372,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-16T21:40:16Z",
+      "baseCommit": "f48f04a969fa71260e9ff9aeb5fd0eed8a42dc2a",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
