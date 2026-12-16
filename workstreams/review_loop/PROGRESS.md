@@ -6,6 +6,10 @@ Created 2026-12-16 from `main` at `244bb22`.
 
 ---
 
+## 2026-12-16: RL-01: Config keys and the holds mark
+
+Merged as `1782f51183`. Verified: test pass. [Evidence](evidence/RL-01.md).
+
 ## 2026-12-16: RL-03: Whole-workstream review range
 
 Merged as `93e5fd83a8`. Verified: test pass. [Evidence](evidence/RL-03.md).

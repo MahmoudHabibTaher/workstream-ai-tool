@@ -37,3 +37,13 @@ A path from a queue's diff could hold pathspec magic characters; literal keeps i
 ## D005 (2026-12-16, RL-03): a workstream with no `baseCommit` is refused with a message, not given empty output
 
 Without a base there is no range to read. Rejected: falling back to the merge base of the first task merge. **Closed.**
+
+## D006 (2026-12-16, RL-01): the `ws init` template examples are `tests = ["tests/**"]` and `standards = ["docs/standards.md"]`
+
+The commented `[cases]` and `[review]` examples in `render_default` name no language or agent (RULE2; `tests/test_no_project_literals.py` fails on `CLAUDE.md` in `config.py`). The C1 and C4 tests still use `tests/*.py` and `CLAUDE.md` as the cases say.
+Rejected: `tests/*.py` and `CLAUDE.md` in the template, which name a stack and an agent. **Closed.**
+
+## D007 (2026-12-16, RL-01): a non-boolean `holds` is refused by `ws validate`; `holds: false` is accepted and means not held
+
+`_case_errors` reports `case C1 holds must be true or false, got 'yes'`; `held_cases` reads only `holds is True`. `ws update --case` edits the case dict in place, so it keeps `holds` without new code (C7 proves it).
+Rejected: a third element on `item_cases`, per T7. **Closed.**

@@ -87,13 +87,79 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-16T17:44:11Z",
       "baseCommit": "cbdf25b8d9d0eae0ec120739d2089fb7ef7ac519",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-16T18:21:59Z",
+      "commit": "1782f511839c314b5a4c714cacc7aba3cca33c23",
+      "verification": {
+        "tree": "a1779eda4786ba57ba0a37b90c4c982a39fc63ad",
+        "at": "2026-12-16T18:21:59Z",
+        "postMerge": "ran",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_config.ParseTests.test_c1_cases_tests_and_setup_load",
+              "tests.test_config.FileTests.test_c1_the_projects_config_reports_case_tests_and_setup"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_config.ParseTests.test_c2_a_typo_under_cases_fails_naming_the_key",
+              "tests.test_config.FileTests.test_c2_a_cases_typo_fails_every_command"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_config.ParseTests.test_c3_tests_or_setup_without_a_command_fails"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_config.ParseTests.test_c4_review_standards_load_and_a_stray_review_key_fails"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_tasks.CasesTests.test_c5_a_held_case_seeds_and_validates",
+              "tests.test_tasks.CasesTests.test_c5_holds_must_be_a_boolean_naming_the_case",
+              "tests.test_schema.CasesSchemaTests.test_c5_a_held_case_matches_and_a_non_boolean_holds_does_not"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C6",
+            "tests": [
+              "tests.test_tasks.CasesTests.test_c6_show_prints_the_holds_mark"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C7",
+            "tests": [
+              "tests.test_tasks.CorrectCaseTests.test_c7_a_corrected_held_case_keeps_holds"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
