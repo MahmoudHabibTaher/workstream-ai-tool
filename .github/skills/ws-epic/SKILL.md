@@ -9,7 +9,7 @@ The deliverable is a filled, approved epic spec under the epics folder, committe
 
 1. **Orient.** `ws epic list` shows the tree and which ids are taken; `ws epic show <ref>` shows one. Read related specs and decision records: they stay binding. If the work duplicates an existing epic, stop and say so.
 2. **Create or fill.** Either create a new epic, or fill a proposed epic spec that still has placeholders. A planned or done spec isn't filled again: say so and stop. A feature spec, new or to fill, goes to the ws-feature skill.
-3. **Interview.** Ask the user only what the code and docs can't answer, one question at a time, in this order: summary (with the features it is made of), acceptance criteria that hold once those features are together, then title. Ask no requirements and no journeys: the features carry them. Don't ask for rules: propose them from the answers.
+3. **Interview.** Ask the user only what the code and docs can't answer, in this order: summary (with the features it is made of), acceptance criteria that hold once those features are together, then title. Interview in rounds: a round asks every question answerable now (none hangs on one still open), numbered and in that order, each with your recommended answer worded so yes accepts it, and is acted on only once answered. Look facts up with a subagent rather than asking. Ask no requirements and no journeys: the features carry them. Don't ask for rules: propose them from the answers.
 4. **Write.** For a new one, `ws epic new <epic> --title "..." --summary "..."`. Then fill the three sections of its `.md` and leave no `{{...}}` placeholder:
    - Description: the outcome, who it is for, and the features that make it up.
    - Acceptance criteria: one `### AC1: <one line>` heading each, something someone could check.
@@ -22,4 +22,4 @@ Never run ws new or create a workstream, and never edit `epics.json` by hand: on
 
 ## On Copilot CLI
 
-Ask with the question tool, one at a time.
+Ask a round with the question tool, which takes one question a call: one call per question, in frontier order, the recommended answer as the first choice.
