@@ -1014,7 +1014,7 @@
         "test",
         "audit"
       ],
-      "branch": "",
+      "branch": "task/rl-09",
       "blockedBy": [
         "RL-08"
       ],
@@ -1025,10 +1025,10 @@
       "mode": "foreground",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-16T20:23:33Z",
+      "baseCommit": "6a55b4d82df3eb2d7f9a14abfc2e9b52b2684b2e",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
