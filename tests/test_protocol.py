@@ -193,10 +193,10 @@ class ProtocolTests(unittest.TestCase):
         with self.assertRaisesRegex(WsError, "there is: worker"):
             protocol.section("nope")
 
-    def test_the_seven_skills_exist_with_names_matching_their_folders(self) -> None:
+    def test_the_eight_skills_exist_with_names_matching_their_folders(self) -> None:
         self.assertEqual(protocol.skill_names(),
-                         ["ws-coordinate", "ws-epic", "ws-feature", "ws-plan", "ws-review",
-                          "ws-run", "ws-wayfind"])
+                         ["ws-coordinate", "ws-epic", "ws-feature", "ws-plan", "ws-retro",
+                          "ws-review", "ws-run", "ws-wayfind"])
         for name in protocol.skill_names():
             self.assertIn(f"name: {name}\n", protocol.skill_text(name))
             self.assertTrue(protocol.description(protocol.skill_text(name)))
@@ -233,6 +233,28 @@ class ProtocolTests(unittest.TestCase):
                     self.assertIn(argv[0], parser.format_help())
                     continue
                 parser.parse_args(argv)
+
+    def test_the_retro_skill_ranks_the_digest_and_applies_only_what_is_approved(self) -> None:
+        text = protocol.skill_text("ws-retro")
+        description = protocol.description(text)
+        self.assertLessEqual(len(description) / 4, 20)
+        steps = ["`ws retro -w <id>`", "read what it rests on", "**mechanical:** a check, test",
+                 "**judgement:** a line in a `[review] standards` source",
+                 "**steering:** a pointer in the instructions file or a skill",
+                 "Prefer a check over a rule", "Rank the proposals by frequency and harm",
+                 "the digest entries it rests on", "Apply only what the owner approves"]
+        self.assertEqual(sorted(steps, key=text.index), steps)
+        self.assertIn("each as its own commit", text)
+
+    def test_coordinate_closes_with_walk_review_fixes_retro_deferred_then_close(self) -> None:
+        text = protocol.skill_text("ws-coordinate")
+        closing = text[text.index("**Closing,**"):text.index("**Releasing,**")]
+        order = ["Walk the end-to-end section", "two fresh reviewers with the ws-review skill",
+                 "`ws review --whole -w <id>`, one per axis", "Each finding the user accepts",
+                 "`ws decide`", "`ws add --because <Dnnn>`", "Run them with ws-run",
+                 "review again on the new range", "`ws retro -w <id>` with the ws-retro skill",
+                 "Deferred tasks", "`ws close -w <id>`"]
+        self.assertEqual(sorted(order, key=closing.index), order)
 
     def test_skills_name_no_agents_tools(self) -> None:
         for name in protocol.skill_names():
@@ -285,6 +307,13 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(audit.SKILLS_BY_ROLE[audit.FEATURE_WRITER], ("ws-feature",))
         self.assertEqual(audit.BUDGETS[audit.WAYFINDER], 3000)
         self.assertEqual(audit.SKILLS_BY_ROLE[audit.WAYFINDER], ("ws-wayfind",))
+        self.assertEqual(audit.BUDGETS[audit.RETRO], 1500)
+        self.assertEqual(audit.SKILLS_BY_ROLE[audit.RETRO], ("ws-retro",))
+
+    def test_retro_has_its_own_row_on_each_agent(self) -> None:
+        roles = {r["role"] for r in audit.role_rows(self.measured)}
+        for name in ("claude-code", "copilot-cli"):
+            self.assertIn(f"retro on {name}", roles)
 
     def assert_spec_skill(self, name: str, phrases: tuple[str, ...]) -> str:
         """The phrases are there, it names no protocol section, and its description is short and
@@ -357,6 +386,11 @@ class AuditTests(unittest.TestCase):
                 text = adapt.skill_text(adapter, skill)
                 self.assertIn(note, text, (name, skill))
                 self.assertNotIn("one at a time", text, (name, skill))
+
+    def test_each_adapter_notes_how_retro_asks_for_approval(self) -> None:
+        for name, phrase in (("claude-code", "calls of up to 4 questions, one per proposal"),
+                             ("copilot-cli", "one call per proposal, in rank order")):
+            self.assertIn(phrase, adapt.skill_text(adapt.load(name), "ws-retro"), name)
 
     def test_each_adapter_notes_wayfinds_rounds_and_research_workers(self) -> None:
         notes = {

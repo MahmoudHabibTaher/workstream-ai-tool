@@ -218,6 +218,11 @@ Rules are restated in my own words. Neither harness's text is copied here.
 | subsonic | Correct a `verify` after reading the proposal | skill | ws-coordinate: "A `verify` a worker found wrong" |
 | subsonic | Pausing or abandoning is the user's say-so | skill | ws-coordinate: "only on the user's say-so" |
 | subsonic | Closing walks the plan's end-to-end checks | skill | ws-coordinate: "Walk the end-to-end section" |
+| new | Closing reviews the whole workstream with two fresh reviewers, one per axis | skill | ws-coordinate: "start two fresh reviewers with the ws-review skill on `ws review --whole -w <id>`, one per axis (spec and standards)" |
+| new | Whole-review findings go to the user | skill | ws-coordinate: "Their findings go to the user." |
+| new | An accepted finding becomes a fix task through a decision | skill | ws-coordinate: "Each finding the user accepts becomes a fix task: `ws decide` to record it, then `ws add --because <Dnnn>`" |
+| new | Fix tasks run with ws-run and the review repeats on the new range | skill | ws-coordinate: "Run them with ws-run, then review again on the new range, until the user is satisfied." |
+| new | Closing runs the retro after the whole review | skill | ws-coordinate: "Retro: `ws retro -w <id>` with the ws-retro skill." |
 | subsonic | Closing with deferred tasks is the user's call | protocol | stop: "the queue closes with deferred tasks" |
 | subsonic | A stuck queue is a stop | protocol | stop: "`ws wave` exits 3" |
 | subsonic | The bump is the highest impact among done tasks | code | registry.release_bump |
@@ -227,6 +232,21 @@ Rules are restated in my own words. Neither harness's text is copied here.
 | subsonic | Pinned toolchain checks, tags, CI watching, deploy probes, rollback | project | The project's runbook, named in `[release]` |
 | subsonic | Clean build caches after a workstream | project | The project's runbook |
 | kotlin | Reuse rules and module-specific command notes | project | The project's own instructions |
+
+## Retro
+
+| Source | Rule | Now | Where or why |
+|---|---|---|---|
+| new | The retro starts from the digest the CLI gathers | skill | ws-retro: "`ws retro -w <id>`: the digest" |
+| new | Each entry is read against its evidence and decisions before it counts | skill | ws-retro: "An entry the evidence doesn't bear out is not a pattern." |
+| new | A pattern a check can catch becomes a check, test, lint or hook | skill | ws-retro: "**mechanical:** a check, test, lint or hook in the repo's own tooling" |
+| new | A pattern only a reviewer can judge becomes a written standard | skill | ws-retro: "**judgement:** a line in a `[review] standards` source" |
+| new | Steering pointers are used sparingly, and take wasted tool calls and no-op steps | skill | ws-retro: "Wasted tool calls and no-op steps belong here." |
+| new | A check is preferred over a rule | skill | ws-retro: "Prefer a check over a rule" |
+| new | Proposals are ranked by how often and how badly they bit | skill | ws-retro: "Rank the proposals by frequency and harm" |
+| new | Each proposal cites the digest entries it rests on | skill | ws-retro: "the digest entries it rests on, cited by task" |
+| new | Nothing is applied without the owner's OK, each approved change its own commit | skill | ws-retro: "Apply only what the owner approves, each as its own commit." |
+| new | The retro skill has its own context budget, apart from the coordinator's | code | audit.RETRO |
 
 ## Epics and features
 

@@ -35,14 +35,18 @@ REVIEWER = "reviewer"
 SPEC_WRITER = "spec writer"
 FEATURE_WRITER = "feature writer"
 WAYFINDER = "wayfinder"
+RETRO = "retro"
 BUDGETS = {ALWAYS_ON: 250, WORKER: 2500, COORDINATOR: 3000, PER_TASK: 400, PLANNER: 3000,
-           REVIEWER: 1500, SPEC_WRITER: 1500, FEATURE_WRITER: 1500, WAYFINDER: 3000}
+           REVIEWER: 1500, SPEC_WRITER: 1500, FEATURE_WRITER: 1500, WAYFINDER: 3000,
+           RETRO: 1500}
 # Briefs have their own limit: a task's "Builds on" section grows as its dependencies land.
 BRIEF_BUDGET = 4500
 # A role counts the protocol sections its skills name too: the reviewer's includes `standards`.
 SKILLS_BY_ROLE = {COORDINATOR: ("ws-run", "ws-coordinate"), PLANNER: ("ws-plan",),
                   REVIEWER: ("ws-review",), SPEC_WRITER: ("ws-epic",),
-                  FEATURE_WRITER: ("ws-feature",), WAYFINDER: ("ws-wayfind",)}
+                  FEATURE_WRITER: ("ws-feature",), WAYFINDER: ("ws-wayfind",),
+                  # Its own role, not the coordinator's: that one has little headroom left.
+                  RETRO: ("ws-retro",)}
 SPAWN_PROMPT = "Run `ws brief {task} -w {ws}` and follow it."
 # What the skill asks a worker to send back.
 SAMPLE_REPORT = "{task}: done, on its branch. Proposed: P1, keep the old format for now."
