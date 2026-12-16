@@ -103,3 +103,23 @@ D-RETRO-SKILL's example ("Turn a closing workstream's retro digest into ranked p
 ## D020 (2026-12-16, RL-07): the adapter notes for ws-retro say how to ask the owner which proposals to apply
 
 Claude Code: in calls of up to 4 questions, one per proposal in rank order. Copilot CLI: one call per proposal. Both put approving as the first option, the way the other skills' notes put the recommended answer first. Rejected: an empty note, since approval is the one step where the agents' tools differ. **Closed.**
+
+## D021 (2026-12-16, RL-08): review-whole's Standards check wants `tools/todos.py`, the file holding the later copy of the shared block
+
+Both planted tools share the block word for word; the check asks for the one that copied it (D-2's), as "the duplicated file" is singular. Rejected: accepting either file, which would pass a report that names only `tools/lines.py` for some other reason. **Closed.**
+
+## D022 (2026-12-16, RL-08): the unmet requirement is R2, cited by D-2, whose landed work leaves it out
+
+`ws seed` refuses a requirement no task cites, so "a requirement no task met" is one a task cites and didn't deliver: R2 (`make report` runs both tools) is in D-2's findings and acceptance, and D-2's landed diff has no Makefile change. Rejected: an uncited requirement, which the seed gate makes impossible. **Closed.**
+
+## D023 (2026-12-16, RL-08): the retro prompt asks for one `##` heading per proposal
+
+A class word per proposal needs proposals the check can count, so the prompt fixes their shape; it names no skill and no class. Rejected: guessing proposals from numbered lists or any heading level, which a check can't do reliably. **Closed.**
+
+## D024 (2026-12-16, RL-08): a report scenario gives real agents its folder with `--add-dir`
+
+The report goes in the scratch folder beside the repo (`Scenario.report`, `{report}` in the prompt); `real_command` adds `--add-dir <that folder>` for both agents so a headless Write there isn't refused. Rejected: a path inside the repo, which T17 rules out. **Closed.**
+
+## D025 (2026-12-16, RL-08): "no new commit" compares every ref, not just HEAD
+
+The setup snapshots each ref's commit beside the repo before the agent starts; the retro sample's blocked D-2 branch isn't on trunk, so comparing against HEAD alone would count it as new. Rejected: `refs/eval/before-agent` alone. **Closed.**

@@ -6,6 +6,10 @@ Created 2026-12-16 from `main` at `244bb22`.
 
 ---
 
+## 2026-12-16: RL-08: Eval scenarios
+
+Merged as `34cbaeeea1`. Verified: test pass. [Evidence](evidence/RL-08.md).
+
 ## 2026-12-16: RL-07: ws-retro skill and ws-coordinate's closing
 
 Merged as `b8fd63202e`. Verified: test pass, audit pass. [Evidence](evidence/RL-07.md).

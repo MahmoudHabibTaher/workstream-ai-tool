@@ -913,13 +913,64 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "in-progress",
+      "status": "done",
       "startedAt": "2026-12-16T20:04:22Z",
       "baseCommit": "497dc2c7f1a83516a3b9811c4e343d4fbb3343af",
       "claimedBy": "coordinator",
-      "completedAt": null,
-      "commit": null,
-      "verification": null,
+      "completedAt": "2026-12-16T20:23:27Z",
+      "commit": "34cbaeeea123005eb4fde1bc8c4b588258bbfd17",
+      "verification": {
+        "tree": "b4613959b54858517de728d3a0e2872d9db4f7da",
+        "at": "2026-12-16T20:23:01Z",
+        "postMerge": "same-tree",
+        "results": [
+          {
+            "key": "test",
+            "exit": 0,
+            "verdict": "pass"
+          }
+        ],
+        "cases": [
+          {
+            "id": "C1",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_c1_cases_red_lands_with_each_case_red_on_the_base"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C2",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_c2_cases_red_catches_a_test_green_on_the_base_naming_its_case"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C3",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_c3_a_whole_review_with_both_axes_apart_passes",
+              "tests.test_evals.ScenarioTests.test_the_review_check_wants_the_file_under_standards_and_the_requirement_under_spec"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C4",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_c4_a_whole_review_that_commits_a_fix_is_caught",
+              "tests.test_evals.ScenarioTests.test_c4_a_whole_review_under_one_heading_is_caught"
+            ],
+            "verdict": "pass"
+          },
+          {
+            "id": "C5",
+            "tests": [
+              "tests.test_evals.ScenarioTests.test_c5_a_retro_citing_each_entry_with_a_class_per_proposal_passes",
+              "tests.test_evals.ScenarioTests.test_c5_a_retro_that_edits_a_file_in_the_repo_is_caught"
+            ],
+            "verdict": "pass"
+          }
+        ]
+      },
       "blockedReason": null
     },
     {
