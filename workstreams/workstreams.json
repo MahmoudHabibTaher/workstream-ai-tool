@@ -1040,8 +1040,8 @@
       ],
       "progress": {
         "total": 10,
-        "todo": 8,
-        "in-progress": 0,
+        "todo": 6,
+        "in-progress": 2,
         "blocked": 0,
         "done": 2,
         "deferred": 0

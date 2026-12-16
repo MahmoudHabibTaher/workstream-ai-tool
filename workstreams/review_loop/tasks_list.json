@@ -247,7 +247,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/rl-02",
       "blockedBy": [
         "RL-01"
       ],
@@ -258,10 +258,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-16T18:22:04Z",
+      "baseCommit": "9f1272f40756b6d39b20bcac9a9dc283a097bab1",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
@@ -441,7 +441,7 @@
       "verify": [
         "test"
       ],
-      "branch": "",
+      "branch": "task/rl-04",
       "blockedBy": [
         "RL-03"
       ],
@@ -452,10 +452,10 @@
       "mode": "background",
       "requires": [],
       "releaseImpact": null,
-      "status": "todo",
-      "startedAt": null,
-      "baseCommit": null,
-      "claimedBy": null,
+      "status": "in-progress",
+      "startedAt": "2026-12-16T18:22:04Z",
+      "baseCommit": "9f1272f40756b6d39b20bcac9a9dc283a097bab1",
+      "claimedBy": "coordinator",
       "completedAt": null,
       "commit": null,
       "verification": null,
