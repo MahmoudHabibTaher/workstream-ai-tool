@@ -30,3 +30,9 @@ The round line says "numbered and in that order", so ws-plan's list (outcome, ou
 ## D003 (2026-12-16, WF-03): Copilot CLI's question tool is taken to carry one question a call
 
 I couldn't check Copilot CLI's docs from this session (no web access used), so the note follows T11's premise: one call per question, in frontier order, recommended answer first. If its tool takes several, the note should match claude-code's wording. **Open.**
+
+## D004 (2026-12-16, coordinator): Copilot CLI's ask_user takes one question a call; WF-03's Copilot note stands
+
+Closes: D003.
+
+Checked the installed Copilot CLI 1.0.127 bundle: the ask_user schema is {question, choices?, allow_freeform?}, and its question field says 'Ensure only one question is asked at a time - do not bundle multiple questions together'; its usage text says to ask one focused question per tool call. Rejected: switching the note to claude-code's multi-question wording. **Closed.**
