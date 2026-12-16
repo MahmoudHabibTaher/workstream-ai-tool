@@ -984,13 +984,13 @@
       "id": "wayfinding",
       "title": "Wayfinding",
       "summary": "A decide tier and ws-wayfind skill for charting and working decision maps, and grilling-style interview rounds in ws-epic, ws-feature and ws-plan.",
-      "status": "active",
+      "status": "done",
       "taskPrefix": "WF",
       "path": "workstreams/wayfinding",
       "tier": "standard",
       "created": "2026-12-16",
       "startedAt": "2026-12-16",
-      "completedAt": null,
+      "completedAt": "2026-12-16",
       "baseCommit": "244bb22",
       "dependsOn": [],
       "epics": [
@@ -1007,7 +1007,17 @@
         "done": 8,
         "deferred": 0
       },
-      "notes": ""
+      "notes": "",
+      "closed": {
+        "commit": "a2ce045d8427bec8079d2ad74197305a00a1c36d",
+        "pruned": false,
+        "features": {
+          "done": [
+            "core/wayfinding"
+          ],
+          "leftOpen": []
+        }
+      }
     },
     {
       "id": "review_loop",
