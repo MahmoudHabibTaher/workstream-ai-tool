@@ -6,6 +6,10 @@ Created 2026-12-16 from `main` at `244bb22`.
 
 ---
 
+## 2026-12-16: RL-05: Protocol, ws-plan and ws-review text for the base run
+
+Merged as `75495c70b8`. Verified: test pass, audit pass. [Evidence](evidence/RL-05.md).
+
 ## 2026-12-16: RL-02: The base run in ws verify
 
 Merged as `0eb6a99b18`. Verified: test pass. [Evidence](evidence/RL-02.md).
