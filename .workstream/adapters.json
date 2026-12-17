@@ -12,8 +12,9 @@
         ".claude/skills/ws-retro/SKILL.md": "c7191374a25a0ad06ee8e13a1d5818c3798fea6a4c5ce09c8583202e56b8791b",
         ".claude/skills/ws-review/SKILL.md": "d7bb5bf953f53443d97d998aff17131b7a23fcead67964525fa89ca5d2db2ce2",
         ".claude/skills/ws-run/SKILL.md": "d83a67b3ba9e61e58a95670b96c70d0bdcbec3c99985ed9844e14aac8586a916",
-        ".claude/skills/ws-wayfind/SKILL.md": "13cf31623962dcf735787fcb744a044f465720c0c482552212aa8d4bf9bd2243",
-        ".claude/agents/ws-worker.md": "9f66bcf2d233de9b52c3c799c1f0ce88b0d64dbc9f33466f7cdbce098e433b11"
+        ".claude/skills/ws-wayfind/SKILL.md": "8f886dc40889ebea4fb75f2a582961b81eab847446c2c86226d321465fc0ac90",
+        ".claude/agents/ws-worker.md": "9f66bcf2d233de9b52c3c799c1f0ce88b0d64dbc9f33466f7cdbce098e433b11",
+        ".claude/agents/ws-researcher.md": "388817a60d8e0daf6aa67c9046c7bf79dc7dbfa564fa4494d2b8b3c545a82410"
       }
     },
     "copilot-cli": {

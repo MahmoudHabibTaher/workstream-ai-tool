@@ -89,20 +89,42 @@ def launch_preset(adapter: Adapter) -> dict | None:
     }
 
 
-def skill_text(adapter: Adapter, name: str, worker_name: str | None = None) -> str:
-    """One skill as this agent gets it: the shared text and this agent's notes on it."""
+AGENT_ROLES = ("worker", "researcher")
+
+
+def agent_table(adapter: Adapter, role: str = "worker") -> dict | None:
+    """One agent this adapter writes. A researcher is the worker with whatever its own table
+    changes, so it keeps the worker's rules; an adapter with no researcher table has none."""
+    if role == "worker":
+        return adapter.raw["worker"]
+    if role not in adapter.raw:
+        return None
+    return {**adapter.raw["worker"], **adapter.raw[role]}
+
+
+def agent_tables(adapter: Adapter) -> dict[str, dict]:
+    return {role: table for role in AGENT_ROLES if (table := agent_table(adapter, role))}
+
+
+def skill_text(adapter: Adapter, name: str, worker_name: str | None = None,
+               researcher_name: str | None = None) -> str:
+    """One skill as this agent gets it: the shared text and this agent's notes on it. A note's
+    {researcher} is the worker on an agent with no researcher of its own."""
     text = protocol.skill_text(name)
     note = adapter.raw.get("notes", {}).get(name, "").strip()
     if not note:
         return text
-    note = note.replace("{worker}", worker_name or adapter.raw["worker"]["name"])
+    worker_name = worker_name or adapter.raw["worker"]["name"]
+    researcher = agent_table(adapter, "researcher")
+    researcher_name = researcher_name or (researcher["name"] if researcher else worker_name)
+    note = note.replace("{worker}", worker_name).replace("{researcher}", researcher_name)
     return text.rstrip() + f"\n\n## On {adapter.label}\n\n{note}\n"
 
 
-def worker_text(adapter: Adapter, name: str | None = None) -> str:
-    """The worker agent's file. Its body stands alone, as a worker may not see the project's
+def worker_text(adapter: Adapter, name: str | None = None, role: str = "worker") -> str:
+    """A worker agent's file. Its body stands alone, as a worker may not see the project's
     instructions, and its tools are listed so it can't start workers of its own."""
-    worker = adapter.raw["worker"]
+    worker = agent_table(adapter, role)
     body = WORKER_FILE.read_text().strip()
     if worker.get("rules"):
         body += "\n\n" + "\n".join(f"- {rule}" for rule in worker["rules"])
@@ -116,8 +138,7 @@ def always_on_text(adapter: Adapter) -> str:
     lines = [pointer_block()]
     lines += [f"{name}: {protocol.description(protocol.skill_text(name))}"
               for name in protocol.skill_names()]
-    worker = adapter.raw["worker"]
-    lines.append(f"{worker['name']}: {worker['description']}")
+    lines += [f"{agent['name']}: {agent['description']}" for agent in agent_tables(adapter).values()]
     return "\n".join(lines)
 
 
@@ -136,7 +157,8 @@ def generated(adapter: Adapter, hook: bool = False) -> dict[str, str]:
     """{relative path: content} for every file this adapter owns outright."""
     files = {adapter.skill.format(name=name): skill_text(adapter, name)
              for name in protocol.skill_names()}
-    files[adapter.raw["worker"]["path"]] = worker_text(adapter)
+    for role, agent in agent_tables(adapter).items():
+        files[agent["path"]] = worker_text(adapter, role=role)
     if hook and "file" in adapter.raw.get("hook", {}):
         files[adapter.raw["hook"]["file"]] = adapter.raw["hook"]["file_content"]
     return files
@@ -427,10 +449,11 @@ def write_plugin(name: str, out: Path, hook: bool = False) -> list[str]:
     plugin = adapter.raw.get("plugin")
     if plugin is None:
         raise WsError(f"{name} has no plugin form; `ws adapt {name}` sets up the project")
-    worker_name = plugin["worker_name"]
-    files = {plugin["skill"].format(name=skill): skill_text(adapter, skill, worker_name)
+    files = {plugin["skill"].format(name=skill):
+             skill_text(adapter, skill, plugin["worker_name"], plugin.get("researcher_name"))
              for skill in protocol.skill_names()}
-    files[plugin["worker"]] = worker_text(adapter, adapter.raw["worker"]["name"])
+    for role, agent in agent_tables(adapter).items():
+        files[plugin[role]] = worker_text(adapter, agent["name"], role)
     files[plugin["manifest"]] = json.dumps(
         {"name": plugin["name"], "version": __version__, "description": plugin["description"]},
         indent=2) + "\n"

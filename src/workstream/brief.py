@@ -206,8 +206,13 @@ def _decisions_branch_lacks(project: Project, ws: dict, branch: str) -> list[dic
 
 # How each ticket kind on a decide map reaches its answer, one line each.
 TICKET_WORK = {
+    # A shell fetch is stopped by the sandbox, and a worker that gets around the sandbox has gone
+    # past what it was allowed. So a worker with no web tool stops at once, with the reason.
     "research": "This is a research ticket: read sources outside the repo and quote them in "
-                "your evidence.",
+                "your evidence. Read them with your web tools (web fetch, web search). Never "
+                "fetch with curl or any other shell command, and never turn off a sandbox to "
+                "reach one. If you have no web tool, write `- **Status:** blocked (no web tool)` "
+                "in your evidence straight away and report blocked; try no other route.",
     "prototype": "This is a prototype ticket: build it under its files, with the user.",
     "grilling": "This is a grilling ticket: ask the user in rounds, a few questions at a time, "
                 "and never answer for them.",

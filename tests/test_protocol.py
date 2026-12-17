@@ -396,7 +396,8 @@ class AuditTests(unittest.TestCase):
         notes = {
             "claude-code": ("calls of up to 4 questions",
                             'Start each research worker with the Agent tool: '
-                            '`subagent_type: "ws-worker"`, in the background'),
+                            '`subagent_type: "ws-researcher"`, the agent with the web tools, '
+                            'in the background'),
             "copilot-cli": ("which takes one question a call",
                             "Start each research worker with the `task` tool: agent type "
                             "`ws-worker`, `mode: background`"),

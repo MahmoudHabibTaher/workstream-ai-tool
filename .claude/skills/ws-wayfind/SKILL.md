@@ -41,4 +41,4 @@ When `ws wave -w <id>` exits 2 and no fog is left (every patch graduated or rule
 
 ## On Claude Code
 
-Ask a round with the question tool in calls of up to 4 questions, in frontier order, the recommended answer as the first option. Start each research worker with the Agent tool: `subagent_type: "ws-worker"`, in the background, with no `isolation` setting, since `ws worktree create` already made its worktree.
+Ask a round with the question tool in calls of up to 4 questions, in frontier order, the recommended answer as the first option. Start each research worker with the Agent tool: `subagent_type: "ws-researcher"`, the agent with the web tools, in the background, with no `isolation` setting, since `ws worktree create` already made its worktree.

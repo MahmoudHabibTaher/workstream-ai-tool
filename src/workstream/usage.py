@@ -97,7 +97,8 @@ def _is_worker_subagent(path: Path, opened_as_worker: bool) -> bool:
         meta = json.loads(path.with_name(path.name.replace(".jsonl", ".meta.json")).read_text())
     except (OSError, json.JSONDecodeError):
         return False
-    return bool(meta.get("spawnedWithWorktree")) or "worker" in str(meta.get("agentType", ""))
+    agent_type = str(meta.get("agentType", ""))
+    return bool(meta.get("spawnedWithWorktree")) or "worker" in agent_type or "researcher" in agent_type
 
 
 def message_lines(root: Path, project: Path, marker: re.Pattern) -> Iterator[Session]:

@@ -524,6 +524,14 @@ class TicketFinishTests(WsTestCase):
                 self.assertNotIn("ws verify", finish)
 
 
+    def test_research_reads_with_the_web_tools_and_never_around_the_sandbox(self) -> None:
+        finish = " ".join(self.finish("research").split())
+        self.assertIn("Read them with your web tools", finish)
+        self.assertIn("Never fetch with curl", finish)
+        self.assertIn("never turn off a sandbox", finish)
+        self.assertIn("`- **Status:** blocked (no web tool)`", finish)
+
+
 class ChangedSinceThePlanTests(WsTestCase):
     def setUp(self) -> None:
         super().setUp()

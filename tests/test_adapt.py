@@ -190,6 +190,41 @@ class WorkerTests(AdaptCase):
         self.assertIn(rule, self.path(".claude/agents/ws-worker.md").read_text().split("---")[2])
         self.assertNotIn("edit tools", self.path(".github/agents/ws-worker.agent.md").read_text())
 
+    def test_claude_research_gets_its_own_agent_with_the_web_tools(self) -> None:
+        """A worker's only route to a source was curl, which the sandbox stops. Code workers stay
+        offline: only the researcher has the web."""
+        self.ok("adapt", CLAUDE)
+        worker = self.path(".claude/agents/ws-worker.md").read_text()
+        researcher = self.path(".claude/agents/ws-researcher.md").read_text()
+        self.assertIn("name: ws-researcher\n", researcher)
+        self.assertIn("tools: Read, Edit, Write, Bash, Grep, Glob, WebFetch, WebSearch\n", researcher)
+        self.assertNotIn("Agent", researcher.split("---")[1])
+        self.assertNotIn("Web", worker)
+        self.assertEqual(researcher.split("---")[2], worker.split("---")[2])
+        self.assertIn("ws-researcher: ", adapt.always_on_text(adapt.load(CLAUDE)))
+
+    def test_copilot_has_no_researcher_and_sends_research_to_its_worker(self) -> None:
+        self.ok("adapt", COPILOT)
+        self.assertEqual(sorted(p.name for p in self.path(".github/agents").iterdir()),
+                         ["ws-worker.agent.md"])
+        self.assertIn("agent type `ws-worker`", self.skill(COPILOT, "ws-wayfind").read_text())
+
+    def test_a_project_adapted_before_the_researcher_picks_it_up_on_its_next_adapt(self) -> None:
+        old = adapt.load(CLAUDE)
+        raw = {k: v for k, v in old.raw.items() if k != "researcher"}
+        with mock.patch.object(adapt, "load", lambda name: adapt.Adapter(
+                old.name, old.label, old.instructions, old.skill, raw)):
+            self.ok("adapt", CLAUDE)
+        self.assertFalse(self.path(".claude/agents/ws-researcher.md").exists())
+        self.commit_all("adapted by an older ws")
+        check = self.fails("adapt", CLAUDE, "--check")
+        self.assertIn(".claude/agents/ws-researcher.md: missing", check)
+        self.assertIn("ws-wayfind/SKILL.md: stale", check)
+        self.ok("adapt", CLAUDE)
+        self.assertTrue(self.path(".claude/agents/ws-researcher.md").exists())
+        self.assertIn('`subagent_type: "ws-researcher"`', self.skill(name="ws-wayfind").read_text())
+        self.ok("adapt", CLAUDE, "--check")
+
     def test_a_copilot_worker_keeps_the_projects_rules(self) -> None:
         self.ok("adapt", COPILOT)
         self.assertIn("include-custom-instructions: true",
@@ -203,6 +238,13 @@ class NoteTests(AdaptCase):
         self.assertIn("## On Claude Code", text)
         self.assertIn('`subagent_type: "ws-worker"`', text)
         self.assertIn("no `isolation` setting", text)
+
+    def test_ws_wayfind_starts_research_on_the_researcher(self) -> None:
+        self.ok("adapt", CLAUDE)
+        text = self.skill(name="ws-wayfind").read_text()
+        self.assertIn('`subagent_type: "ws-researcher"`', text)
+        self.assertNotIn('"ws-worker"', text)
+        self.assertIn('`subagent_type: "ws-worker"`', self.skill().read_text())
 
     def test_copilot_passes_its_model_explicitly(self) -> None:
         self.ok("adapt", COPILOT)
@@ -335,6 +377,9 @@ class PluginTests(AdaptCase):
         self.assertIn('`subagent_type: "workstream:ws-worker"`',
                       (out / "skills" / "ws-run" / "SKILL.md").read_text())
         self.assertIn("name: ws-worker\n", (out / "agents" / "ws-worker.md").read_text())
+        self.assertIn('`subagent_type: "workstream:ws-researcher"`',
+                      (out / "skills" / "ws-wayfind" / "SKILL.md").read_text())
+        self.assertIn("WebFetch, WebSearch", (out / "agents" / "ws-researcher.md").read_text())
         self.assertFalse(self.skill().exists(), "a plugin doesn't touch the project")
 
     def test_an_agent_with_no_plugin_form_says_so(self) -> None:
